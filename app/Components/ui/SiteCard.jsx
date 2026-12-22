@@ -14,6 +14,7 @@ import {
   MailOutlined
 } from '@ant-design/icons';
 import { getCachedOrGenerateThumbnail, getThumbnailPlaceholder, clearThumbnailCache } from '../../../lib/thumbnails';
+import { sitePath } from '@/lib/siteAddress';
 
 const { Text, Paragraph } = Typography;
 
@@ -42,10 +43,9 @@ const SiteCard = ({
   const [thumbnailError, setThumbnailError] = useState(false);
 
   const username = user?.username || user?.displayName || 'user';
-  const siteName = site.subdomain || site.name;
   // Resolve whether base path or /home is publicly accessible (handles incognito vs normal dev behaviour)
   const origin = (typeof window !== 'undefined') ? window.location.origin : '';
-  const basePath = `${origin}/u/${username}/${siteName}`;
+  const basePath = `${origin}${sitePath(username, site)}`;
   const homePath = `${basePath}/home`;
   const [publicUrl, setPublicUrl] = useState(basePath);
   const [previewUrl, setPreviewUrl] = useState(basePath);

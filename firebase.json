@@ -7,6 +7,7 @@
     "rules": "storage.rules"
   },
   "emulators": {
+    "auth": { "port": 9099 },
     "firestore": { "port": 8181 },
     "storage": { "port": 9191 },
     "ui": { "enabled": false },

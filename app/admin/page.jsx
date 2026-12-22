@@ -59,6 +59,7 @@ import { signOut } from '@/lib/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import TemplateModeration from '../Components/admin/TemplateModeration';
+import { sitePath } from '@/lib/siteAddress';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -410,7 +411,7 @@ export default function AdminDashboard() {
   };
 
   const handleViewSite = (site) => {
-    window.open(`/u/${site.username}/${site.name}`, '_blank');
+    window.open(sitePath(site.username, site), '_blank');
   };
 
   const handleEditSiteAsOwner = (site) => {

@@ -11,7 +11,7 @@ export async function POST(req, { params }) {
     const MEASUREMENT_ID = process.env.GA_MEASUREMENT_ID;
     const API_SECRET = process.env.GA_API_SECRET;
     if (!MEASUREMENT_ID || !API_SECRET) {
-      return NextResponse.json({ ok: false, error: 'GA server keys not set' }, { status: 500 });
+      return NextResponse.json({ ok: true, recorded: false });
     }
 
     const payload = {
@@ -45,7 +45,7 @@ export async function POST(req, { params }) {
       return NextResponse.json({ ok: false, error: 'GA MP error', detail: text }, { status: 502 });
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, recorded: true });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e?.message || 'Unknown error' }, { status: 500 });
   }

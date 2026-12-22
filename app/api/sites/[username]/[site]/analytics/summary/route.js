@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { findSite } from '@/lib/publicSites';
 import { isAdminUser, refuse, requireUser } from '@/lib/routeGuard';
 
 // Ensure Node runtime for GA Data API
@@ -72,12 +73,14 @@ export async function GET(req, { params }) {
 
   const ga = getGaClient();
   if (!ga) {
-    return NextResponse.json({ ok: false, error: 'GA credentials missing or invalid' }, { status: 500 });
+    return NextResponse.json({ ok: false, code: 'NOT_SET_UP', error: 'Visitor numbers are not set up yet' });
   }
 
   // Every report is narrowed to this site. If Google can't do that, the answer
   // is nothing: numbers for the whole platform would be wrong and not theirs.
-  const thisSite = [exactly('customUser:username', username), exactly('customUser:site_name', site)];
+  // Visits are recorded under the site's name; the address may carry its subdomain.
+  const name = (await findSite(username, site))?.name || site;
+  const thisSite = [exactly('customUser:username', username), exactly('customUser:site_name', name)];
   const report = async (request, { views = true } = {}) => {
     try {
       const [result] = await ga.client.runReport({

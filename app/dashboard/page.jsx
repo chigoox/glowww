@@ -52,7 +52,7 @@ import {
 } from 'antd';
 import { updateProfile } from 'firebase/auth';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { changeUsername, signOut, updateUserData } from '../../lib/auth';
 import { startPaypalOnboarding } from '../../lib/paypal';
@@ -64,6 +64,7 @@ import FlipSiteCard from '../Components/ui/FlipSiteCard';
 import SiteSettingsModal from '../Components/ui/SiteSettingsModal';
 import useIsMobile from '../Hooks/useIsMobile';
 import { Admin } from './Admin/Admin';
+import { followName, sitePath } from '@/lib/siteAddress';
 const SiteEmailManager = dynamic(() => import('../Components/email/SiteEmailManager'), { ssr: false });
 const UserAnalyticsDashboard = dynamic(() => import('../Components/UserAnalyticsDashboard'), { ssr: false });
 const EmailManager = dynamic(() => import('../Components/EmailManager'), { ssr: false });
@@ -426,7 +427,7 @@ export default function Dashboard() {
   };
 
   const copyPublicUrl = (site) => {
-    const publicUrl = `${window.location.origin}/u/${user.username}/${site.name}`;
+    const publicUrl = `${window.location.origin}${sitePath(user.username, site)}`;
     navigator.clipboard.writeText(publicUrl);
     message.success('Public URL copied to clipboard');
   };
@@ -455,21 +456,11 @@ export default function Dashboard() {
     }
   };
 
+  const siteNameTyped = useRef('');
   const handleSiteNameChange = (e) => {
-    const siteName = e.target.value;
-    const sanitized = siteName.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-    
-    // Auto-populate subdomain and URL if they're empty
-    const currentSubdomain = createForm.getFieldValue('subdomain');
-    const currentUrl = createForm.getFieldValue('siteUrl');
-    
-    if (!currentSubdomain) {
-      createForm.setFieldsValue({ subdomain: sanitized });
-    }
-    
-    if (!currentUrl) {
-      createForm.setFieldsValue({ siteUrl: sanitized });
-    }
+    const name = e.target.value;
+    createForm.setFieldsValue({ subdomain: followName(createForm.getFieldValue('subdomain'), siteNameTyped.current, name) });
+    siteNameTyped.current = name;
   };
 
   // Extract main domain without www subdomain for display
@@ -1884,31 +1875,17 @@ export default function Dashboard() {
           </Form.Item>
 
           <Form.Item
-            label="Subdomain"
+            label="Web address"
             name="subdomain"
             rules={[
-              { pattern: /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/, message: 'Subdomain can only contain lowercase letters, numbers, and hyphens (cannot start or end with hyphen)' },
-              { max: 63, message: 'Subdomain must be less than 63 characters' }
+              { pattern: /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/, message: 'Use lowercase letters, numbers and hyphens, starting and ending with a letter or number' },
+              { max: 63, message: 'Keep it to 63 characters or fewer' }
             ]}
-            help="Leave empty to auto-generate from site name"
+            extra="Where people will find your site. You can change it later."
           >
             <Input 
               placeholder="my-site" 
               addonAfter={`.${getMainDomain()}`}
-            />
-          </Form.Item>
-          
-          <Form.Item
-            label="Site URL"
-            name="siteUrl"
-            rules={[
-              { required: true, message: 'Please enter a site URL' },
-              { pattern: /^[a-z0-9-]+$/, message: 'URL can only contain lowercase letters, numbers, and hyphens' }
-            ]}
-          >
-            <Input 
-              placeholder="my-site" 
-              addonBefore={`${window?.location?.origin || ''}/u/${user?.username || userData?.username || 'username'}/`}
             />
           </Form.Item>
           

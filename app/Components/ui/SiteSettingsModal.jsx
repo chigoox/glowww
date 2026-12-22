@@ -6,6 +6,7 @@ import PaymentProvidersSettings from '@/app/dashboard/Admin/Componets/Sections/P
 import { CopyOutlined, GlobalOutlined, EditOutlined, LinkOutlined, SettingOutlined, CheckOutlined, StopOutlined, EyeOutlined, ExclamationCircleOutlined, InfoCircleOutlined, CloudUploadOutlined, LinkOutlined as LinkIcon, TagsOutlined, CodeOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { updateSite } from '../../../lib/sites';
 import { moveSite } from '../../../lib/siteRequests';
+import { sitePath } from '@/lib/siteAddress';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -84,13 +85,12 @@ const SiteSettingsModal = ({
       // Generate URLs
   const baseUrl = window.location.origin;
   const username = user.username || user.displayName || 'user';
-  const siteName = site.subdomain || site.name;
   // determine platform root domain (example: gloweditor.com)
   const hostParts = window.location.hostname.split('.');
   const platformDomain = hostParts.length > 1 ? hostParts.slice(-2).join('.') : window.location.hostname;
   const subdomainHost = site.subdomain && !site.subdomain.includes('.') ? `${site.subdomain}.${platformDomain}` : (site.subdomain || '');
   setPreviewUrl(''); // preview is removed; keep empty for now
-  setPublicUrl(subdomainHost ? `${window.location.protocol}//${subdomainHost}` : `${baseUrl}/u/${username}/${siteName}`);
+  setPublicUrl(subdomainHost ? `${window.location.protocol}//${subdomainHost}` : `${baseUrl}${sitePath(username, site)}`);
   setSubdomainValue(site.subdomain || site.name);
       setPublished(!!site.isPublished);
     }
@@ -171,7 +171,7 @@ const SiteSettingsModal = ({
       // Refresh the URLs with new subdomain
       const baseUrl = window.location.origin;
       const username = user.username || user.displayName || 'user';
-      setPublicUrl(`${baseUrl}/u/${username}/${values.subdomain}`);
+      setPublicUrl(`${baseUrl}${sitePath(username, values)}`);
       
       // Notify parent component
   if (onSiteUpdated) onSiteUpdated({ ...site, ...updatedData });
@@ -515,7 +515,7 @@ const SiteSettingsModal = ({
                               setClaimSub('');
                               const baseUrl = window.location.origin;
                               const username = user.username || user.displayName || 'user';
-                              setPublicUrl(`${baseUrl}/u/${username}/${v}`);
+                              setPublicUrl(`${baseUrl}${sitePath(username, { subdomain: v })}`);
                               if (onSiteUpdated) onSiteUpdated({ ...site, subdomain: v });
                               setLastSubdomainSaved(v);
                               setJustChangedSubdomain(true);

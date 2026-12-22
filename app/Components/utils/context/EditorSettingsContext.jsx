@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { withSetting } from '../../../../lib/editorSettings';
 import { updateUserEditorSettings, getUserEditorSettings } from '../../../../lib/auth';
 
 /**
@@ -9,6 +10,8 @@ import { updateUserEditorSettings, getUserEditorSettings } from '../../../../lib
  * Similar to Photoshop's preferences system
  * Now with Firebase persistence for authenticated users
  */
+
+const GUEST = 'guest';
 
 const DEFAULT_SETTINGS = {
   // Drop Position Settings
@@ -127,11 +130,17 @@ export const useEditorSettings = () => {
 
 export const EditorSettingsProvider = ({ children }) => {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  // Whose settings are on screen: an account, GUEST, or nobody's yet. Saving before
+  // an account's own have loaded would replace them with the defaults.
+  const [loadedFor, setLoadedFor] = useState(null);
+  const { user, userData, loading: signingIn } = useAuth();
+  const owner = user?.uid || GUEST;
+  const loading = loadedFor !== owner;
 
   // Load settings from Firebase (authenticated users) or localStorage (guests)
   useEffect(() => {
+    if (signingIn || (user && !userData)) return undefined; // a new account has no record to save in yet
+    let current = true;
     const loadSettings = async () => {
       try {
         if (user?.uid) {
@@ -171,16 +180,17 @@ export const EditorSettingsProvider = ({ children }) => {
       } catch (error) {
         console.warn('Failed to load editor settings:', error);
       } finally {
-        setLoading(false);
+        if (current) setLoadedFor(owner);
       }
     };
 
     loadSettings();
-  }, [user?.uid]);
+    return () => { current = false; };
+  }, [owner, signingIn, !userData]);
 
   // Save settings to Firebase (authenticated) or localStorage (guests)
   useEffect(() => {
-    if (loading) return; // Don't save during initial load
+    if (loading) return undefined;
 
     const saveSettings = async () => {
       try {
@@ -206,25 +216,7 @@ export const EditorSettingsProvider = ({ children }) => {
 
   // Update a specific setting
   const updateSetting = (path, value) => {
-    setSettings(prev => {
-      const newSettings = { ...prev };
-      const keys = path.split('.');
-      let current = newSettings;
-      
-      // Navigate to the parent object
-      for (let i = 0; i < keys.length - 1; i++) {
-        const key = keys[i];
-        if (!current[key]) {
-          current[key] = {};
-        }
-        current = current[key];
-      }
-      
-      // Set the value
-      current[keys[keys.length - 1]] = value;
-      
-      return newSettings;
-    });
+    setSettings((prev) => withSetting(prev, path, value));
   };
 
   // Update multiple settings at once

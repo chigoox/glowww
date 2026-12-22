@@ -22,6 +22,7 @@ import {
   ThunderboltOutlined
 } from '@ant-design/icons';
 import { getCachedOrGenerateThumbnail, getThumbnailPlaceholder, clearThumbnailCache } from '../../../lib/thumbnails';
+import { sitePath } from '@/lib/siteAddress';
 
 const { Text, Paragraph } = Typography;
 
@@ -86,18 +87,13 @@ const FlipSiteCard = ({
     }
   };
   
-  const basePath = `${origin}/u/${username}/${siteName}`;
+  const basePath = `${origin}${sitePath(username, site)}`;
   const homePath = `${basePath}/home`;
   const [publicUrl, setPublicUrl] = useState(basePath);
   const [previewUrl, setPreviewUrl] = useState(basePath);
 
-  // Use real analytics data when available, fallback to mock for unpublished sites or loading states
-  const statsData = analyticsData || {
-    totalViews: site.isPublished ? (analyticsLoading ? '...' : 'No data') : Math.floor(Math.random() * 5000) + 100, // Mock data for unpublished sites
-    uniqueVisitors: site.isPublished ? (analyticsLoading ? '...' : 'No data') : Math.floor(Math.random() * 2000) + 50,
-    bounceRate: site.isPublished ? (analyticsLoading ? '...' : 'No data') : Math.floor(Math.random() * 40) + 30,
-    avgSession: site.isPublished ? (analyticsLoading ? '...' : 'No data') : '1:23'
-  };
+  const noStats = !site.isPublished ? '–' : analyticsLoading ? '...' : 'No data';
+  const statsData = analyticsData || { totalViews: noStats, uniqueVisitors: noStats, bounceRate: noStats, avgSession: noStats };
 
   // RPG-style tier system based on views
   const getTierInfo = (views) => {
@@ -212,7 +208,7 @@ const FlipSiteCard = ({
             avgSession: formatSessionDuration(data.kpis?.averageSessionDuration || 0)
           });
         } else {
-          console.warn('Analytics API returned error:', data.error);
+          if (data.code !== 'NOT_SET_UP') console.warn('Analytics API returned error:', data.error);
           setAnalyticsData(null);
         }
       } else {
@@ -727,7 +723,7 @@ const FlipSiteCard = ({
                         gap: 3
                       }}>
                         <HeartOutlined />
-                        {statsData.bounceRate}%
+                        {statsData.bounceRate}{typeof statsData.bounceRate === 'number' && '%'}
                       </div>
                       <div style={{ 
                         fontSize: '8px', 

@@ -118,3 +118,9 @@ If you encounter any issues:
 2. Verify Firebase configuration
 3. Ensure Firestore security rules are correct
 4. Test with different browsers/devices
+
+## Running everything on your own machine
+
+`npm run dev:local` starts the app with an empty copy of Firebase (sign-in, database and files) on this machine. It never reaches the real project, whatever keys are set, and starts empty each time. It needs Java 21 or newer.
+
+`npm run test:rules` checks the access rules the same way. Stop `dev:local` first, as they share ports.

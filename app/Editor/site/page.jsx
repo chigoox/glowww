@@ -41,6 +41,7 @@ import SnapGridControls from '../../Components/utils/grid/SnapGridControls';
 import PageManager2 from '../../Components/editor/PageManager2';
 import PageLoadModal from '../../Components/editor/PageLoadModal';
 import { exportPageToGlow, exportPageToJson } from '../../../lib/pageExportImport';
+import { sitePath } from '@/lib/siteAddress';
 import pako from 'pako';
 import TopPropsManager from '../../Components/editor/TopPropsManager';
 
@@ -1000,13 +1001,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
       return;
     }
     
-    // Open preview in new tab
-    let previewUrl = `/u/${user.username}/${site.name}`;
-    
-  // Always include a page path: use currentPageId when available, otherwise 'home'
-  const pageSegment = currentPageId || 'home';
-  previewUrl += `/${pageSegment}`;
-  window.open(previewUrl, '_blank');
+    window.open(sitePath(user.username, site, currentPageId || 'home'), '_blank');
   };
 
   // Publish/Unpublish function

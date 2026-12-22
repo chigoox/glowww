@@ -48,6 +48,7 @@ import {
 } from '@ant-design/icons';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
 import { theme } from 'antd';
+import { sitePath } from '@/lib/siteAddress';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -263,7 +264,7 @@ export default function PlatformAdminPage() {
   };
 
   const handleViewSite = (site) => {
-    window.open(`/u/${site.username}/${site.name}`, '_blank');
+    window.open(sitePath(site.username, site), '_blank');
   };
 
   const handleEditSiteAsOwner = (site) => {
