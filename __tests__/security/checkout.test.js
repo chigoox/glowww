@@ -3,7 +3,6 @@ import { call, createFakeAuth } from '../support/http';
 import { resetStripe, stripeState } from '../support/fakeStripe';
 
 jest.mock('@/lib/firebaseAdmin', () => ({ adminDb: null, adminAuth: null }));
-jest.mock('@/lib/rateLimit', () => ({ rateLimit: async () => ({}) }));
 jest.mock('stripe', () => jest.requireActual('../support/fakeStripe'));
 
 const firebase = require('@/lib/firebaseAdmin');
@@ -13,6 +12,7 @@ const checkout = require('@/app/api/stripe/cart-checkout/route');
 const webhook = require('@/app/api/stripe/webhook/route');
 const sync = require('@/app/api/cart/sync/route');
 const heartbeat = require('@/app/api/cart/heartbeat/route');
+const cancel = require('@/app/api/cart/cancel-order/route');
 
 const json = async (response) => ({ status: response.status, ...(await response.json()) });
 const post = (route, path, as, body, headers) => route.POST(call(path, { method: 'POST', as, body, headers })).then(json);
@@ -201,6 +201,215 @@ describe('after paying', () => {
     await deliver('payment_intent.payment_failed', { id: 'pi_1', metadata: { userId: 'ann', orderId } }, 'acct_sam');
     expect(status(orderId)).toBe('pending_payment');
     expect(firebase.adminDb.read('products/mug').reserved).toBe(2);
+  });
+});
+
+describe('the currency', () => {
+  it("is the shop's, whatever the browser says", async () => {
+    const { orderId } = await order({ currency: 'IDR' });
+    expect(firebase.adminDb.read(`users/ann/orders/${orderId}`).currency).toBe('USD');
+    await firebase.adminDb.doc('products/mug').set({ currency: 'eur' }, { merge: true });
+    const abroad = await order({ currency: 'USD' });
+    expect(firebase.adminDb.read(`users/ann/orders/${abroad.orderId}`).currency).toBe('EUR');
+    await pay(abroad.orderId);
+    expect(stripeState.sessions[0].params.line_items[0].price_data.currency).toBe('eur');
+  });
+
+  it('has to be the same for everything in one order', async () => {
+    await firebase.adminDb.doc('products/mug').set({ currency: 'eur' }, { merge: true });
+    expect((await order({ items: [line('mug'), line('pen')] })).status).toBe(409);
+    expect(firebase.adminDb.read('products/mug').reserved).toBeUndefined();
+  });
+
+  it('is told to the cart', async () => {
+    await firebase.adminDb.doc('products/mug').set({ currency: 'eur' }, { merge: true });
+    expect(await post(validateCart, '/api/cart/validate', undefined, { items: [line('mug')] })).toMatchObject({ currency: 'EUR' });
+  });
+});
+
+describe('buying without an account', () => {
+  const visit = (body, headers) => post(createOrder, '/api/cart/create-order', undefined, { sellerUserId: 'sam', items: [line('mug')], ...body }, headers);
+  const visitorPays = (orderId, guestId) => post(checkout, '/api/stripe/cart-checkout', undefined, { meta: { orderId, guestId } });
+
+  it('lets a visitor order and pay', async () => {
+    const { status, orderId, guestId } = await visit();
+    expect(status).toBe(200);
+    expect(await visitorPays(orderId, guestId)).toMatchObject({ status: 200, url: 'https://checkout.stripe.test/session' });
+    const { id, params } = stripeState.sessions[0];
+    await deliver('checkout.session.completed', { id, payment_intent: 'pi_1', payment_status: 'paid', metadata: params.metadata }, 'acct_sam');
+    expect(firebase.adminDb.read(`users/${guestId}/orders/${orderId}`).lifecycleStatus).toBe('paid');
+    expect(firebase.adminDb.read(`sellers/sam/orders/${orderId}`)).toMatchObject({ status: 'paid', userId: guestId });
+  });
+
+  it('never lets a visitor speak for a member', async () => {
+    expect((await visit({ userId: 'ann' })).status).toBe(401);
+    const { orderId } = await order();
+    expect((await visitorPays(orderId, 'ann')).status).toBe(401);
+    expect((await visitorPays(orderId)).status).toBe(401);
+  });
+
+  it("keeps one visitor out of another's order", async () => {
+    const mine = await visit();
+    const other = await visit();
+    expect(mine.guestId).not.toBe(other.guestId);
+    expect((await visitorPays(mine.orderId, other.guestId)).status).toBe(404);
+  });
+
+  it('does not give a member a visitor id', async () => {
+    expect((await order()).guestId).toBeUndefined();
+  });
+
+  it('stops one address holding stock with endless orders', async () => {
+    const from = { 'x-forwarded-for': '203.0.113.9' };
+    await firebase.adminDb.doc('products/pen').set({ stock: 1000 }, { merge: true });
+    const answers = [];
+    for (let i = 0; i < 25; i++) answers.push((await visit({ items: [line('pen')] }, from)).status);
+    expect(answers[0]).toBe(200);
+    expect(answers.at(-1)).toBe(429);
+    expect((await visit({ items: [line('pen')] }, { 'x-forwarded-for': '203.0.113.10' })).status).toBe(200);
+  });
+});
+
+describe('delivery', () => {
+  const ships = (id) => firebase.adminDb.doc(`products/${id}`).set({ requiresShipping: true }, { merge: true });
+  const paidSession = (over) => {
+    const { id, params } = stripeState.sessions.at(-1);
+    return { id, payment_intent: 'pi_1', payment_status: 'paid', metadata: params.metadata, ...over };
+  };
+
+  it('asks for an address and a phone number only when something has to be sent', async () => {
+    await pay((await order({ items: [line('pen')] })).orderId);
+    expect(stripeState.sessions[0].params.shipping_address_collection).toBeUndefined();
+    expect(stripeState.sessions[0].params.shipping_options).toBeUndefined();
+    await ships('mug');
+    await pay((await order({ items: [line('pen'), line('mug')] })).orderId);
+    expect(stripeState.sessions[1].params).toMatchObject({
+      shipping_address_collection: { allowed_countries: ['US'] }, phone_number_collection: { enabled: true }
+    });
+  });
+
+  it("adds the seller's delivery price once, after the discount, and charges it", async () => {
+    await ships('mug');
+    await firebase.adminDb.doc('sellers/sam').set({ delivery: { countries: ['GB', 'IE'], price: 450 } });
+    const cart = await post(validateCart, '/api/cart/validate', undefined, { items: [line('mug', 2)], discounts: [{ code: 'TEN' }] });
+    expect(cart).toMatchObject({ subtotal: 2500, discountAmount: 250, delivery: 450, needsDelivery: true, total: 2700 });
+    const made = await order({ items: [line('mug', 2)], discounts: [{ code: 'TEN' }] });
+    expect(made).toMatchObject({ delivery: 450, total: 2700 });
+    await pay(made.orderId);
+    const { params } = stripeState.sessions[0];
+    expect(params.shipping_address_collection.allowed_countries).toEqual(['GB', 'IE']);
+    expect(params.shipping_options[0].shipping_rate_data).toMatchObject({ type: 'fixed_amount', fixed_amount: { amount: 450, currency: 'usd' } });
+    expect(stripeState.calls.find((c) => c.name === 'coupons.create').args.amount_off).toBe(250);
+  });
+
+  it('does not charge for delivery when nothing has to be sent', async () => {
+    await firebase.adminDb.doc('sellers/sam').set({ delivery: { countries: ['GB'], price: 450 } });
+    expect(await order()).toMatchObject({ delivery: 0, total: 1250 });
+  });
+
+  it('tells the seller who bought it, what, and where to send it', async () => {
+    await ships('mug');
+    const { orderId } = await order({ items: [line('mug', 2)] });
+    await pay(orderId);
+    const address = { line1: '1 High St', line2: null, city: 'Leeds', state: null, postal_code: 'LS1 1AA', country: 'GB' };
+    await deliver('checkout.session.completed', paidSession({
+      customer_details: { name: 'Bea Shopper', email: 'bea@example.test', phone: '+15555550123', address },
+      shipping_details: { name: 'Bea at work', address }
+    }), 'acct_sam');
+    const seen = {
+      status: 'paid', needsDelivery: true,
+      items: [{ productId: 'mug', name: 'Mug', qty: 2, price: 1250 }],
+      customer: { name: 'Bea Shopper', email: 'bea@example.test', phone: '+15555550123' },
+      shipping: { name: 'Bea at work', address }
+    };
+    expect(firebase.adminDb.read(`sellers/sam/orders/${orderId}`)).toMatchObject(seen);
+    expect(firebase.adminDb.read(`users/ann/orders/${orderId}`)).toMatchObject(seen);
+  });
+});
+
+describe('stock held for an order', () => {
+  const held = () => firebase.adminDb.read('products/mug').reserved || 0;
+  const status = (orderId) => firebase.adminDb.read(`users/ann/orders/${orderId}`).lifecycleStatus;
+
+  it('is freed when the payment page cannot be opened', async () => {
+    const { orderId } = await order();
+    stripeState.failure = new Error('Stripe is down');
+    expect((await pay(orderId)).status).toBe(500);
+    expect(status(orderId)).toBe('canceled');
+    expect(held()).toBe(0);
+  });
+
+  it('is freed when the shop turns out not to take cards', async () => {
+    await firebase.adminDb.doc('stripe_connect/sam').delete();
+    const { orderId } = await order();
+    expect((await pay(orderId)).status).toBe(409);
+    expect(held()).toBe(0);
+  });
+
+  it('is held no longer than the payment page is open', async () => {
+    const before = Date.now();
+    const { orderId } = await order();
+    await pay(orderId);
+    const minutes = (stripeState.sessions[0].params.expires_at * 1000 - before) / 60000;
+    expect(minutes).toBeGreaterThan(30); // Stripe refuses anything shorter
+    expect(minutes).toBeLessThan(35);
+  });
+
+  it('stays held while a bank payment is on its way', async () => {
+    const { orderId } = await order();
+    await pay(orderId);
+    const session = { id: stripeState.sessions[0].id, payment_intent: 'pi_1', payment_status: 'unpaid', metadata: { userId: 'ann', orderId } };
+    await deliver('checkout.session.completed', session, 'acct_sam');
+    expect(status(orderId)).toBe('processing');
+    expect(held()).toBe(1);
+    await deliver('checkout.session.async_payment_failed', session, 'acct_sam');
+    expect(status(orderId)).toBe('expired');
+    expect(held()).toBe(0);
+  });
+
+  it('is sold when the bank payment arrives', async () => {
+    const { orderId } = await order();
+    await pay(orderId);
+    const session = { id: stripeState.sessions[0].id, payment_intent: 'pi_1', payment_status: 'unpaid', metadata: { userId: 'ann', orderId } };
+    await deliver('checkout.session.completed', session, 'acct_sam');
+    await deliver('checkout.session.async_payment_succeeded', { ...session, payment_status: 'paid' }, 'acct_sam');
+    expect(status(orderId)).toBe('paid');
+  });
+});
+
+describe('one payment page per order', () => {
+  const dropAs = (as, orderId, userId) => post(cancel, '/api/cart/cancel-order', as, { userId, orderId });
+  const drop = (orderId) => dropAs('ann', orderId, 'ann');
+
+  it('closes the first page when a second is opened', async () => {
+    const { orderId } = await order();
+    await pay(orderId);
+    expect((await pay(orderId)).status).toBe(200);
+    expect(stripeState.sessions.map((s) => s.status)).toEqual(['expired', 'open']);
+  });
+
+  it('cancelling an order closes its page, so it cannot be paid later', async () => {
+    const { orderId } = await order();
+    await pay(orderId);
+    expect((await drop(orderId)).status).toBe(200);
+    expect(stripeState.sessions[0].status).toBe('expired');
+    expect(firebase.adminDb.read('products/mug').reserved).toBe(0);
+  });
+
+  it('will not cancel an order that has just been paid', async () => {
+    const { orderId } = await order();
+    await pay(orderId);
+    stripeState.sessions[0].status = 'complete'; // paid, and the webhook is on its way
+    expect((await drop(orderId)).status).toBe(409);
+    expect(firebase.adminDb.read(`users/ann/orders/${orderId}`).lifecycleStatus).toBe('pending_payment');
+    expect((await pay(orderId)).status).toBe(409);
+  });
+
+  it('lets a visitor drop their own order', async () => {
+    const { orderId, guestId } = await post(createOrder, '/api/cart/create-order', undefined, { sellerUserId: 'sam', items: [line('mug')] });
+    expect((await dropAs(undefined, orderId, 'ann')).status).toBe(401);
+    expect((await dropAs(undefined, orderId, guestId)).status).toBe(200);
+    expect(firebase.adminDb.read('products/mug').reserved).toBe(0);
   });
 });
 

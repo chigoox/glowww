@@ -17,7 +17,8 @@ const isPlain = (value) => !!value && Object.getPrototypeOf(value) === Object.pr
 
 const mergeInto = (target, source) => {
   for (const [key, value] of Object.entries(source)) {
-    if (isPlain(value) && isPlain(target[key])) mergeInto(target[key], value);
+    if (value?.methodName === 'FieldValue.delete') delete target[key];
+    else if (isPlain(value) && isPlain(target[key])) mergeInto(target[key], value);
     else target[key] = value;
   }
   return target;

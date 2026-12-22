@@ -2,7 +2,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { stripeClient } from '@/lib/billing';
-import { changeOrder, isSeller, notYours, once, orderResponse, problem } from '@/lib/orders';
+import { changeOrder, isSeller, notYours, once, orderResponse, problem, refunded } from '@/lib/orders';
 import { rateLimit } from '@/lib/rateLimit';
 import { readJson, refuse, requireUser } from '@/lib/routeGuard';
 import { refundSchema, validate } from '@/lib/validation';
@@ -25,21 +25,21 @@ export async function POST(request) {
         const paymentIntent = order.stripe?.paymentIntent;
         if (!paymentIntent) return problem(409, 'NOT_PAID', 'This order has no payment to refund');
         if (amount > order.total - (order.refundedAmount || 0)) return problem(409, 'TOO_MUCH', 'That is more than was paid');
-        return { result: { paymentIntent, account: order.paymentAccount || null } };
+        return { result: { paymentIntent, account: order.paymentAccount || null, before: order.refundedAmount || 0 } };
       });
       if (checked.problem) return checked;
 
       // A charge on the platform's account was passed on to the seller, so the
       // refund has to be taken back from them.
-      const { paymentIntent, account } = checked.result;
+      const { paymentIntent, account, before } = checked.result;
       const refund = await stripeClient().refunds.create(
         { payment_intent: paymentIntent, amount, ...(account ? {} : { reverse_transfer: true }) },
         account ? { stripeAccount: account } : undefined
       );
       return changeOrder(userId, orderId, (order) => ({
+        ...refunded(order, before + amount, before + amount >= order.total),
         note: 'refund',
         entry: { refundAmount: amount },
-        fields: { refundedAmount: (order.refundedAmount || 0) + amount },
         result: { refundId: refund.id }
       }));
     }));

@@ -6,6 +6,7 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import Stripe from 'stripe';
 import { namesOf, plainText, unpriced } from '@/lib/productForm';
 import { readJson, refuse, requireUser } from '@/lib/routeGuard';
+import { writeProduct } from '@/lib/productCost';
 import { productNotSaved } from '@/lib/stripeFailure';
 
 export async function POST(request) {
@@ -100,7 +101,8 @@ export async function POST(request) {
       updatedAt: new Date().toISOString(),
     };
 
-    const docRef = await adminDb.collection('products').add(data);
+    const docRef = adminDb.collection('products').doc();
+    await writeProduct(adminDb, docRef, data);
     return new Response(JSON.stringify({ success: true, id: docRef.id, stripeProductId: stripeProduct.id, stripeDefaultPriceId }), { status: 200 });
   } catch (e) {
     return productNotSaved(e);

@@ -14,7 +14,7 @@ function hasInternalKey(request) {
   return crypto.timingSafeEqual(digest(sent), digest(expected));
 }
 
-// Frees the stock of orders nobody paid for. Run it on a schedule with the
+// Frees the stock of orders nobody paid for, once their payment page has closed. Run it on a schedule with the
 // x-admin-key header, or as an admin. Body: { ttlMinutes?: 30, limit?: 50 }
 export async function POST(request) {
   if (!hasInternalKey(request)) {
@@ -24,20 +24,17 @@ export async function POST(request) {
   try {
     const { ttlMinutes = 30, limit = 50 } = await readJson(request);
     const cutoff = Date.now() - ttlMinutes * 60 * 1000;
-    const users = await adminDb.collection('users').get();
+    const waiting = await adminDb.collectionGroup('orders')
+      .where('lifecycleStatus', '==', 'pending_payment').where('createdAt', '<', cutoff).orderBy('createdAt').limit(limit).get();
     let processed = 0;
-    for (const { id: buyerId, ref } of users.docs) {
-      if (processed >= limit) break;
-      const stale = await ref.collection('orders')
-        .where('lifecycleStatus', '==', 'pending_payment').where('createdAt', '<', cutoff).limit(limit - processed).get();
-      for (const { id } of stale.docs) {
-        const { result } = await changeOrder(buyerId, id, (order) => (
-          order.lifecycleStatus === 'pending_payment'
-            ? { to: 'expired', stock: 'release', note: 'reservation_reaper', fields: { expiredAt: new Date() }, result: { expired: true } }
-            : { result: {} }
-        ));
-        if (result?.expired) processed += 1;
-      }
+    for (const { id, ref } of waiting.docs) {
+      // A visitor's order hangs under an id that has no account of its own.
+      const { result } = await changeOrder(ref.parent.parent?.id, id, (order) => (
+        order.lifecycleStatus === 'pending_payment' && !(order.payBy > Date.now())
+          ? { to: 'expired', stock: 'release', note: 'reservation_reaper', fields: { expiredAt: new Date() }, result: { expired: true } }
+          : { result: {} }
+      ));
+      if (result?.expired) processed += 1;
     }
     return Response.json({ ok: true, processed, cutoff });
   } catch (e) {

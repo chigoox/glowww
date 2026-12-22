@@ -6,7 +6,7 @@ export const stripeState = {};
 
 export function resetStripe(over = {}) {
   Object.assign(stripeState, {
-    calls: [], customers: {}, subscriptions: {}, accounts: {}, prices: {}, sessions: [], oauth: {}, nextId: 1, down: false, failure: null, movements: []
+    calls: [], customers: {}, subscriptions: {}, accounts: {}, prices: {}, sessions: [], oauth: {}, nextId: 1, down: false, failure: null, movements: [], onRefund: null
   }, over);
 }
 resetStripe();
@@ -21,6 +21,7 @@ export default class FakeStripe {
       if (!stripeState[table][key2]) throw missing(kind, key2);
       return { id: key2, ...stripeState[table][key2] };
     };
+    const working = () => { if (stripeState.failure) throw stripeState.failure; };
     const change = (table, key2, data) => {
       const { metadata, ...rest } = data;
       stripeState[table][key2] = {
@@ -101,24 +102,41 @@ export default class FakeStripe {
       return { client_secret: 'seti_secret' };
     } };
     this.paymentMethods = { attach: async (key2, params) => { record('paymentMethods.attach', { id: key2, ...params }); return {}; } };
-    this.checkout = { sessions: { create: async (params, options) => {
-      record('checkout.sessions.create', params);
-      stripeState.sessions.push({ params, options });
-      return { url: 'https://checkout.stripe.test/session' };
-    } } };
+    // A payment page is open until it is paid ('complete') or closed ('expired').
+    const page = (key2, options) => {
+      const found = stripeState.sessions.find((s) => s.id === key2 && s.options?.stripeAccount === options?.stripeAccount);
+      if (!found) throw missing('checkout.session', key2);
+      return found;
+    };
+    this.checkout = { sessions: {
+      create: async (params, options) => {
+        working();
+        record('checkout.sessions.create', params);
+        const session = { id: id('cs'), params, options, status: 'open' };
+        stripeState.sessions.push(session);
+        return { id: session.id, url: 'https://checkout.stripe.test/session' };
+      },
+      retrieve: async (key2, params, options) => ({ id: key2, status: page(key2, options).status }),
+      expire: async (key2, params, options) => {
+        const found = page(key2, options);
+        if (found.status !== 'open') throw Object.assign(new Error('Only Checkout Sessions with a status in ["open"] can be expired'), { statusCode: 400 });
+        found.status = 'expired';
+        return { id: key2, status: 'expired' };
+      }
+    } };
     this.coupons = { create: async (params, options) => {
       record('coupons.create', params);
       return { id: id('coupon'), account: options?.stripeAccount };
     } };
     this.refunds = { create: async (params, options) => {
       stripeState.calls.push({ name: 'refunds.create', args: params, options, key });
+      await stripeState.onRefund?.(); // Stripe may tell the webhook before it answers
       return { id: id('refund') };
     } };
     this.webhooks = { constructEvent: (body, signature) => {
       if (signature !== 'signed-by-stripe') throw new Error('Invalid signature');
       return JSON.parse(body);
     } };
-    const working = () => { if (stripeState.failure) throw stripeState.failure; };
     this.products = {
       create: async (params) => { working(); record('products.create', params); return { id: id('prod') }; },
       update: async (key2, params) => { working(); record('products.update', { id: key2, ...params }); return { id: key2 }; }

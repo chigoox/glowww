@@ -1,9 +1,10 @@
 import { SiteLayout } from '../layout/SiteLayout';
 import { Button } from '../layout/Button';
 import { Footer } from '../layout/Footer';
+import { money } from '@/lib/format';
 
 export function OrderConfirmationEmail({ branding, data }) {
-  const { orderNumber, items = [], total, orderUrl, userName } = data;
+  const { orderNumber, items = [], total, discount = 0, delivery = 0, needsDelivery, orderUrl, userName } = data;
   const currency = data.currency || 'USD';
 
   return (
@@ -27,12 +28,14 @@ export function OrderConfirmationEmail({ branding, data }) {
               <tr key={i}>
                 <td style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid #f2f2f2' }}>{it.name}</td>
                 <td align="center" style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid #f2f2f2' }}>{it.quantity || 1}</td>
-                <td align="right" style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid #f2f2f2' }}>{formatMoney(it.price, currency)}</td>
+                <td align="right" style={{ fontSize: 13, padding: '6px 0', borderBottom: '1px solid #f2f2f2' }}>{it.price == null ? '' : money(it.price, currency)}</td>
               </tr>
             ))}
+            {discount > 0 && <Row label="Discount">−{money(discount, currency)}</Row>}
+            {needsDelivery && <Row label="Delivery">{delivery > 0 ? money(delivery, currency) : 'Free'}</Row>}
             <tr>
               <td colSpan={2} style={{ fontSize: 13, padding: '8px 0', fontWeight: 600 }}>Total</td>
-              <td align="right" style={{ fontSize: 13, padding: '8px 0', fontWeight: 600 }}>{formatMoney(total, currency)}</td>
+              <td align="right" style={{ fontSize: 13, padding: '8px 0', fontWeight: 600 }}>{money(total, currency)}</td>
             </tr>
           </tbody>
         </table>
@@ -42,19 +45,15 @@ export function OrderConfirmationEmail({ branding, data }) {
           <Button href={orderUrl} color={branding.primaryColor}>View Order</Button>
         </div>
       )}
-      <p style={{ margin: '0 0 16px', fontSize: 12, color: '#555' }}>
-        A separate email may be sent when your items ship.
-      </p>
+      {needsDelivery && <p style={{ margin: '0 0 16px', fontSize: 12, color: '#555' }}>We will email you again when it is on its way.</p>}
       <Footer branding={branding} />
     </SiteLayout>
   );
 }
 
-function formatMoney(value, currency) {
-  if (value == null) return '';
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value / 100);
-  } catch (_) {
-    return (value / 100).toFixed(2) + ' ' + currency;
-  }
-}
+const Row = ({ label, children }) => (
+  <tr>
+    <td colSpan={2} style={{ fontSize: 13, padding: '6px 0' }}>{label}</td>
+    <td align="right" style={{ fontSize: 13, padding: '6px 0' }}>{children}</td>
+  </tr>
+);

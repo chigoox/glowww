@@ -1,25 +1,28 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { newBuyer } from '@/lib/buyer';
+import { deliveryOf } from '@/lib/delivery';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { loadProducts, saveStock, withReserved } from '@/lib/inventory';
-import { applyDiscounts, loadSellerCodes, priceLine } from '@/lib/orderPricing';
+import { applyDiscounts, currencyOf, loadSellerCodes, needsDelivery, priceLine } from '@/lib/orderPricing';
 import { rateLimit } from '@/lib/rateLimit';
-import { isDocId, readJson, requireUser } from '@/lib/routeGuard';
+import { isDocId, readJson, refused } from '@/lib/routeGuard';
 import { createOrderSchema, validate } from '@/lib/validation';
 
 const conflict = (errorCode, message) => Response.json({ ok: false, errorCode, message, error: message }, { status: 409 });
 
-// Turns a cart into an order awaiting payment and holds its stock.
-// Prices, the seller and the discounts all come from the shop's records.
+// Turns a cart into an order awaiting payment and holds its stock. Prices, the
+// currency, the seller, delivery and discounts all come from the shop's records.
+// A visitor without an account gets a `guestId` back, which they need to pay.
 export async function POST(request) {
   const body = await readJson(request);
-  const { user, response } = await requireUser(request, body.userId);
+  const { user, response } = await newBuyer(request, body.userId).catch((error) => ({ response: refused(error) }));
   if (response) return response;
 
   const parsed = validate(createOrderSchema, body);
   if (parsed.error) return Response.json({ ok: false, ...parsed.error, error: parsed.error.message }, { status: 400 });
-  const { items, discounts = [], currency, siteId } = parsed.data;
+  const { items, discounts = [], siteId } = parsed.data;
   if (!items.every((item) => isDocId(item.productId))) return conflict('NO_AVAILABLE_ITEMS', 'All items unavailable');
 
   const limited = await rateLimit({ keyParts: [user.uid, 'create_order'], limit: 30, windowMs: 60 * 1000 });
@@ -43,6 +46,8 @@ export async function POST(request) {
           name: variant?.name || product.name || product.title || 'Item',
           weight: variant?.weight || product.weight || null, // expected grams
           taxCode: variant?.taxCode || product.taxCode || null,
+          image: product.images?.[0] || null,
+          requiresShipping: needsDelivery(product),
           options: variant?.options || {}
         });
         sellers.add(product.userId);
@@ -54,21 +59,34 @@ export async function POST(request) {
         return { problem: ['ONE_SELLER_PER_ORDER', 'These items are sold by different shops. Please order them separately.'] };
       }
 
-      const { subtotal, applied, discountAmount, total } = applyDiscounts({
+      const currencies = new Set(lines.map((line) => currencyOf(products.get(line.productId))));
+      if (currencies.size > 1) {
+        return { problem: ['ONE_CURRENCY_PER_ORDER', 'These items are priced in different currencies. Please order them separately.'] };
+      }
+      const [currency] = currencies;
+
+      const deliver = lines.some((line) => line.requiresShipping) ? await deliveryOf(sellerUserId) : null;
+      const delivery = deliver?.price || 0;
+      const { subtotal, applied, discountAmount, total: goods } = applyDiscounts({
         codes: discounts.length ? await loadSellerCodes(sellerUserId, siteId) : [],
         requested: discounts,
         lines,
         categories: lines.map((line) => products.get(line.productId).metadata?.category)
       });
 
+      const total = goods + delivery;
+
       const now = Date.now();
       const orderRef = adminDb.collection('users').doc(user.uid).collection('orders').doc();
-      const summary = { subtotal, total, discountAmount, currency, siteId: siteId || null, status: 'pending', createdAt: now };
+      const summary = {
+        subtotal, delivery, total, discountAmount, currency, items: lines, needsDelivery: Boolean(deliver),
+        siteId: siteId || null, status: 'pending', createdAt: now
+      };
       for (const id of new Set(lines.map((line) => line.productId))) saveStock(transaction, id, products.get(id));
       transaction.set(orderRef, {
         ...summary,
-        items: lines,
         discounts: applied,
+        deliverTo: deliver?.countries || null,
         lifecycleStatus: 'pending_payment',
         reservedAt: now,
         stockAdjustments,
@@ -80,8 +98,8 @@ export async function POST(request) {
         ...summary, userId: user.uid, orderId: orderRef.id
       });
       return {
-        orderId: orderRef.id, subtotal, total, discountAmount, stockAdjustments, sellerUserId,
-        siteId: siteId || null, lifecycleStatus: 'pending_payment'
+        orderId: orderRef.id, ...(user.guest ? { guestId: user.uid } : {}), subtotal, delivery, total, discountAmount,
+        stockAdjustments, sellerUserId, siteId: siteId || null, lifecycleStatus: 'pending_payment'
       };
     });
 

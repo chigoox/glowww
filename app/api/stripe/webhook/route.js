@@ -3,7 +3,8 @@ export const dynamic = 'force-dynamic';
 
 import { stripeClient } from '@/lib/billing';
 import { adminDb } from '@/lib/firebaseAdmin';
-import { changeOrder } from '@/lib/orders';
+import { orderPaid } from '@/lib/orderEmails';
+import { changeOrder, refunded } from '@/lib/orders';
 import { planOfSubscription } from '@/lib/plans';
 import { isDocId } from '@/lib/routeGuard';
 
@@ -39,18 +40,26 @@ export async function POST(request) {
 
 const NO_CHANGE = {};
 const SETTLED = ['paid', 'fulfilled', 'refunded'];
+const WAITING = ['pending_payment', 'processing'];
+
+// Who bought it and where it goes, as typed on the payment page.
+const buyerOf = ({ customer_details: who, shipping_details: to }) => ({
+  ...(who ? { customer: { name: who.name ?? null, email: who.email ?? null, phone: who.phone ?? null } } : {}),
+  ...(to?.address ? { shipping: { name: to.name ?? null, address: to.address } } : {})
+});
 
 function paid(order, session) {
-  // A bank payment finishes later and sends async_payment_succeeded.
-  if (session.payment_status === 'unpaid' || SETTLED.includes(order.lifecycleStatus)) return NO_CHANGE;
+  if (SETTLED.includes(order.lifecycleStatus)) return NO_CHANGE;
+  // A bank payment finishes days later, with async_payment_succeeded or _failed.
+  if (session.payment_status === 'unpaid') return { to: 'processing', note: 'payment_processing', fields: buyerOf(session) };
   return {
     to: 'paid',
     note: 'checkout_paid',
-    fields: { paidAt: new Date(), stripe: { checkoutSessionId: session.id, paymentIntent: session.payment_intent || null } }
+    fields: { ...buyerOf(session), paidAt: new Date(), stripe: { checkoutSessionId: session.id, paymentIntent: session.payment_intent || null } }
   };
 }
 
-const closed = (order) => (order.lifecycleStatus === 'pending_payment'
+const closed = (order) => (WAITING.includes(order.lifecycleStatus)
   ? { to: 'expired', stock: 'release', note: 'checkout_closed', fields: { expiredAt: new Date() } }
   : NO_CHANGE);
 
@@ -63,23 +72,21 @@ const ORDER_EVENTS = {
   'payment_intent.payment_failed': (order) => (order.lifecycleStatus === 'pending_payment'
     ? { note: 'payment_failed', fields: { lastPaymentFailedAt: new Date() } }
     : NO_CHANGE),
-  'charge.refunded': (order, charge) => ({
-    ...(charge.refunded ? { to: 'refunded', stock: order.lifecycleStatus === 'paid' ? 'release' : undefined } : {}),
-    note: 'stripe_refund',
-    fields: { refundedAmount: charge.amount_refunded, refundedAt: new Date() }
-  })
+  'charge.refunded': (order, charge) => ({ ...refunded(order, charge.amount_refunded, charge.refunded), note: 'stripe_refund' })
 };
 
 async function updateOrder({ type, account, data: { object } }, change) {
   const { userId, orderId } = object.metadata;
-  const { problem } = await changeOrder(userId, orderId, (order) => {
+  const { problem, result } = await changeOrder(userId, orderId, (order) => {
     if ((order.paymentAccount || null) !== (account || null)) {
       console.warn(`Ignored ${type} for order ${orderId}: it came from another Stripe account`);
       return NO_CHANGE;
     }
-    return change(order, object);
+    const next = change(order, object);
+    return next.to === 'paid' ? { ...next, result: { paid: { ...order, ...next.fields } } } : next;
   });
   if (problem) console.warn(`Ignored ${type} for order ${orderId}: ${problem.message}`);
+  if (result?.paid) await orderPaid(orderId, result.paid);
 }
 
 async function updatePlan(stripe, subscription) {

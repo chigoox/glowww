@@ -98,6 +98,22 @@ describe('refunding', () => {
     expect(stripeState.calls).toEqual([]);
   });
 
+  it('closes a fully refunded order and frees its stock', async () => {
+    await act('refund', 'sam', { amount: 3000 });
+    expect(order()).toMatchObject({ lifecycleStatus: 'refunded', refundedAmount: 3000 });
+    expect(product('mug').reserved).toBe(0);
+    expect(firebase.adminDb.read('sellers/sam/orders/o1')).toMatchObject({ status: 'refunded', refundedAmount: 3000 });
+  });
+
+  it('counts a refund once when Stripe reports it before we do', async () => {
+    stripeState.onRefund = () => routes.webhook.POST(call('/api/stripe/webhook', {
+      method: 'POST', headers: { 'stripe-signature': 'signed-by-stripe' },
+      body: { type: 'charge.refunded', account: 'acct_sam', data: { object: { id: 'ch_1', refunded: false, amount_refunded: 1000, metadata: { userId: 'ann', orderId: 'o1' } } } }
+    }));
+    await act('refund', 'sam', { amount: 1000 });
+    expect(order().refundedAmount).toBe(1000);
+  });
+
   it('refunds once when the same request arrives twice', async () => {
     await act('refund', 'sam', { amount: 1000 }, { 'Idempotency-Key': 'k1' });
     await act('refund', 'sam', { amount: 1000 }, { 'Idempotency-Key': 'k1' });
@@ -161,6 +177,38 @@ describe('clearing abandoned orders', () => {
     delete process.env.INTERNAL_ADMIN_KEY;
     expect((await act('reap', undefined, {}, { 'x-admin-key': '' })).status).toBe(401);
     expect((await act('reap', 'root')).status).toBe(200);
+  });
+});
+
+describe('a tracking link', () => {
+  it('is kept for the buyer and the seller', async () => {
+    expect((await act('fulfill', 'sam', { trackingUrl: 'https://track.example/1Z' })).status).toBe(200);
+    expect(order().trackingUrl).toBe('https://track.example/1Z');
+    expect(firebase.adminDb.read('sellers/sam/orders/o1').trackingUrl).toBe('https://track.example/1Z');
+  });
+
+  it('has to be a web address', async () => {
+    expect((await act('fulfill', 'sam', { trackingUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect(order().lifecycleStatus).toBe('paid');
+  });
+});
+
+describe('which orders are abandoned', () => {
+  const sweep = () => act('reap', undefined, {}, { 'x-admin-key': 'reaper-key' });
+
+  it('includes a visitor who has no account', async () => {
+    const waiting = { sellerUserId: 'sam', lifecycleStatus: 'pending_payment', createdAt: 1000, items: [{ productId: 'mug', variantId: null, qty: 2 }] };
+    seed();
+    await firebase.adminDb.doc('users/guest_1/orders/o2').set(waiting);
+    expect(await sweep()).toMatchObject({ processed: 1 });
+    expect(firebase.adminDb.read('users/guest_1/orders/o2').lifecycleStatus).toBe('expired');
+  });
+
+  it('leaves an order alone while it can still be paid', async () => {
+    seed({ lifecycleStatus: 'pending_payment', payBy: Date.now() + 60000 });
+    expect(await sweep()).toMatchObject({ processed: 0 });
+    seed({ lifecycleStatus: 'pending_payment', payBy: Date.now() - 1 });
+    expect(await sweep()).toMatchObject({ processed: 1 });
   });
 });
 

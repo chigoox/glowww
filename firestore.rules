@@ -68,6 +68,11 @@ service cloud.firestore {
       allow update: if isUser(resource.data.userId)
         && changed().hasOnly(['metadata'])
         && request.resource.data.metadata.diff(resource.data.get('metadata', {})).affectedKeys().hasOnly(['collections']);
+
+      // What the product costs its seller.
+      match /private/{record} {
+        allow read: if isUser(get(/databases/$(database)/documents/products/$(id)).data.userId);
+      }
     }
 
     match /orders/{id} {

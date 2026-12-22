@@ -155,6 +155,13 @@ describe('seller orders', () => {
     expect((await orders.GET(call('/api/seller/orders?sellerUserId=sam', { as: 'bob' }))).status).toBe(403);
   });
 
+  it('can be narrowed to orders in some states', async () => {
+    const ask = async (status) => json(await orders.GET(call(`/api/seller/orders?status=${status}`, { as: 'sam' })));
+    expect((await ask('paid')).orders.map((o) => o.id)).toEqual(['o2', 'o1']);
+    expect((await ask('pending,fulfilled')).orders.map((o) => o.id)).toEqual(['o3']);
+    expect((await ask('nonsense')).status).toBe(400);
+  });
+
   it('pages through the orders, newest first', async () => {
     const first = await json(await orders.GET(call('/api/seller/orders?sellerUserId=sam&limit=2', { as: 'sam' })));
     expect(first.orders.map((o) => o.id)).toEqual(['o3', 'o2']);

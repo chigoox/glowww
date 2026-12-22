@@ -34,6 +34,33 @@ it('adds a product to the shop of whoever is signed in', async () => {
   expect(db.read(`products/${(await response.json()).id}`)).toMatchObject({ name: 'Comb', userId: 'ann' });
 });
 
+describe('what a product costs the seller', () => {
+  const cost = (id) => db.read(`products/${id}/private/cost`);
+
+  it('is kept off the public record of a new product', async () => {
+    const { id } = await (await add('ann', { productData: { name: 'Comb', metadata: { price: 5, costPerItem: 2 } } })).json();
+    expect(db.read(`products/${id}`).metadata).toEqual({ price: 5 });
+    expect(cost(id)).toEqual({ costPerItem: 2 });
+  });
+
+  it('is kept off the public record when it is changed or cleared', async () => {
+    await save('ann', { id: 'p1', name: 'Clay', metadata: { price: 5, costPerItem: 3 } });
+    expect(db.read('products/p1').metadata).toEqual({ price: 5 });
+    expect(cost('p1')).toEqual({ costPerItem: 3 });
+    await save('ann', { id: 'p1', name: 'Clay', metadata: { price: 5, costPerItem: null } });
+    expect(cost('p1')).toEqual({ costPerItem: null });
+  });
+
+  it('moves off the public record of an older product, and is not lost', async () => {
+    await db.doc('products/p1').set({ metadata: { price: 5, costPerItem: 4 } }, { merge: true });
+    await save('ann', { id: 'p1', name: 'Clay' });
+    expect(db.read('products/p1').metadata).toEqual({ price: 5 });
+    expect(cost('p1')).toEqual({ costPerItem: 4 });
+    await save('ann', { id: 'p1', name: 'Wax' });
+    expect(cost('p1')).toEqual({ costPerItem: 4 });
+  });
+});
+
 it('does not add products to someone else\'s shop', async () => {
   expect((await add('bob', { UID: 'ann', productData: { name: 'Comb' } })).status).toBe(403);
   expect(stripeState.calls).toEqual([]);

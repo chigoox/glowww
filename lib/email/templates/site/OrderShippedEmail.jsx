@@ -18,7 +18,7 @@ export function OrderShippedEmail({ branding, order, trackingUrl }) {
           </li>
         ))}
       </ul>
-      <p style={{ fontSize:14 }}>We'll let you know once it's delivered. Thanks for shopping with {branding.brandName}.</p>
+      <p style={{ fontSize:14 }}>Thanks for shopping with {branding.brandName}.</p>
     </SiteLayout>
   );
 }

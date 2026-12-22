@@ -1,8 +1,9 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { deliveryOf } from '@/lib/delivery';
 import { adminDb } from '@/lib/firebaseAdmin';
-import { applyDiscounts, loadSellerCodes, priceLine } from '@/lib/orderPricing';
+import { applyDiscounts, currencyOf, loadSellerCodes, needsDelivery, priceLine } from '@/lib/orderPricing';
 import { isDocId, readJson } from '@/lib/routeGuard';
 
 const MAX_LINES = 100;
@@ -42,15 +43,19 @@ export async function POST(request) {
 
     const requested = [discount, ...(Array.isArray(discounts) ? discounts : [])].filter((code) => code?.code);
     const seller = lines.length ? products.get(lines[0].productId).userId : null;
+    const bought = lines.map((line) => products.get(line.productId));
+    const toDeliver = isDocId(seller) && bought.some(needsDelivery);
+    const delivery = toDeliver ? (await deliveryOf(seller)).price : 0;
     const { subtotal, applied, rejected, discountAmount, total } = applyDiscounts({
       codes: requested.length && isDocId(seller) ? await loadSellerCodes(seller, siteId) : [],
       requested,
       lines,
-      categories: lines.map((line) => products.get(line.productId).metadata?.category)
+      categories: bought.map((product) => product.metadata?.category)
     });
 
     return Response.json({
-      ok: true, items: lines, subtotal, discounts: applied, discountAmount, total,
+      ok: true, items: lines, subtotal, discounts: applied, discountAmount, delivery, needsDelivery: toDeliver, total: total + delivery,
+      currency: bought.length ? currencyOf(bought[0]) : 'USD',
       changed: changed || adjustments.length > 0 || (requested.length > 0 && !applied.length),
       removedItemIds, adjustments, rejected
     });
