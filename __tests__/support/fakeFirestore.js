@@ -84,6 +84,7 @@ export function createFakeFirestore(seed = {}) {
   const docRef = (path) => ({
     path,
     id: path.split('/').pop(),
+    get parent() { return collectionRef(path.split('/').slice(0, -1).join('/')); },
     collection: (name) => collectionRef(`${path}/${name}`),
     get: async () => snapshot(docRef(path)),
     set: async (data, options) => {
@@ -156,6 +157,7 @@ export function createFakeFirestore(seed = {}) {
   const collectionRef = (path) => ({
     ...query(path, []),
     path,
+    get parent() { return path.includes('/') ? docRef(path.split('/').slice(0, -1).join('/')) : null; },
     doc: (id) => docRef(`${path}/${id ?? `auto-${nextId++}`}`),
     add: async (data) => {
       const ref = docRef(`${path}/auto-${nextId++}`);

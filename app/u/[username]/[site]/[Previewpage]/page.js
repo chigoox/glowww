@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useAuth } from '../../../../../contexts/AuthContext';
 import { Editor, Element, Frame } from '@craftjs/core';
 
 // Craft user components
@@ -24,25 +23,19 @@ import { Root } from '../../../../Components/core/Root';
 import { MultiSelectProvider } from '../../../../Components/utils/context/MultiSelectContext';
 import { PagesProvider } from '../../../../Components/utils/context/PagesContext';
 
-import { db } from '@/lib/firebase';
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
-import { getSitePages, getPage, getPublicSite } from '../../../../../lib/sites';
+import { askServer } from '../../../../../lib/authFetch';
+import { useShop } from '../../../../../contexts/CartContext';
 
 export default function PreviewSinglePage() {
 	const { username, site, Previewpage } = useParams();
 		const searchParams = useSearchParams();
-	const { user, loading } = useAuth();
-
-	// Derive stable primitive values early to avoid conditional hook drift
-	const routeUsername = useMemo(() => String(username || '').toLowerCase(), [username]);
-	const currentUserUsername = useMemo(() => String(user?.username || '').toLowerCase(), [user?.username]);
-	const isOwner = !!user && currentUserUsername && currentUserUsername === routeUsername && user?.uid; 
-	const isAdmin = !!user && (user.isAdmin || user.subscriptionTier === 'admin' || user.subscription?.plan === 'admin');
 
 	const [authError, setAuthError] = useState(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [pageContent, setPageContent] = useState(null); // serialized object or string
 	const [pageTitle, setPageTitle] = useState('');
+	const [shopSite, setShopSite] = useState(null); // whose shop this page belongs to
+	useShop(shopSite);
 	const [debugInfo, setDebugInfo] = useState(null); // Store debug info about the page load
 
 	const targetKey = useMemo(() => (Array.isArray(Previewpage) ? Previewpage[0] : Previewpage), [Previewpage]);
@@ -114,60 +107,21 @@ export default function PreviewSinglePage() {
 				setAuthError(null);
 				setIsLoading(true);
 
-				// Resolve the site (public access). getPublicSite returns null if not found
-				const publicSite = await getPublicSite(username, site);
-				if (!publicSite) {
-					if (isMounted) {
-						setAuthError('Site not found or inaccessible.');
-						setIsLoading(false);
-					}
-					return;
-				}
-				const siteId = publicSite.id;
-				const ownerUserId = publicSite.userId;
-
-				// Permission: allow if published OR user is owner OR admin
-				const allow = publicSite.isPublished || isOwner || isAdmin;
-				if (!allow) {
-					if (isMounted) {
-						setAuthError('This site is not published. Access limited to owner/admin.');
-						setIsLoading(false);
-					}
-					return;
-				}
-
-				// Get pages list to find requested page (by slug or name)
-				const pages = await getSitePages(ownerUserId, siteId);
-				let targetPage = pages.find(p => p.slug === targetKey || p.name === targetKey || p.id === targetKey);
-				if (!targetPage) {
-					// Fallback: home
-					targetPage = pages.find(p => p.isHome) || null;
-				}
-				if (!targetPage) {
-					if (isMounted) {
-						setAuthError('Page not found.');
-						setIsLoading(false);
-					}
-					return;
-				}
-
-				// Fetch full page (includes decompressed content)
-				const fullPage = await getPage(ownerUserId, siteId, targetPage.id);
-				const content = fullPage?.content || null;
+				// A draft only opens for its owner or an admin; the server decides.
+				const { site: publicSite, page } = await askServer('GET', `/api/public/site?${new URLSearchParams({ username, site, page: targetKey })}`);
 				if (isMounted) {
-					setPageTitle(fullPage.name || fullPage.slug || 'Untitled');
-					setPageContent(content); // raw object
+					setShopSite(publicSite);
+					setPageTitle(page.name || page.slug || 'Untitled');
+					setPageContent(page.content); // raw object
 					setDebugInfo({
 						site: publicSite,
-						pages: pages.length,
-						targetPage: targetPage,
-						fullPage: { ...fullPage, content: '[CONTENT_OBJECT]' }, // Don't store full content in debug
+						page: { ...page, content: '[CONTENT_OBJECT]' }, // Don't store full content in debug
 						loadTime: Date.now()
 					});
 					setIsLoading(false);
 				}
 			} catch (err) {
-				console.error('[Preview] Load error', err);
+				if (!err.code) console.error('[Preview] Load error', err);
 				if (isMounted) {
 					setAuthError(err.message || 'Failed to load preview');
 					setIsLoading(false);
@@ -176,7 +130,7 @@ export default function PreviewSinglePage() {
 		};
 		load();
 		return () => { isMounted = false; };
-	}, [username, site, targetKey, isOwner, isAdmin]);
+	}, [username, site, targetKey]);
 
   // Frame data + resolver & sanitization hooks MUST come before any conditional returns
   const rawFrameData = useMemo(() => {
@@ -295,7 +249,7 @@ export default function PreviewSinglePage() {
 
 	const safeFrameData = useMemo(() => rawFrameData ? sanitizeSerializedData(rawFrameData) : null, [rawFrameData, sanitizeSerializedData]);
   // Conditional UI below must not change hook order; keep returns after hooks defined above
-	if (loading || isLoading) {
+	if (isLoading) {
 		return (
 			<div className="min-h-screen bg-gray-50 flex items-center justify-center">
 				<div className="text-center">
@@ -465,7 +419,6 @@ export default function PreviewSinglePage() {
 									}}>
 										{JSON.stringify({
 											siteInfo: debugInfo?.site,
-											pagesCount: debugInfo?.pages || 0,
 											pageTitle: pageTitle,
 											frameDataPreview: safeFrameData ? safeFrameData.slice(0, 400) + '...' : 'No frame data',
 											targetKey,

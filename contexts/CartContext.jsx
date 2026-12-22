@@ -25,6 +25,19 @@ export const useCart = () => {
   return ctx;
 };
 
+// For a page that belongs to someone's site: the cart buys from that seller for as
+// long as the page is open. `site` is { id, userId }, or null while it loads.
+export function useShop(site) {
+  const { setSiteScope, setSellerUserId } = useCart();
+  const siteId = site?.id || null;
+  const sellerId = site?.userId || null;
+  useEffect(() => {
+    setSiteScope(siteId);
+    setSellerUserId(sellerId);
+    return () => { setSiteScope(null); setSellerUserId(null); };
+  }, [siteId, sellerId, setSiteScope, setSellerUserId]);
+}
+
 // Utility price formatter (cents -> string)
 const formatMoney = (cents, currency = 'USD') => {
   if (typeof cents !== 'number') return '$0.00';
@@ -272,20 +285,21 @@ export function CartProvider({ children }) {
   }, []);
 
   const fetchCrossSell = useCallback(async (category) => {
-    if(!category) return [];
-    if(crossSellPool[category]) return crossSellPool[category];
+    if(!category || !sellerUserId) return [];
+    const poolKey = `${sellerUserId}/${category}`; // one seller's products only
+    if(crossSellPool[poolKey]) return crossSellPool[poolKey];
     setCrossSellLoading(true);
     try {
-      const qRef = query(collection(db, 'products'), where('metadata.category','==', category), limit(20));
+      const qRef = query(collection(db, 'products'), where('userId','==', sellerUserId), where('metadata.category','==', category), limit(20));
       if (process.env.NODE_ENV !== 'production') console.info('[Cart] fetchCrossSell query constructed', { category, ctor: qRef?.constructor?.name });
       const snap = await safeGetDocs(qRef);
       const products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setCrossSellPool(prev => ({ ...prev, [category]: products }));
+      setCrossSellPool(prev => ({ ...prev, [poolKey]: products }));
       return products;
     } catch {
       return [];
     } finally { setCrossSellLoading(false); }
-  }, [crossSellPool]);
+  }, [crossSellPool, sellerUserId]);
 
   // Helper to extract suggestion shape
   const mapProductToSuggestion = useCallback((p, fallbackCat) => ({
@@ -387,7 +401,7 @@ export function CartProvider({ children }) {
       return;
     }
     try {
-  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId, siteId: siteScope }) });
       const orderData = await orderRes.json();
       if(!orderRes.ok || !orderData.ok) throw new Error(orderData.error || 'Order creation failed');
       emitEvent('order_created', { provider:'stripe', orderId: orderData.orderId, total: orderData.total });
@@ -400,7 +414,7 @@ export function CartProvider({ children }) {
     } catch (e) {
       console.error(e); emitEvent('cart_checkout_error', { provider: 'stripe', message: e.message });
     }
-  }, [items, currency, appliedCodes, subtotal, total, emitEvent, validateCart, userId]);
+  }, [items, currency, appliedCodes, subtotal, total, emitEvent, validateCart, userId, sellerConnected, sellerUserId, siteScope]);
 
   const beginCheckoutPaypal = useCallback(async () => {
     emitEvent('cart_checkout_clicked', { provider: 'paypal', subtotal, total });
@@ -423,19 +437,19 @@ export function CartProvider({ children }) {
     }
     try {
       // Create internal order first (transactional stock decrement already done in stripe path)
-  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId, siteId: siteScope }) });
       const orderData = await orderRes.json();
       if(!orderRes.ok || !orderData.ok) throw new Error(orderData.error || 'Order creation failed');
       emitEvent('order_created', { provider:'paypal', orderId: orderData.orderId, total: orderData.total });
       const src = validation.items; // authoritative
-  const res = await authFetch('/api/paypal/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: orderData.orderId, items: src.map(i => ({ name: i.title, unit_amount: i.price, qty: i.qty })), discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+  const res = await authFetch('/api/paypal/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: orderData.orderId, items: src.map(i => ({ name: i.title, unit_amount: i.price, qty: i.qty })), discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId, siteId: siteScope }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'PayPal order failed');
       console.log('PayPal order stub created', data);
     } catch (e) {
       console.error(e); emitEvent('cart_checkout_error', { provider: 'paypal', message: e.message });
     }
-  }, [items, appliedCodes, currency, subtotal, total, emitEvent, validateCart]);
+  }, [items, appliedCodes, currency, subtotal, total, emitEvent, validateCart, sellerConnected, sellerUserId, siteScope]);
 
   // Shipping & tax estimate (debounced + hashed to prevent duplicate server calls)
   const lastEstimateHashRef = useRef('');
@@ -533,43 +547,19 @@ export function CartProvider({ children }) {
     return () => { clearInterval(interval); };
   }, [items, userId, emitEvent, siteScope]);
 
-  // Load payment provider settings for current site scope (only if seller connected)
+  // Which ways to pay this seller offers here
   useEffect(()=>{
-    if(!userId || !siteScope) return;
-    if(sellerConnected === false) { setAllowedProviders({ stripe:false, paypal:false }); return; }
-    const siteRef = doc(db, 'users', userId, 'sites', siteScope);
-    getDoc(siteRef).then(snap => {
-      if(snap.exists()) {
-        const data = snap.data();
-        if(data.paymentProviders && typeof data.paymentProviders==='object') {
-          setAllowedProviders({ stripe: data.paymentProviders.stripe !== false, paypal: data.paymentProviders.paypal !== false });
-        } else {
-          setAllowedProviders({ stripe:false, paypal:false });
-        }
-      } else {
-        setAllowedProviders({ stripe:false, paypal:false });
-      }
-    }).catch(()=>{ setAllowedProviders({ stripe:false, paypal:false }); });
-  }, [userId, siteScope, sellerConnected]);
-
-  // Check seller Stripe connection when sellerUserId changes
-  useEffect(()=>{
-    if(!sellerUserId) { setSellerConnected(false); setAllowedProviders({ stripe:false, paypal:false }); return; }
     let cancelled=false;
-    (async()=>{
-      try {
-        const res = await fetch(`/api/connect/stripe/account?userId=${encodeURIComponent(sellerUserId)}`);
-        const json = await res.json();
-        if(cancelled) return;
-        if(res.ok && json.connected) {
-          setSellerConnected(true);
-        } else {
-          setSellerConnected(false); setAllowedProviders({ stripe:false, paypal:false });
-        }
-      } catch { if(!cancelled){ setSellerConnected(false); setAllowedProviders({ stripe:false, paypal:false }); } }
-    })();
+    const show = ({ connected=false, accepts }) => {
+      if(cancelled) return;
+      setSellerConnected(connected);
+      setAllowedProviders({ stripe:!!accepts?.stripe, paypal:!!accepts?.paypal });
+    };
+    if(!sellerUserId) { show({}); return; }
+    fetch(`/api/connect/stripe/account?${new URLSearchParams({ userId: sellerUserId, siteId: siteScope || '' })}`)
+      .then(res => res.ok ? res.json() : {}).catch(() => ({})).then(show);
     return ()=>{ cancelled=true; };
-  }, [sellerUserId]);
+  }, [sellerUserId, siteScope]);
 
   // Accessibility announcement helper
   const enqueueAnnounce = useCallback((msg) => {
@@ -700,6 +690,7 @@ export function CartProvider({ children }) {
   liveMessage,
   allowedProviders,
   setSiteScope,
+  sellerUserId,
   setSellerUserId,
   sellerConnected
   };

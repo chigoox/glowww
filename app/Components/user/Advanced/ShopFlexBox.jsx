@@ -9,9 +9,8 @@ import SnapPositionHandle from "../../editor/SnapPositionHandle";
 import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import { snapGridSystem } from "../../utils/grid/SnapGridSystem";
 import ResizeHandles from "../support/ResizeHandles";
-import { onAuthStateChanged } from 'firebase/auth';
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { AUTH } from '@/Firebase';
+import { useAuth } from '@/contexts/AuthContext';
 import { db as DATABASE } from '@/lib/firebase';
 import ContextMenu from "../../utils/context/ContextMenu";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
@@ -464,66 +463,32 @@ export const ShopFlexBox = ({
     const [loadingProducts, setLoadingProducts] = useState(true);
     const [productsError, setProductsError] = useState(null);
     const [usingMock, setUsingMock] = useState(false);
-    const [queriedWithoutOrderBy, setQueriedWithoutOrderBy] = useState(false);
 
-    // Subscribe to current user's products (mirrors admin ProductsListAdmin pattern)
+    // On a published site the products are its owner's; in the editor, your own.
+    const { sellerUserId } = useCart();
+    const { user } = useAuth();
+    const ownerId = sellerUserId || user?.uid;
     useEffect(() => {
-        let unsubscribeAuth;
-        let offProducts;
-        try {
-            unsubscribeAuth = onAuthStateChanged(AUTH, async (currentUser) => {
-                // debug logging removed
-                if (!currentUser) {
-                    setFsProducts([]);
-                    setLoadingProducts(false);
-                    return;
-                }
-                const runQuery = (withOrder) => {
-                    try {
-                        const constraints = [ where('userId', '==', currentUser.uid) ];
-                        if (withOrder) constraints.push(orderBy('created', 'desc'));
-                        const qRef = query(collection(DATABASE, 'products'), ...constraints);
-                        offProducts = onSnapshot(qRef, (snap) => {
-                            const rows = snap.docs.map(d => {
-                                const data = d.data();
-                                const ts = data.created;
-                                const createdMs = ts?.toMillis ? ts.toMillis() : (ts?.seconds ? (ts.seconds * 1000 + (ts.nanoseconds || 0) / 1e6) : Date.now());
-                                return { id: d.id, ...data, created: createdMs };
-                            });
-                            // debug logging removed
-                            setFsProducts(rows);
-                            setLoadingProducts(false);
-                            setProductsError(null);
-                        }, (err) => {
-                            console.error('[ShopFlexBox] Firestore snapshot error:', err);
-                            // Retry without orderBy on index errors / failed-precondition if we haven't yet
-                            if (!queriedWithoutOrderBy && (err.code === 'failed-precondition' || err.code === 'permission-denied' || /index/i.test(err.message || ''))) {
-                                // debug logging removed
-                                setQueriedWithoutOrderBy(true);
-                                runQuery(false);
-                                return;
-                            }
-                            setProductsError(err.message || 'Failed to load products');
-                            setLoadingProducts(false);
-                        });
-                    } catch (err) {
-                        console.error('[ShopFlexBox] Query setup failed:', err);
-                        setProductsError(err.message || 'Failed to query products');
-                        setLoadingProducts(false);
-                    }
-                };
-                runQuery(true);
-            });
-        } catch (err) {
-            console.error('[ShopFlexBox] Auth subscription failed:', err);
-            setProductsError(err.message || 'Auth error');
+        if (!ownerId) {
+            setFsProducts([]);
             setLoadingProducts(false);
+            return;
         }
-        return () => {
-            try { offProducts && offProducts(); } catch {}
-            try { unsubscribeAuth && unsubscribeAuth(); } catch {}
-        };
-    }, [queriedWithoutOrderBy]);
+        setLoadingProducts(true);
+        return onSnapshot(
+            query(collection(DATABASE, 'products'), where('userId', '==', ownerId), orderBy('created', 'desc')),
+            (snap) => {
+                setFsProducts(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+                setLoadingProducts(false);
+                setProductsError(null);
+            },
+            (err) => {
+                console.error('[ShopFlexBox] Could not load products:', err);
+                setProductsError(err.message || 'Failed to load products');
+                setLoadingProducts(false);
+            }
+        );
+    }, [ownerId]);
 
     // Map Firestore products into display shape (prices converted to cents to match existing formatPrice logic)
     const mappedFsProducts = useMemo(() => fsProducts.map(p => {

@@ -22,7 +22,8 @@ import { Carousel } from '../../../../Components/user/Media/Carousel';
 import { NavBar, NavItem } from '../../../../Components/user/Nav/NavBar';
 import { Root } from '../../../../Components/core/Root';
 
-import { getPublicSite, getSitePages, getPage } from '../../../../../lib/sites';
+import { askServer } from '../../../../../lib/authFetch';
+import { useShop } from '../../../../../contexts/CartContext';
 import { MultiSelectProvider } from '../../../../Components/utils/context/MultiSelectContext';
 import { PagesProvider } from '../../../../Components/utils/context/PagesContext';
 import { init as gaInit, pageView as gaPageView, viewItem as gaViewItem } from '../../../../Components/utils/analytics';
@@ -57,7 +58,7 @@ export default function PublishedSitePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [siteInfo, setSiteInfo] = useState(null); // { id, userId, ... }
-  const [pages, setPages] = useState([]); // metadata list
+  useShop(siteInfo);
   const [pageContent, setPageContent] = useState(null); // serialized nodes (object or string)
   const [pageTitle, setPageTitle] = useState('');
   // Sanitized frame + error (must be declared before any conditional return to preserve hook order)
@@ -68,65 +69,6 @@ export default function PublishedSitePage() {
   // Debug panel state
   const [showDebug, setShowDebug] = useState(false);
   const [debugView, setDebugView] = useState('original'); // 'original' | 'content' | 'frame' | 'compressed'
-
-  // Helpers to find page by path similar to Preview
-  const buildPagePath = (page, pagesByIdOrKey) => {
-    if (page.isHome) return '';
-    const pathSegments = [];
-    let current = page;
-    while (current && !current.isHome) {
-      // Prefer key if present
-      if (current.key) pathSegments.unshift(current.key);
-      else if (current.slug) pathSegments.unshift(current.slug);
-      else if (current.name) pathSegments.unshift(String(current.name).toLowerCase().replace(/[^a-z0-9]/g, '-'));
-      current = current.parentKey ? pagesByIdOrKey[current.parentKey] : null;
-    }
-    return pathSegments.join('/');
-  };
-
-  const findPageMetaByPath = (allPages, urlPath) => {
-    if (!allPages?.length) return null;
-    if (!urlPath) return allPages.find(p => p.isHome);
-
-    // Normalize (remove leading/trailing slashes)
-    const norm = urlPath.replace(/^\/+/,'').replace(/\/+$/,'');
-
-    const pagesByKey = {};
-    allPages.forEach(p => { if (p.key) pagesByKey[p.key] = p; });
-
-    // Exact matches based on known properties
-    const map = {};
-    allPages.forEach(p => {
-      if (p.path) map[p.path.replace(/^\/+/, '')] = p;
-      if (p.key && p.key !== 'home') map[p.key] = p;
-      if (p.slug) map[p.slug] = p;
-      // Include document id to support routes like /u/user/site/<pageId>
-      if (p.id) map[p.id] = p;
-    });
-    if (map[norm]) return map[norm];
-
-    // Hierarchical reconstruction
-    for (const p of allPages) {
-      if (p.isHome) continue;
-      const full = buildPagePath(p, pagesByKey);
-      if (full === norm) return p;
-    }
-
-    // Fallback fuzzy: last segment matches key/slugified title/id
-    const segments = norm.split('/').filter(Boolean);
-    const last = segments[segments.length - 1];
-    const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]/g,'-');
-    const fuzzy = allPages.find(p => p.key === last || p.id === last || (p.title && slugify(p.title) === last) || (p.slug && p.slug === last));
-    if (fuzzy) return fuzzy;
-
-    // SECOND PASS (enhanced E): case-insensitive slug compare across full path
-    const normLower = norm.toLowerCase();
-    const second = allPages.find(p => {
-      const candidates = [p.key, p.slug, p.id, p.title && slugify(p.title)];
-      return candidates.filter(Boolean).some(c => String(c).toLowerCase() === normLower);
-    });
-    return second || null;
-  };
 
   // Error classification (D)
   const classifyError = (e) => {
@@ -229,7 +171,6 @@ export default function PublishedSitePage() {
         pageContent,
         sanitizedFrame,
         siteInfo,
-        pages: pages.length,
         debugInfo,
         timestamp: new Date().toISOString()
       };
@@ -471,32 +412,16 @@ export default function PublishedSitePage() {
       setError(null);
       setLastErrorInfo(null);
       try {
-        const pubSite = await withRetry(async (i) => {
+        const inShop = slug[0] === 'shop';
+        const { site: pubSite, page } = await withRetry(async (i) => {
           setAttempt(i);
-          const s = await getPublicSite(username, site);
-          if (!s) {
-            const err = new Error('Site not found or not published');
-            err.code = 'NOT_FOUND';
-            throw err;
-          }
-          return s;
+          return askServer('GET', `/api/public/site?${new URLSearchParams({ username, site, page: inShop ? '' : slugPath })}`);
         });
         if (!isMounted) return;
         setSiteInfo(pubSite);
+        setDebugInfo({ site: pubSite, loadTime: Date.now(), slugPath });
 
-        const pageList = await withRetry(async () => await getSitePages(pubSite.userId, pubSite.id));
-        if (!isMounted) return;
-        setPages(pageList);
-        
-        // Store debug info
-        setDebugInfo({
-          site: pubSite,
-          pages: pageList.length,
-          loadTime: Date.now(),
-          slugPath
-        });
-
-        if (slug[0] === 'shop') {
+        if (inShop) {
           setPageContent(null);
           setPageTitle('Shop');
           const ctx = { siteId: pubSite.id, siteName: pubSite.name, username, userUid: pubSite.userId };
@@ -506,20 +431,11 @@ export default function PublishedSitePage() {
           return;
         }
 
-        const target = findPageMetaByPath(pageList, slugPath);
-        if (!target) {
-          const nf = new Error(`Page not found: /${slugPath}`);
-          nf.code = 'NOT_FOUND';
-          throw nf;
-        }
-        const fullPage = await withRetry(async () => await getPage(pubSite.userId, pubSite.id, target.id));
-        if (!isMounted) return;
-        const title = fullPage.title || target.name || '';
-        setPageTitle(title);
-        setPageContent(fullPage.content || null);
+        setPageTitle(page.title);
+        setPageContent(page.content);
         const ctx = { siteId: pubSite.id, siteName: pubSite.name, username, userUid: pubSite.userId };
         gaInit(ctx);
-        gaPageView({ page_title: title }, ctx);
+        gaPageView({ page_title: page.title }, ctx);
       } catch (e) {
         if (!isMounted) return;
         const info = classifyError(e);
@@ -790,7 +706,7 @@ export default function PublishedSitePage() {
           <h2 className="text-xl font-semibold text-gray-900">No content</h2>
           <p className="text-gray-500 mt-1">This page has no content yet.</p>
           {isDebug && (
-            <pre style={{ marginTop: 10, textAlign: 'left', maxWidth: 800, overflow: 'auto' }}>{JSON.stringify({ siteInfo, pagesCount: pages.length, rootNodesCount: rootNodes.length }, null, 2)}</pre>
+            <pre style={{ marginTop: 10, textAlign: 'left', maxWidth: 800, overflow: 'auto' }}>{JSON.stringify({ siteInfo, rootNodesCount: rootNodes.length }, null, 2)}</pre>
           )}
         </div>
       </div>
@@ -934,7 +850,6 @@ export default function PublishedSitePage() {
                 }}>
                   {JSON.stringify({
                     siteInfo: siteInfo,
-                    pagesCount: pages.length,
                     pageTitle: pageTitle,
                     frameDataPreview: sanitizedFrame ? JSON.stringify(sanitizedFrame).slice(0, 400) + '...' : 'No frame data',
                     username,

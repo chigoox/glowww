@@ -18,6 +18,7 @@ const { call, createFakeAuth } = require('../support/http');
 const PUBLIC = {
   // Visitors to a published site.
   'GET domain-lookup': 'finds the site for a web address',
+  'GET public/site': 'shows a published site to visitors',
   'GET subdomain-lookup': 'finds the site for a web address',
   'GET subdomain-available': 'says whether an address is free',
   'GET account/username': 'says whether a username is free, for the sign-up form',

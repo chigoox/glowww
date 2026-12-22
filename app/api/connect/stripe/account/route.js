@@ -6,18 +6,26 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { requireAuth } from '@/lib/apiAuth';
 import { isDocId, refuse } from '@/lib/routeGuard';
 
-// Public: a shopper's cart asks whether a seller can take payments, and gets a
-// yes or no. Only the seller sees the account itself.
+// The ways to pay a seller has left on for one of their published sites.
+async function acceptedAt(sellerId, siteId, connected) {
+  const site = connected && (await adminDb.collection('users').doc(sellerId).collection('sites').doc(siteId).get()).data();
+  const chosen = site?.isPublished && site.paymentProviders;
+  return { stripe: !!chosen && chosen.stripe !== false, paypal: !!chosen && chosen.paypal !== false };
+}
+
+// Public: a shopper's cart asks whether a seller can take payments, and with a
+// siteId which ways to pay to show. Only the seller sees the account itself.
 export async function GET(request) {
   try {
-    const userId = new URL(request.url).searchParams.get('userId');
+    const { userId, siteId } = Object.fromEntries(new URL(request.url).searchParams);
     if (!isDocId(userId)) return refuse('BAD_REQUEST', 'Missing userId');
 
     const doc = await adminDb.collection('stripe_connect').doc(userId).get();
-    if (!doc.exists) return Response.json({ connected: false });
+    const offer = isDocId(siteId) ? { accepts: await acceptedAt(userId, siteId, doc.exists) } : {};
+    if (!doc.exists) return Response.json({ connected: false, ...offer });
 
     const { user } = await requireAuth(request);
-    if (user?.uid !== userId) return Response.json({ connected: true });
+    if (user?.uid !== userId) return Response.json({ connected: true, ...offer });
 
     const { accountId } = doc.data();
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -25,6 +33,7 @@ export async function GET(request) {
 
     return Response.json({
       connected: true,
+      ...offer,
       accountId,
       charges_enabled: account.charges_enabled,
       payouts_enabled: account.payouts_enabled,
