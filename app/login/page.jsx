@@ -1,24 +1,7 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-
-export default function LoginRedirect() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace('/Login');
-  }, [router]);
-
-  return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      height: '100vh',
-      fontFamily: 'system-ui'
-    }}>
-      Redirecting to login...
-    </div>
-  );
+// The sign-in page is at /Login. Keeps where the person was going.
+export default async function Page({ searchParams }) {
+  const { redirect: to } = await searchParams;
+  redirect(typeof to === 'string' ? `/Login?redirect=${encodeURIComponent(to)}` : '/Login');
 }

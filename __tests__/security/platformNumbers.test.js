@@ -103,6 +103,15 @@ describe('email numbers', () => {
     expect((await ask(emailMetrics, 'range=30d')).metrics).toEqual({ totalSent: 4, deliveryRate: 50, openRate: 50, clickRate: 50, bounceRate: 25 });
   });
 
+  it('says whether delivery is being reported at all', async () => {
+    const before = process.env.POSTMARK_WEBHOOK_SECRET;
+    delete process.env.POSTMARK_WEBHOOK_SECRET;
+    expect((await ask(emailMetrics)).reports).toBe(false);
+    process.env.POSTMARK_WEBHOOK_SECRET = 'x';
+    expect((await ask(emailMetrics)).reports).toBe(true);
+    if (before === undefined) delete process.env.POSTMARK_WEBHOOK_SECRET; else process.env.POSTMARK_WEBHOOK_SECRET = before;
+  });
+
   it('counts an opened email as delivered even if no delivery report came', async () => {
     seed({ 'emailMessages/a': email({ openedAt: daysAgo(1) }) });
     expect((await ask(emailMetrics)).metrics).toMatchObject({ deliveryRate: 100, openRate: 100 });
@@ -163,6 +172,13 @@ describe('sites and people', () => {
   it('counts the sites each person has', async () => {
     const { users: list } = await ask(users);
     expect(list.map((u) => [u.uid, u.siteCount])).toEqual([['ann', 1], ['boss', 0]]);
+  });
+
+  it('calls people by the full name they signed up with', async () => {
+    seed({ 'users/cal': { username: 'cal1', fullName: 'Cal Owens', email: 'cal@example.com', createdAt: daysAgo(1) } });
+    expect((await ask(users)).users.find((u) => u.uid === 'cal').displayName).toBe('Cal Owens');
+    expect(await download('users')).toContain('"Cal Owens"');
+    expect((await ask(metrics)).recentActivity[0].description).toBe('Cal Owens signed up');
   });
 
   it('exports sites, people and emails', async () => {

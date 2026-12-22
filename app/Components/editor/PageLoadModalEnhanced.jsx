@@ -327,6 +327,11 @@ const PageLoadModalEnhanced = ({ visible, onCancel, onLoad, mode = 'load' }) => 
               <Text strong ellipsis style={{ display: 'block' }}>
                 {template.name}
               </Text>
+              {template.isActive === false && (
+                <Text type="danger" style={{ display: 'block', whiteSpace: 'normal' }}>
+                  Taken down{template.reviewNotes ? `: ${template.reviewNotes}` : ''}. Only you can see it.
+                </Text>
+              )}
               <Space size={4} wrap style={{ marginTop: 4 }}>
                 <Tag color="blue" size="small">{template.category}</Tag>
                 {template.tags?.slice(0, 2).map(tag => (

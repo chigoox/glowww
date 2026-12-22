@@ -1,6 +1,7 @@
 import { requireAdmin, refuse } from '@/lib/routeGuard';
 import { everySite, everyUser, emailsSince, toCsv } from '@/lib/platformNumbers';
 import { platformFailure } from '@/lib/platformFailure';
+import { planOf } from '@/lib/subscriptions';
 
 const FILES = {
   sites: async () => toCsv(
@@ -9,7 +10,7 @@ const FILES = {
   ),
   users: async () => toCsv(
     ['User ID', 'Username', 'Name', 'Email', 'Plan', 'Joined'],
-    (await everyUser()).map((u) => [u.uid, u.username, u.displayName, u.email, u.tier || u.subscriptionTier || 'free', u.createdAt])
+    (await everyUser()).map((u) => [u.uid, u.username, u.displayName, u.email, planOf(u).tier, u.createdAt])
   ),
   emails: async () => toCsv(
     ['Email ID', 'To', 'Subject', 'Status', 'Sent', 'Opens', 'Clicks'],

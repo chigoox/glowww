@@ -12,6 +12,7 @@ import LoadError from '../Components/ui/LoadError';
 import Frame from './Frame';
 import AccountPanel from './AccountPanel';
 import CreateSite from './CreateSite';
+import noteTab from './noteTab';
 import PlanPicker from '../Components/billing/PlanPicker';
 import Overview from './tabs/Overview';
 import Sites from './tabs/Sites';
@@ -23,14 +24,6 @@ const Emails = later(() => import('./tabs/Emails'));
 const Payments = later(() => import('./tabs/Payments'));
 const Shop = later(() => import('./tabs/Shop'));
 const SiteSettingsModal = dynamic(() => import('../Components/ui/SiteSettingsModal'), { ssr: false });
-
-// Puts the tab in the address, so a refresh or a shared link opens the same one.
-const noteTab = (tab) => {
-  const address = new URL(window.location.href);
-  address.search = '';
-  if (tab !== 'overview') address.searchParams.set('tab', tab);
-  window.history.replaceState(window.history.state, '', address);
-};
 
 export default function Dashboard() {
   const router = useRouter();
@@ -117,7 +110,7 @@ export default function Dashboard() {
   const screens = {
     overview: () => <Overview name={name} user={person} sites={sites} planName={plan.name} maxSites={plan.maxSites} onCreate={onCreate} onOpen={open} actions={actions} />,
     sites: () => <Sites sites={sites} user={person} plan={plan} atLimit={atLimit} onCreate={onCreate} onSeePlans={full} actions={actions} />,
-    templates: () => <Templates user={user} userData={userData} isAdmin={plan.id === 'admin'} />,
+    templates: () => <Templates isAdmin={user.isAdmin} />,
     analytics: () => <Analytics user={person} sites={sites} {...picking} />,
     emails: () => <Emails user={person} sites={sites} onCreate={onCreate} {...picking} />,
     payments: () => <Payments user={person} />,
@@ -129,7 +122,8 @@ export default function Dashboard() {
       tab={tab}
       onOpen={open}
       person={{ name, email: user.email, photo: userData?.photoURL || user.photoURL }}
-      planName={plan.name}
+      role={`${plan.name} plan`}
+      elsewhere={user.isAdmin && { label: 'Platform admin', href: '/admin' }}
       onAccount={() => setPanel('account')}
       onSignOut={async () => { await signOut(); router.push('/'); }}
     >

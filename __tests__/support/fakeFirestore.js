@@ -31,7 +31,8 @@ const writeField = (data, field, value) => {
   const last = keys.pop();
   let at = data;
   for (const key of keys) at = at[key] = isPlain(at[key]) ? at[key] : {};
-  at[last] = value;
+  if (value?.methodName === 'FieldValue.delete') delete at[last];
+  else at[last] = value;
 };
 
 // FieldValue.increment() and friends, applied the way the server would.
@@ -114,6 +115,7 @@ export function createFakeFirestore(seed = {}) {
       return query(path, [...steps, { type: 'orderBy', field, direction }]);
     },
     limit: (count) => query(path, [...steps, { type: 'limit', count }]),
+    select: (...fields) => query(path, [...steps, { type: 'select', fields }]),
     startAfter: (after) => query(path, [...steps, { type: 'startAfter', after }]),
     get: async () => {
       const parentOf = (key) => key.split('/').slice(0, -1);
@@ -136,6 +138,8 @@ export function createFakeFirestore(seed = {}) {
       if (after) docs = docs.slice(docs.findIndex((d) => d.id === after.after.id) + 1);
       const limit = steps.find((s) => s.type === 'limit');
       if (limit) docs = docs.slice(0, limit.count);
+      const select = steps.find((s) => s.type === 'select');
+      if (select) docs = docs.map((d) => ({ ...d, data: () => Object.fromEntries(Object.entries(d.data()).filter(([field]) => select.fields.includes(field))) }));
       return { docs, empty: docs.length === 0, size: docs.length, forEach: (fn) => docs.forEach(fn) };
     }
   });

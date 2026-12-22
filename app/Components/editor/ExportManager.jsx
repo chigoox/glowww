@@ -78,11 +78,8 @@ const ExportManager = () => {
       return;
     }
     
-    const subscription = user?.subscription?.tier;
-    const isPro = ['pro', 'premium', 'enterprise'].includes(subscription);
-    
-    if (!isPro) {
-      message.error('Template saving is only available for Pro users and above');
+    if (user.subscriptionTier === 'free') {
+      message.error('Previewing a template comes with the Pro and Business plans');
       return;
     }
     

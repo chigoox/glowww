@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { signInWithEmail, signInWithUsername, signInWithGoogle } from '../../../../lib/auth';
 import { useRouter } from 'next/navigation';
+import { afterSignIn } from '@/lib/returnPath';
 import { VideoBackground } from '../../../../components/VideoBackground';
 
 export default function LoginPage() {
@@ -40,7 +41,7 @@ export default function LoginPage() {
         // Sign in with username
         await signInWithUsername(formData.emailOrUsername, formData.password);
       }
-      router.push('/dashboard'); // Redirect to dashboard to manage sites
+      router.push(afterSignIn(window.location));
     } catch (error) {
       if (error.code === 'auth/user-not-found') {
         setError('No account found with this email/username');
@@ -63,7 +64,7 @@ export default function LoginPage() {
     setError('');
     try {
       await signInWithGoogle();
-      router.push('/dashboard'); // Redirect to dashboard for site management
+      router.push(afterSignIn(window.location));
     } catch (error) {
       setError(error.message);
     } finally {

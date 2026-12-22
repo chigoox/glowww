@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/routeGuard';
 import { everySite, everyUser } from '@/lib/platformNumbers';
 import { platformFailure } from '@/lib/platformFailure';
+import { planOf } from '@/lib/subscriptions';
 
 const text = (value) => value?.toDate?.()?.toISOString() || value || null;
 
@@ -18,7 +19,7 @@ export async function GET(request) {
         displayName: u.displayName,
         email: u.email,
         photoURL: u.photoURL,
-        tier: u.tier || u.subscriptionTier || u.subscription?.plan || 'free',
+        tier: planOf(u).tier,
         siteCount: sites.filter((s) => s.userId === u.uid).length,
         createdAt: text(u.createdAt)
       }))

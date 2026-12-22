@@ -22,6 +22,8 @@ export function createFakeAuth(claims = {}) {
       if (!uid) throw new Error('Decoding Firebase ID token failed');
       return { uid, email: `${uid}@example.test`, email_verified: true, ...claims[uid] };
     },
-    createCustomToken: async (uid) => `custom-${uid}`
+    createCustomToken: async (uid) => `custom-${uid}`,
+    getUser: async (uid) => ({ uid, customClaims: claims[uid] }),
+    setCustomUserClaims: async (uid, next) => { claims[uid] = next; }
   };
 }

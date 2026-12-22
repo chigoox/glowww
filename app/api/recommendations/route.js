@@ -9,8 +9,11 @@ export async function GET(request) {
   if (response) return response;
   try {
     const wanted = Math.min(Math.max(parseInt(new URL(request.url).searchParams.get('limit'), 10) || 20, 1), 50);
-    const { success, templates, error } = await getTemplates({ limitCount: 100 });
-    if (!success) throw new Error(error);
+    // The newest, and the ones we picked however old they are.
+    const lists = await Promise.all([getTemplates({ limitCount: 100 }), getTemplates({ limitCount: 50, onlyFeatured: true })]);
+    const failed = lists.find(({ success }) => !success);
+    if (failed) throw new Error(failed.error);
+    const templates = [...new Map(lists.flatMap((list) => list.templates).map((template) => [template.id, template])).values()];
     const listed = templates.map((template) => publicTemplate(template)).filter(Boolean);
     return Response.json({ success: true, recommendations: rankTemplates(listed, await recentInteractions(user.uid)).slice(0, wanted) });
   } catch (error) {

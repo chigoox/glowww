@@ -1,227 +1,61 @@
-/**
- * API endpoints for template moderation and marketplace management
- * GET /api/admin/templates - Get templates by status with pagination
- */
+import { FieldValue } from 'firebase-admin/firestore';
+import { adminDb } from '@/lib/firebaseAdmin';
+import { platformFailure } from '@/lib/platformFailure';
+import { isDocId, no, readJson, refused, requireAdmin } from '@/lib/routeGuard';
+import { REVIEW_FIELDS, forReview, insideTemplate, isDown } from '@/lib/templateReview';
 
-import { NextResponse } from 'next/server';
-import { db, collection, query, where, getDocs, orderBy, limit, doc, getDoc, updateDoc } from '@/lib/serverFirestore';
-import { requireAdmin } from '@/lib/routeGuard';
+const MOST = 500;
 
-export async function GET(request) {
-  try {
-    // Verify admin access
-    const { response } = await requireAdmin(request);
-    if (response) return response;
-
-    const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
-    const category = searchParams.get('category');
-    const page = parseInt(searchParams.get('page')) || 1;
-    const pageSize = parseInt(searchParams.get('pageSize')) || 20;
-    const sortBy = searchParams.get('sortBy') || 'createdAt';
-    const sortOrder = searchParams.get('sortOrder') || 'desc';
-
-    // Build query
-    let templateQuery = collection(db, 'pageTemplates');
-    const constraints = [];
-
-    // Add status filter
-    if (status && status !== 'all') {
-      constraints.push(where('status', '==', status));
-    }
-
-    // Add category filter
-    if (category && category !== 'all') {
-      constraints.push(where('category', '==', category));
-    }
-
-    // Add ordering
-    if (sortOrder === 'desc') {
-      constraints.push(orderBy(sortBy, 'desc'));
-    } else {
-      constraints.push(orderBy(sortBy, 'asc'));
-    }
-
-    // Add pagination
-    constraints.push(limit(pageSize));
-
-    if (constraints.length > 0) {
-      templateQuery = query(templateQuery, ...constraints);
-    }
-
-    const querySnapshot = await getDocs(templateQuery);
-    const templates = [];
-
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      templates.push({
-        id: doc.id,
-        ...data,
-        createdAt: data.createdAt?.toDate?.()?.toISOString() || data.createdAt,
-        updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt,
-        reviewedAt: data.reviewedAt?.toDate?.()?.toISOString() || data.reviewedAt
-      });
-    });
-
-    // Get total count for pagination
-    const totalQuery = query(
-      collection(db, 'pageTemplates'),
-      ...(status && status !== 'all' ? [where('status', '==', status)] : []),
-      ...(category && category !== 'all' ? [where('category', '==', category)] : [])
-    );
-    const totalSnapshot = await getDocs(totalQuery);
-    const totalCount = totalSnapshot.size;
-
-    return NextResponse.json({
-      success: true,
-      templates,
-      pagination: {
-        page,
-        pageSize,
-        totalCount,
-        totalPages: Math.ceil(totalCount / pageSize),
-        hasNext: page * pageSize < totalCount,
-        hasPrev: page > 1
-      }
-    });
-
-  } catch (error) {
-    console.error('Error fetching templates:', error);
-    return NextResponse.json({ 
-      success: false, 
-      error: 'Failed to fetch templates' 
-    }, { status: 500 });
-  }
+async function find(templateId) {
+  if (!isDocId(templateId)) throw no('BAD_REQUEST', 'Choose a template');
+  const snap = await adminDb.collection('pageTemplates').doc(templateId).get();
+  if (!snap.exists) throw no('NOT_FOUND', 'That template is no longer there');
+  return snap;
 }
 
-export async function PUT(request) {
+const DECISIONS = {
+  approve: () => ({ moderationStatus: 'approved', isActive: true, reviewNotes: FieldValue.delete() }),
+  'take-down': (template, { reason }) => {
+    const reviewNotes = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
+    if (!reviewNotes) throw no('BAD_REQUEST', 'Say why you are taking it down');
+    return { moderationStatus: 'rejected', isActive: false, isFeatured: false, reviewNotes };
+  },
+  feature: (template) => {
+    if (isDown(template)) throw no('BAD_REQUEST', 'Approve this template before you feature it');
+    return { isFeatured: true };
+  },
+  unfeature: () => ({ isFeatured: false })
+};
+
+const answering = (failure, work) => async (request) => {
+  const { user, response } = await requireAdmin(request);
+  if (response) return response;
   try {
-    // Verify admin access
-    const { user, response } = await requireAdmin(request);
-    if (response) return response;
-
-    const { templateId, action, data } = await request.json();
-
-    if (!templateId || !action) {
-      return NextResponse.json({
-        success: false,
-        error: 'Template ID and action are required'
-      }, { status: 400 });
-    }
-
-    const templateRef = doc(db, 'pageTemplates', templateId);
-    const templateDoc = await getDoc(templateRef);
-
-    if (!templateDoc.exists()) {
-      return NextResponse.json({
-        success: false,
-        error: 'Template not found'
-      }, { status: 404 });
-    }
-
-    let updateData = {
-      updatedAt: new Date(),
-      reviewedBy: user.uid,
-      reviewedAt: new Date()
-    };
-
-    switch (action) {
-      case 'approve':
-        updateData.status = 'approved';
-        updateData.approvedAt = new Date();
-        break;
-      
-      case 'reject':
-        updateData.status = 'rejected';
-        updateData.rejectedAt = new Date();
-        updateData.rejectionReason = data?.rejectionReason || 'Template rejected by admin';
-        break;
-      
-      case 'feature':
-        updateData.featured = data?.featured !== undefined ? data.featured : true;
-        updateData.featuredAt = data?.featured ? new Date() : null;
-        break;
-      
-      case 'update_status':
-        updateData.status = data?.status;
-        if (data?.reviewNotes) {
-          updateData.reviewNotes = data.reviewNotes;
-        }
-        if (data?.adminRating) {
-          updateData.adminRating = data.adminRating;
-        }
-        break;
-      
-      default:
-        return NextResponse.json({
-          success: false,
-          error: 'Invalid action'
-        }, { status: 400 });
-    }
-
-    // Merge with provided data
-    updateData = { ...updateData, ...data };
-
-    await updateDoc(templateRef, updateData);
-
-    return NextResponse.json({
-      success: true,
-      message: `Template ${action} successful`
-    });
-
+    return Response.json({ ok: true, ...(await work(request, user)) });
   } catch (error) {
-    console.error('Error updating template:', error);
-    return NextResponse.json({ 
-      success: false, 
-      error: 'Failed to update template' 
-    }, { status: 500 });
+    return error?.refusal ? refused(error) : platformFailure(failure, error);
   }
-}
+};
+const chosen = (request) => new URL(request.url).searchParams.get('templateId');
 
-export async function DELETE(request) {
-  try {
-    // Verify admin access
-    const { user, response } = await requireAdmin(request);
-    if (response) return response;
+// GET /api/admin/templates - every template other people can see, or that was taken down
+// GET /api/admin/templates?templateId= - the words and addresses in one of them
+export const GET = answering('The templates could not be loaded', async (request) => {
+  const templateId = chosen(request);
+  if (templateId !== null) return insideTemplate((await find(templateId)).data().jsonData);
+  const { docs } = await adminDb.collection('pageTemplates').orderBy('createdAt', 'desc').limit(MOST).select(...REVIEW_FIELDS).get();
+  return { templates: docs.map((doc) => forReview(doc.id, doc.data())).filter(Boolean) };
+});
 
-    const { searchParams } = new URL(request.url);
-    const templateId = searchParams.get('templateId');
+// PUT { templateId, action: approve | take-down | feature | unfeature, reason }
+export const PUT = answering('That could not be saved', async (request, user) => {
+  const { templateId, action, reason } = await readJson(request);
+  if (!Object.hasOwn(DECISIONS, action)) throw no('BAD_REQUEST', 'Choose what to do with this template');
+  const { ref, data } = await find(templateId).then((snap) => ({ ref: snap.ref, data: snap.data() }));
+  await ref.update({ ...DECISIONS[action](data, { reason }), moderatedBy: user.uid, moderatedAt: FieldValue.serverTimestamp() });
+});
 
-    if (!templateId) {
-      return NextResponse.json({
-        success: false,
-        error: 'Template ID is required'
-      }, { status: 400 });
-    }
-
-    const templateRef = doc(db, 'pageTemplates', templateId);
-    const templateDoc = await getDoc(templateRef);
-
-    if (!templateDoc.exists()) {
-      return NextResponse.json({
-        success: false,
-        error: 'Template not found'
-      }, { status: 404 });
-    }
-
-    // Soft delete - mark as deleted instead of actually deleting
-    await updateDoc(templateRef, {
-      status: 'deleted',
-      deletedAt: new Date(),
-      deletedBy: user.uid,
-      updatedAt: new Date()
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: 'Template deleted successfully'
-    });
-
-  } catch (error) {
-    console.error('Error deleting template:', error);
-    return NextResponse.json({ 
-      success: false, 
-      error: 'Failed to delete template' 
-    }, { status: 500 });
-  }
-}
+// DELETE ?templateId= - for good, with its older versions
+export const DELETE = answering('The template could not be deleted', async (request) => {
+  await adminDb.recursiveDelete((await find(chosen(request))).ref);
+});
