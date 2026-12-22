@@ -12,7 +12,8 @@ import {
   SUBSCRIPTION_TIERS, 
   getUsagePercentage, 
   formatStorageSize,
-  getUpgradeBenefits 
+  getUpgradeBenefits,
+  TIER_LIMITS
 } from '../../../../lib/subscriptions';
 
 const { Text, Title } = Typography;
@@ -21,14 +22,14 @@ const { Text, Title } = Typography;
  * Subscription Tier Badge Component
  */
 export const SubscriptionBadge = ({ tier, size = 'default' }) => {
-  const isPro = tier === SUBSCRIPTION_TIERS.PRO;
+  const isPaid = tier in TIER_LIMITS && tier !== SUBSCRIPTION_TIERS.FREE;
   
   return (
     <Badge 
       count={
         <div style={{
-          background: isPro ? 'linear-gradient(45deg, #ffd700, #ffed4a)' : '#fa8c16',
-          color: isPro ? '#000' : '#fff',
+          background: isPaid ? 'linear-gradient(45deg, #ffd700, #ffed4a)' : '#fa8c16',
+          color: isPaid ? '#000' : '#fff',
           padding: '2px 8px',
           borderRadius: '12px',
           fontSize: size === 'small' ? '10px' : '12px',
@@ -36,11 +37,11 @@ export const SubscriptionBadge = ({ tier, size = 'default' }) => {
           display: 'flex',
           alignItems: 'center',
           gap: 4,
-          border: isPro ? '1px solid #ffd700' : 'none',
-          boxShadow: isPro ? '0 2px 8px rgba(255, 215, 0, 0.3)' : 'none'
+          border: isPaid ? '1px solid #ffd700' : 'none',
+          boxShadow: isPaid ? '0 2px 8px rgba(255, 215, 0, 0.3)' : 'none'
         }}>
-          {isPro ? <CrownOutlined /> : null}
-          {isPro ? 'PRO' : 'FREE'}
+          {isPaid ? <CrownOutlined /> : null}
+          {(isPaid ? tier : SUBSCRIPTION_TIERS.FREE).toUpperCase()}
         </div>
       }
       offset={[0, 0]}
@@ -119,7 +120,7 @@ export const StorageUsageCard = ({
   style = {} 
 }) => {
   const { tier, usage, limits } = subscription;
-  const isPro = tier === SUBSCRIPTION_TIERS.PRO;
+  const isPaid = tier in TIER_LIMITS && tier !== SUBSCRIPTION_TIERS.FREE;
   
   return (
     <Card 
@@ -138,7 +139,7 @@ export const StorageUsageCard = ({
         limit={formatStorageSize(limits.maxStorage)}
         icon={<CloudOutlined style={{ color: '#52c41a' }} />}
         color="#52c41a"
-        showUpgrade={!isPro}
+        showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
       />
       
@@ -148,7 +149,7 @@ export const StorageUsageCard = ({
         limit={limits.maxImages}
         icon={<PictureOutlined style={{ color: '#1890ff' }} />}
         color="#1890ff"
-        showUpgrade={!isPro}
+        showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
       />
       
@@ -158,7 +159,7 @@ export const StorageUsageCard = ({
         limit={limits.maxVideos}
         icon={<VideoCameraOutlined style={{ color: '#722ed1' }} />}
         color="#722ed1"
-        showUpgrade={!isPro}
+        showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
       />
       
@@ -168,11 +169,11 @@ export const StorageUsageCard = ({
         limit={limits.maxSites}
         icon={<GlobalOutlined style={{ color: '#fa8c16' }} />}
         color="#fa8c16"
-        showUpgrade={!isPro}
+        showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
       />
       
-      {!isPro && (
+      {!isPaid && (
         <Button 
           type="primary" 
           icon={<CrownOutlined />}
