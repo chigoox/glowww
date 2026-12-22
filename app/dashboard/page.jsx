@@ -54,11 +54,12 @@ import { updateProfile } from 'firebase/auth';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { checkUsernameExists, signOut, updateUserData } from '../../lib/auth';
+import { changeUsername, signOut, updateUserData } from '../../lib/auth';
 import { startPaypalOnboarding } from '../../lib/paypal';
-import { canCreateSite, createSite, deleteSite, getUserSites, syncUserSiteCount, updateSite } from '../../lib/sites';
+import { getUserSites, updateSite } from '../../lib/sites';
+import { createSite, deleteSite } from '../../lib/siteRequests';
 import { PRICING_PLANS, getStripeMetrics, startStripeConnectOnboarding } from '../../lib/stripe';
-import { ensureUserSubscription, getUserSubscription } from '../../lib/subscriptions';
+import { getUserSubscription } from '../../lib/subscriptions';
 import FlipSiteCard from '../Components/ui/FlipSiteCard';
 import SiteSettingsModal from '../Components/ui/SiteSettingsModal';
 import useIsMobile from '../Hooks/useIsMobile';
@@ -146,7 +147,6 @@ export default function Dashboard() {
   const [managing, setManaging] = useState(false);
   const [showUpdatePaymentModal, setShowUpdatePaymentModal] = useState(false);
   const [selectedUpgradePlan, setSelectedUpgradePlan] = useState('pro');
-  const [upgradeReason, setUpgradeReason] = useState('');
   
   // Insights and metrics
   const [stripeMetrics, setStripeMetrics] = useState(null);
@@ -302,22 +302,6 @@ export default function Dashboard() {
     return () => { aborted = true; };
   }, [isAnalyticsModalVisible, selectedAnalyticsSite, user?.username]);
 
-  // Passive site usage reconciliation
-  useEffect(() => {
-    if (!user?.uid) return;
-    if (!subscription) return;
-    // Skip for admin users
-    const isAdmin = userData?.tier === 'admin' || 
-                   userData?.subscriptionTier === 'admin' || 
-                   subscription?.tier === 'admin';
-    if (isAdmin) return;
-    
-    const handle = setTimeout(() => {
-      syncUserSiteCount(user.uid).catch(()=>{});
-    }, 1500);
-    return () => clearTimeout(handle);
-  }, [user?.uid, userData?.tier, userData?.subscriptionTier, subscription?.tier]);
-
   const onTabChange = (key) => {
     setActiveTab(key);
     if (typeof window !== 'undefined') {
@@ -343,10 +327,6 @@ export default function Dashboard() {
     if (!user?.uid) return;
     try {
       setSubscriptionLoading(true);
-      
-      // Ensure user has proper subscription data (handles migration)
-      await ensureUserSubscription(user.uid);
-      
       const sub = await getUserSubscription(user.uid);
       setSubscription(sub);
     } catch (error) {
@@ -405,10 +385,10 @@ export default function Dashboard() {
 
   const handleTogglePublish = async (site) => {
     try {
-      const updatedSite = { ...site, isPublished: !site.isPublished };
-      await updateSite(updatedSite);
+      const isPublished = !site.isPublished;
+      await updateSite(user.uid, site.id, { isPublished, publishedAt: isPublished ? new Date() : null });
       await loadUserSites();
-      message.success(`Site ${updatedSite.isPublished ? 'published' : 'unpublished'} successfully`);
+      message.success(`Site ${isPublished ? 'published' : 'unpublished'} successfully`);
     } catch (error) {
       message.error('Failed to update site');
     }
@@ -417,7 +397,7 @@ export default function Dashboard() {
   const confirmDeleteSite = async () => {
     if (!siteToDelete) return;
     try {
-  await deleteSite(user.uid, siteToDelete.id);
+      await deleteSite(siteToDelete.id);
       await loadUserSites();
       message.success('Site deleted successfully');
       setIsDeleteModalVisible(false);
@@ -431,38 +411,15 @@ export default function Dashboard() {
     if (!user?.uid) return;
     try {
       setProcessingCreate(true);
-      console.log('Starting site creation for admin user:', user.uid, 'with values:', values);
-      
-      const canCreate = await canCreateSite(user.uid);
-      console.log('canCreateSite result:', canCreate);
-      if (!canCreate.allowed) {
-        console.log('Site creation not allowed:', canCreate.reason);
-        message.error(canCreate.reason);
-        if (canCreate.reason.includes('upgrade')) {
-          setUpgradeReason('create_site');
-          setShowUpgradeModal(true);
-        }
-        return;
-      }
-
-      const siteData = {
-        name: values.siteName,
-        description: values.description || '',
-        subdomain: values.subdomain,
-        url: values.siteUrl,
-        isPublished: false
-      };
-
-      console.log('Creating site with data:', siteData);
-      await createSite(user.uid, siteData);
-      console.log('Site created successfully, reloading sites...');
+      await createSite({ name: values.siteName, description: values.description, subdomain: values.subdomain || undefined });
       await loadUserSites();
       message.success('Site created successfully!');
       setIsCreateModalVisible(false);
       createForm.resetFields();
     } catch (error) {
       console.error('Error creating site:', error);
-      message.error('Failed to create site: ' + (error.message || 'Unknown error'));
+      message.error(error.message);
+      if (error.code === 'SITE_LIMIT') setShowUpgradeModal(true);
     } finally {
       setProcessingCreate(false);
     }
@@ -476,12 +433,10 @@ export default function Dashboard() {
 
   const fixAdminTier = async () => {
     try {
-      const token = await user.getIdToken();
-      const response = await fetch('/api/fix-admin-tier', {
+      const response = await authFetch('/api/fix-admin-tier', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({ userId: user.uid })
       });
@@ -490,8 +445,6 @@ export default function Dashboard() {
       
       if (data.success) {
         message.success('Admin tier fixed successfully!');
-        // Reload user data
-        await loadUserData();
         await loadUserSites();
       } else {
         message.error(data.error || 'Failed to fix admin tier');
@@ -622,8 +575,7 @@ export default function Dashboard() {
   };
 
   const currentPlan = getCurrentPlan();
-  const rawUsage = subscription ? subscription.usage?.sitesCount : undefined;
-  const siteUsage = (typeof rawUsage === 'number' && rawUsage >= 0) ? rawUsage : sites.length;
+  const siteUsage = sites.length;
   // For admin users, always use -1 (unlimited) regardless of subscription limits
   const maxSites = currentPlan.name === 'Admin' ? -1 : (subscription ? subscription.limits?.maxSites : currentPlan.maxSites);
   const usagePercentage = maxSites === -1 ? 0 : (siteUsage / maxSites) * 100;
@@ -1698,21 +1650,9 @@ export default function Dashboard() {
                     try {
                       setSavingAccount(true);
                       
-                      // Check username availability if changed
-                      if (values.username !== currentCanonicalUsername) {
-                        const isAvailable = await checkUsernameExists(values.username);
-                        if (isAvailable) {
-                          message.error('Username is already taken');
-                          return;
-                        }
-                      }
-
-                      // Update user data
-                      await updateUserData(user.uid, {
-                        fullName: values.fullName,
-                        username: values.username,
-                        phone: values.phone
-                      });
+                      if (values.username !== currentCanonicalUsername) await changeUsername(values.username);
+                      const saved = await updateUserData(user.uid, { fullName: values.fullName, phone: values.phone || '' });
+                      if (!saved) throw new Error('Failed to update profile');
 
                       // Update auth profile
                       await updateProfile(auth.currentUser, {
@@ -1724,7 +1664,7 @@ export default function Dashboard() {
                       setShowAccountSettings(false);
                     } catch (error) {
                       console.error('Error updating profile:', error);
-                      message.error('Failed to update profile');
+                      message.error(error.message);
                     } finally {
                       setSavingAccount(false);
                     }
@@ -2035,16 +1975,10 @@ export default function Dashboard() {
             setShowSiteSettings(false);
             setSelectedSite(null);
           }}
-          onSave={async (updatedSite) => {
-            try {
-              await updateSite(updatedSite);
-              await loadUserSites();
-              message.success('Site settings updated');
-              setShowSiteSettings(false);
-              setSelectedSite(null);
-            } catch (error) {
-              message.error('Failed to update site settings');
-            }
+          user={user}
+          onSiteUpdated={(site) => {
+            setSelectedSite(site);
+            loadUserSites();
           }}
         />
       )}

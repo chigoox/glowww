@@ -3,26 +3,10 @@ import { NextResponse } from 'next/server';
 import { cleanDomain } from '@/lib/customDomains';
 import { removeDomain, getDomain } from '@/lib/domains';
 import { readJson, refuse, requireSiteOwner } from '@/lib/routeGuard';
+import { detachDomain } from '@/lib/vercelDomains';
 import { db, doc, getDoc, deleteDoc } from '@/lib/serverFirestore';
 
 export const runtime = 'nodejs';
-
-const VERCEL_PROJECT_ID = process.env.VERCEL_PROJECT_ID;
-const VERCEL_TOKEN = process.env.VERCEL_TOKEN;
-const VERCEL_TEAM_ID = process.env.VERCEL_TEAM_ID;
-
-async function removeFromVercel(domain) {
-  const url = `https://api.vercel.com/v10/projects/${VERCEL_PROJECT_ID}/domains/${domain}${VERCEL_TEAM_ID ? `?teamId=${encodeURIComponent(VERCEL_TEAM_ID)}` : ''}`;
-  const res = await fetch(url, {
-    method: 'DELETE',
-    headers: {
-      Authorization: `Bearer ${VERCEL_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-  body: undefined,
-  });
-  return await res.json();
-}
 
 export async function DELETE(req, { params }) {
   try {
@@ -37,7 +21,7 @@ export async function DELETE(req, { params }) {
     const mappingRef = doc(db, 'domains', domain);
     const mapping = (await getDoc(mappingRef)).data();
     if (mapping?.userId === user.uid && mapping.siteId === site.id) {
-      await removeFromVercel(domain);
+      await detachDomain(domain);
       await deleteDoc(mappingRef);
     }
     await removeDomain(user.uid, site.id, domain);

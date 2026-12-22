@@ -20,6 +20,8 @@ const PUBLIC = {
   'GET domain-lookup': 'finds the site for a web address',
   'GET subdomain-lookup': 'finds the site for a web address',
   'GET subdomain-available': 'says whether an address is free',
+  'GET account/username': 'says whether a username is free, for the sign-up form',
+  'POST account/sign-in': 'is how someone signs in',
   'POST sites/[username]/[site]/analytics/collect': 'counts a visit',
   'POST cart/validate': 'checks prices before anyone signs in',
   'POST cart/estimate': 'adds up a cart before anyone signs in',

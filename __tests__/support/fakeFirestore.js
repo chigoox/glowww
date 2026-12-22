@@ -168,6 +168,9 @@ export function createFakeFirestore(seed = {}) {
     collection: collectionRef,
     collectionGroup: (name) => query(`**/${name}`, []),
     doc: docRef,
+    recursiveDelete: async ({ path }) => {
+      for (const key of [...records.keys()]) if (key === path || key.startsWith(`${path}/`)) records.delete(key);
+    },
     batch: () => {
       const writes = [];
       return {

@@ -21,6 +21,7 @@ export function createFakeAuth(claims = {}) {
       const uid = token.startsWith('token-') ? token.slice(6) : null;
       if (!uid) throw new Error('Decoding Firebase ID token failed');
       return { uid, email: `${uid}@example.test`, email_verified: true, ...claims[uid] };
-    }
+    },
+    createCustomToken: async (uid) => `custom-${uid}`
   };
 }

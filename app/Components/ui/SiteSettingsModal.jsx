@@ -5,9 +5,13 @@ import { Modal, Form, Input, Button, message, Divider, Typography, Space, Tag, A
 import PaymentProvidersSettings from '@/app/dashboard/Admin/Componets/Sections/PaymentProvidersSettings';
 import { CopyOutlined, GlobalOutlined, EditOutlined, LinkOutlined, SettingOutlined, CheckOutlined, StopOutlined, EyeOutlined, ExclamationCircleOutlined, InfoCircleOutlined, CloudUploadOutlined, LinkOutlined as LinkIcon, TagsOutlined, CodeOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { updateSite } from '../../../lib/sites';
+import { moveSite } from '../../../lib/siteRequests';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
+
+// Saved dates come back as database timestamps; a change just made is a plain Date.
+const shortDate = (when) => (when?.toDate?.() || new Date(when)).toLocaleDateString();
 
 /**
  * Site Settings Modal Component
@@ -134,8 +138,6 @@ const SiteSettingsModal = ({
       const updatedData = {
         name: values.name.trim(),
         description: values.description?.trim() || '',
-        subdomain: values.subdomain.trim(),
-        customDomain: values.customDomain?.trim() || null,
         isPublished: published,
         publishedAt: published && !site.isPublished ? new Date() : site.publishedAt,
         // SEO
@@ -153,9 +155,10 @@ const SiteSettingsModal = ({
         seoAdditionalMeta: Array.isArray(values.seoAdditionalMeta) ? values.seoAdditionalMeta.filter(m=>m && m.name && m.value) : [],
       };
 
+      const subdomainChanged = site.subdomain !== subdomain;
+      if (subdomainChanged) await moveSite(site.id, subdomain);
       await updateSite(user.uid, site.id, updatedData);
-      
-  const subdomainChanged = site.subdomain !== updatedData.subdomain;
+      updatedData.subdomain = subdomain;
   message.success(subdomainChanged ? `Subdomain updated to ${updatedData.subdomain}` : 'Site settings updated successfully!');
   if (subdomainUpdateError) setSubdomainUpdateError('');
       setLastSubdomainSaved(updatedData.subdomain);
@@ -179,7 +182,7 @@ const SiteSettingsModal = ({
       if (attemptedSub && attemptedSub !== lastSubdomainSaved) {
         setSubdomainUpdateError(`Failed to update subdomain to "${attemptedSub}". ${error.message || ''}`.trim());
       }
-      message.error('Failed to update site settings');
+      message.error(error.message || 'Failed to update site settings');
     } finally {
       setLoading(false);
     }
@@ -428,9 +431,9 @@ const SiteSettingsModal = ({
 
                   <Card size="small" title={<span><InfoCircleOutlined /> Site Metadata</span>} className="ssm-card">
                     <Space direction="vertical" style={{ width: '100%' }}>
-                      <div><Text type="secondary">Created:</Text> <Text>{new Date(site.createdAt.toDate()).toLocaleDateString()}</Text></div>
-                      <div><Text type="secondary">Last Updated:</Text> <Text>{new Date(site.updatedAt.toDate()).toLocaleDateString()}</Text></div>
-                      {site.publishedAt && <div><Text type="secondary">Published:</Text> <Text>{new Date(site.publishedAt.toDate()).toLocaleDateString()}</Text></div>}
+                      <div><Text type="secondary">Created:</Text> <Text>{shortDate(site.createdAt)}</Text></div>
+                      <div><Text type="secondary">Last Updated:</Text> <Text>{shortDate(site.updatedAt)}</Text></div>
+                      {site.publishedAt && <div><Text type="secondary">Published:</Text> <Text>{shortDate(site.publishedAt)}</Text></div>}
                       <div><Text type="secondary">Site ID:</Text> <Text code copyable>{site.id}</Text></div>
                     </Space>
                   </Card>
@@ -506,7 +509,7 @@ const SiteSettingsModal = ({
                                 return;
                               }
                               message.success({ content: 'Subdomain available! Claiming…', key: 'claim-check', duration: 2 });
-                              await updateSite(user.uid, site.id, { subdomain: v });
+                              await moveSite(site.id, v);
                               message.success('Subdomain claimed and saved');
                               form.setFieldsValue({ subdomain: v });
                               setClaimSub('');

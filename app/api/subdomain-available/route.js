@@ -1,24 +1,16 @@
 import { NextResponse } from 'next/server';
+import { subdomainProblem } from '@/lib/subdomains';
 import { db, collectionGroup, query, where, getDocs, doc, getDoc } from '@/lib/serverFirestore';
 
 export const runtime = 'nodejs';
 
-const RESERVED = new Set(['www','api','admin','mail','ftp','dev','localhost','app']);
-
-function normalizeLabel(raw) {
-  if (!raw) return '';
-  return raw.toString().trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
-}
-
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const raw = (searchParams.get('subdomain') || '').toString();
-    const normalized = normalizeLabel(raw);
-    if (!normalized) return NextResponse.json({ ok: false, error: 'Missing subdomain' }, { status: 400 });
-    if (normalized.length < 1 || normalized.length > 63) return NextResponse.json({ ok: false, error: 'Invalid length' }, { status: 400 });
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalized)) return NextResponse.json({ ok: false, error: 'Invalid format' }, { status: 400 });
-    if (RESERVED.has(normalized)) return NextResponse.json({ ok: true, available: false, reason: 'reserved' });
+    const normalized = (searchParams.get('subdomain') || '').trim().toLowerCase();
+    const problem = subdomainProblem(normalized);
+    if (problem === 'invalid') return NextResponse.json({ ok: false, error: 'Use letters, numbers and hyphens, starting and ending with a letter or number' }, { status: 400 });
+    if (problem) return NextResponse.json({ ok: true, available: false, reason: problem });
 
     // Check top-level domains mapping (e.g. custom domains)
     try {
