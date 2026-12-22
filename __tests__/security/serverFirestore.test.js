@@ -6,7 +6,7 @@ const firebase = require('@/lib/firebaseAdmin');
 const { createFakeFirestore } = require('../support/fakeFirestore');
 const fs = require('@/lib/serverFirestore');
 
-const { db } = fs;
+const { db, Timestamp } = fs;
 
 beforeEach(() => {
   firebase.adminDb = createFakeFirestore({
@@ -60,7 +60,7 @@ it('counts up, adds to lists and stamps the time', async () => {
   const ann = fs.doc(db, 'users', 'ann');
   await fs.updateDoc(ann, { visits: fs.increment(2), tags: fs.arrayUnion('b'), seen: fs.serverTimestamp() });
   await fs.updateDoc(ann, { tags: fs.arrayRemove('a') });
-  expect((await fs.getDoc(ann)).data()).toMatchObject({ visits: 3, tags: ['b'], seen: expect.any(Date) });
+  expect((await fs.getDoc(ann)).data()).toMatchObject({ visits: 3, tags: ['b'], seen: expect.any(Timestamp) });
 });
 
 it('counts and averages without reading every record', async () => {

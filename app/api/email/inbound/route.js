@@ -1,37 +1,29 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
-import { verifyInboundSignature } from '@/lib/email/webhookAuth';
+import { requireAdmin } from '@/lib/routeGuard';
+import { sameSecret, verifyInboundSignature } from '@/lib/email/webhookAuth';
+import { plain } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const answer = (status, error) => NextResponse.json({ ok: false, error }, { status });
+
 // POST: Postmark (or other) inbound webhook normalization.
 // Store minimal fields for later inspection.
+// Set INBOUND_WEBHOOK_SECRET for signed requests, or INBOUND_SECRET for a plain x-inbound-secret header.
 export async function POST(req) {
+  const { INBOUND_WEBHOOK_SECRET, INBOUND_SECRET } = process.env;
+  if (!INBOUND_WEBHOOK_SECRET && !INBOUND_SECRET) return answer(503, 'Incoming email is not set up');
+  const text = await req.text();
+  const trusted = INBOUND_WEBHOOK_SECRET
+    ? verifyInboundSignature(text, req.headers.get('x-inbound-signature'), INBOUND_WEBHOOK_SECRET)
+    : sameSecret(req.headers.get('x-inbound-secret'), INBOUND_SECRET);
+  if (!trusted) return answer(401, 'Invalid signature');
   try {
-    // Get raw body for signature verification
-    const bodyText = await req.text();
-    const body = JSON.parse(bodyText);
-    
-    // Verify webhook signature if secret is configured
-    const secret = process.env.INBOUND_WEBHOOK_SECRET;
-    if (secret) {
-      const signature = req.headers.get('x-inbound-signature');
-      if (!verifyInboundSignature(bodyText, signature, secret)) {
-        console.warn('Inbound webhook signature verification failed');
-        return NextResponse.json({ ok: false, error: 'Invalid signature' }, { status: 401 });
-      }
-    }
-    
-    // Fallback: legacy header auth (deprecated but maintained for compatibility)
-    const legacySecret = process.env.INBOUND_SECRET;
-    if (!secret && legacySecret) {
-      const provided = req.headers.get('x-inbound-secret');
-      if (provided !== legacySecret) {
-        return NextResponse.json({ ok:false, error:'unauthorized' }, { status:401 });
-      }
-    }
-    const doc = {
+    const body = JSON.parse(text);
+    await adminDb.collection('emailInbound').add({
       receivedAt: new Date(),
       from: body.From || body.from || body.sender || null,
       to: body.To || body.to || null,
@@ -39,24 +31,23 @@ export async function POST(req) {
       text: body.TextBody || body.text || '',
       html: body.HtmlBody || body.html || '',
       headers: body.Headers || body.headers || [],
-      raw: process.env.STORE_INBOUND_RAW ? body : undefined
-    };
-    await adminDb.collection('emailInbound').add(doc);
-    return NextResponse.json({ ok:true });
+      ...(process.env.STORE_INBOUND_RAW ? { raw: body } : {})
+    });
+    return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }
 
-// GET list recent inbound emails
+// GET list recent inbound emails: one mailbox for the whole platform, so admins only
 export async function GET(req) {
+  const { response } = await requireAdmin(req);
+  if (response) return response;
   try {
-    const url = new URL(req.url);
-    const limit = Math.min(Number(url.searchParams.get('limit'))||50, 200);
-    const snap = await adminDb.collection('emailInbound').orderBy('receivedAt','desc').limit(limit).get();
-    const items = snap.docs.map(d=> ({ id:d.id, ...d.data() }));
-    return NextResponse.json({ ok:true, items });
+    const limit = Math.min(Math.max(Number(new URL(req.url).searchParams.get('limit')) || 50, 1), 200);
+    const snap = await adminDb.collection('emailInbound').orderBy('receivedAt', 'desc').limit(limit).get();
+    return NextResponse.json({ ok: true, items: snap.docs.map(plain) });
   } catch (e) {
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }

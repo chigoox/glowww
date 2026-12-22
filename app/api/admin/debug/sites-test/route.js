@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db, collection, getDocs } from '@/lib/serverFirestore';
+import { requireAdmin } from '@/lib/routeGuard';
 
-export async function GET() {
+export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+
   try {
     console.log('🔍 Direct sites test...');
     

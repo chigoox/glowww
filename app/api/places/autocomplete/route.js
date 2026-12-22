@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
+import { requireUser } from '@/lib/routeGuard';
 
 export async function GET(req) {
   try {
+    const { response } = await requireUser(req);
+    if (response) return response;
     const { searchParams } = new URL(req.url);
     const input = searchParams.get('input') || '';
     const sessiontoken = searchParams.get('sessiontoken') || undefined;

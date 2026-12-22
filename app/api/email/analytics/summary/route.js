@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { requireSiteOwner } from '@/lib/routeGuard';
+import { ownOnly } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,26 +17,27 @@ export async function GET(req) {
     const compareToEnd = url.searchParams.get('compareToEnd'); // Compare to previous period
     const segments = url.searchParams.get('segments')?.split(',') || []; // Segmentation options
     
-    if (!siteId) return NextResponse.json({ ok: false, error: 'siteId required' }, { status: 400 });
+    const { user, response } = await requireSiteOwner(req, siteId);
+    if (response) return response;
     
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     
     // Get current period data
-    const currentSnap = await adminDb.collection('emailMessages')
+    const currentSnap = ownOnly(await adminDb.collection('emailMessages')
       .where('siteId', '==', siteId)
       .where('createdAt', '>=', since)
-      .get();
+      .get(), user);
     
     // Get comparison period data if requested
     let comparisonSnap = null;
     if (compareToEnd) {
       const comparisonSince = new Date(Date.now() - (days * 2) * 24 * 60 * 60 * 1000);
       const comparisonUntil = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-      comparisonSnap = await adminDb.collection('emailMessages')
+      comparisonSnap = ownOnly(await adminDb.collection('emailMessages')
         .where('siteId', '==', siteId)
         .where('createdAt', '>=', comparisonSince)
         .where('createdAt', '<', comparisonUntil)
-        .get();
+        .get(), user);
     }
     
     // Process current period
@@ -68,8 +72,7 @@ export async function GET(req) {
       recommendations: generateRecommendations(currentPeriod, insights)
     });
   } catch (e) {
-    console.error('Email analytics error:', e);
-    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
+    return emailFailure(e);
   }
 }
 

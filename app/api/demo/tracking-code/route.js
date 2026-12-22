@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+
   const { searchParams } = new URL(request.url);
   const siteId = searchParams.get('siteId') || 'demo-site-123';
   const userId = searchParams.get('userId') || 'demo-user-456';

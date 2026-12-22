@@ -1,24 +1,25 @@
 // POST: add domain, GET: list domains for a site
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { addDomain, getDomainsForSite } from '../../../lib/domains';
+import { cleanDomain } from '@/lib/customDomains';
+import { addDomain, getDomain, getDomainsForSite } from '@/lib/domains';
+import { readJson, refuse, requireSiteOwner } from '@/lib/routeGuard';
 
 export const runtime = 'nodejs';
 
-function makeToken(len = 16) {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let out = '';
-  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
-}
-
 export async function POST(req) {
   try {
-    const { userId, siteId, domain } = await req.json();
-    if (!userId || !siteId || !domain) return NextResponse.json({ ok: false, error: 'Missing params' }, { status: 400 });
-  // Generate verification token
-  const verificationToken = 'glow-' + makeToken(12);
-    const result = await addDomain(userId, siteId, domain, verificationToken);
-    return NextResponse.json({ ok: true, ...result });
+    const body = await readJson(req);
+    const { user, site, response } = await requireSiteOwner(req, body.siteId, body.userId);
+    if (response) return response;
+    const domain = cleanDomain(body.domain);
+    if (!domain) return refuse('BAD_REQUEST', 'Enter a domain like mysite.com');
+
+    const existing = await getDomain(user.uid, site.id, domain);
+    const result = existing || await addDomain(user.uid, site.id, domain, `glow-${randomBytes(12).toString('hex')}`);
+    return NextResponse.json({
+      ok: true, domain, verificationToken: result.verificationToken, status: result.status
+    });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
   }
@@ -27,10 +28,9 @@ export async function POST(req) {
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId');
-    const siteId = searchParams.get('siteId');
-    if (!userId || !siteId) return NextResponse.json({ ok: false, error: 'Missing params' }, { status: 400 });
-    const domains = await getDomainsForSite(userId, siteId);
+    const { user, site, response } = await requireSiteOwner(req, searchParams.get('siteId'), searchParams.get('userId'));
+    if (response) return response;
+    const domains = await getDomainsForSite(user.uid, site.id);
     return NextResponse.json({ ok: true, domains });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e.message }, { status: 500 });

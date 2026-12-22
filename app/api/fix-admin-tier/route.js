@@ -1,24 +1,12 @@
 import { NextResponse } from 'next/server';
-import { verifyIdToken } from '../../../lib/serverAuth';
+import { readJson, requireUser } from '@/lib/routeGuard';
 import { db, doc, getDoc, updateDoc, serverTimestamp } from '@/lib/serverFirestore';
 
 export async function POST(request) {
   try {
-    const { userId } = await request.json();
-    
-    // Verify the requesting user has permission
-    const token = request.headers.get('authorization')?.split('Bearer ')[1];
-    if (!token) {
-      return NextResponse.json({ error: 'No authentication token' }, { status: 401 });
-    }
-
-    const decodedToken = await verifyIdToken(token);
-    const requestingUserId = decodedToken.uid;
-    
-    // For now, only allow users to fix their own tier (can be expanded later)
-    if (requestingUserId !== userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-    }
+    const { user, response } = await requireUser(request, (await readJson(request)).userId);
+    if (response) return response;
+    const userId = user.uid;
 
     console.log(`🔧 Fixing admin tier for user: ${userId}`);
     

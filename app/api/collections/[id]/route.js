@@ -5,12 +5,13 @@
 
 import { NextResponse } from 'next/server';
 import { db, doc, getDoc, updateDoc, deleteDoc, serverTimestamp } from '@/lib/serverFirestore';
-import { requireAuth } from '../../../../lib/apiAuth';
+import { requireAdmin } from '@/lib/routeGuard';
+import { publicTemplate } from '@/lib/publicTemplate';
 
 // GET /api/collections/[id] - Get specific collection
 export async function GET(request, { params }) {
   try {
-    const { id } = params;
+    const { id } = await params;
     
     const collectionRef = doc(db, 'templateCollections', id);
     const collectionDoc = await getDoc(collectionRef);
@@ -25,11 +26,11 @@ export async function GET(request, { params }) {
     const collectionData = { id: collectionDoc.id, ...collectionDoc.data() };
 
     // Get template details for this collection
-    const templatePromises = collectionData.templateIds.map(async (templateId) => {
+    const templatePromises = (collectionData.templateIds || []).map(async (templateId) => {
       const templateRef = doc(db, 'pageTemplates', templateId);
       const templateDoc = await getDoc(templateRef);
       if (templateDoc.exists()) {
-        return { id: templateDoc.id, ...templateDoc.data() };
+        return publicTemplate({ id: templateDoc.id, ...templateDoc.data() });
       }
       return null;
     });
@@ -56,15 +57,9 @@ export async function GET(request, { params }) {
 // PUT /api/collections/[id] - Update collection (Admin only)
 export async function PUT(request, { params }) {
   try {
-    const { id } = params;
-    const authResult = await requireAuth(request);
-    
-    if (!authResult.success) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Admin access required' },
-        { status: 401 }
-      );
-    }
+    const { id } = await params;
+    const { user, response } = await requireAdmin(request);
+    if (response) return response;
 
     const body = await request.json();
     const updates = { ...body };
@@ -76,7 +71,7 @@ export async function PUT(request, { params }) {
     
     // Add update timestamp
     updates.updatedAt = serverTimestamp();
-    updates.updatedBy = authResult.user.uid;
+    updates.updatedBy = user.uid;
 
     const collectionRef = doc(db, 'templateCollections', id);
     
@@ -111,15 +106,9 @@ export async function PUT(request, { params }) {
 // DELETE /api/collections/[id] - Delete collection (Admin only)
 export async function DELETE(request, { params }) {
   try {
-    const { id } = params;
-    const authResult = await requireAuth(request);
-    
-    if (!authResult.success) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Admin access required' },
-        { status: 401 }
-      );
-    }
+    const { id } = await params;
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     const collectionRef = doc(db, 'templateCollections', id);
     

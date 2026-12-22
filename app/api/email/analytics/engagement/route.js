@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { requireSiteOwner } from '@/lib/routeGuard';
+import { ownOnly } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,23 +17,22 @@ export async function GET(req) {
     const includeChurn = url.searchParams.get('includeChurn') !== 'false';
     const days = Math.min(Number(url.searchParams.get('days')) || 90, 365);
     
-    if (!siteId) {
-      return NextResponse.json({ ok: false, error: 'siteId required' }, { status: 400 });
-    }
+    const { user, response } = await requireSiteOwner(req, siteId);
+    if (response) return response;
     
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     
     // Get email messages for engagement analysis
-    const messagesSnap = await adminDb.collection('emailMessages')
+    const messagesSnap = ownOnly(await adminDb.collection('emailMessages')
       .where('siteId', '==', siteId)
       .where('createdAt', '>=', since)
       .orderBy('createdAt', 'desc')
-      .get();
+      .get(), user);
     
     // Get subscriber data for cohort analysis
-    const subscribersSnap = await adminDb.collection('emailSubscribers')
+    const subscribersSnap = ownOnly(await adminDb.collection('emailSubscribers')
       .where('siteId', '==', siteId)
-      .get();
+      .get(), user);
     
     // Perform analyses
     const engagementAnalysis = analyzeEngagement(messagesSnap, days);
@@ -54,8 +56,7 @@ export async function GET(req) {
       recommendations: generateEngagementRecommendations(engagementAnalysis, segmentAnalysis)
     });
   } catch (e) {
-    console.error('Engagement analytics error:', e);
-    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
+    return emailFailure(e);
   }
 }
 

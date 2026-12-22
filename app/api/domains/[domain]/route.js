@@ -1,8 +1,9 @@
 // DELETE: remove domain from Firestore and Vercel
 import { NextResponse } from 'next/server';
-// NOTE: This file is nested (app/api/domains/[domain]/), so we need four levels up to reach /lib
-import { removeDomain, getDomain } from '../../../../lib/domains';
-import { db, doc, deleteDoc } from '@/lib/serverFirestore';
+import { cleanDomain } from '@/lib/customDomains';
+import { removeDomain, getDomain } from '@/lib/domains';
+import { readJson, refuse, requireSiteOwner } from '@/lib/routeGuard';
+import { db, doc, getDoc, deleteDoc } from '@/lib/serverFirestore';
 
 export const runtime = 'nodejs';
 
@@ -25,14 +26,21 @@ async function removeFromVercel(domain) {
 
 export async function DELETE(req, { params }) {
   try {
-    const { userId, siteId } = await req.json();
-    const { domain } = params;
-    if (!userId || !siteId || !domain) return NextResponse.json({ ok: false, error: 'Missing params' }, { status: 400 });
-    const domainDoc = await getDomain(userId, siteId, domain);
-    if (!domainDoc) return NextResponse.json({ ok: false, error: 'Domain not found' }, { status: 404 });
-    await removeFromVercel(domain);
-    await removeDomain(userId, siteId, domain);
-  try { await deleteDoc(doc(db, 'domains', domain)); } catch {}
+    const body = await readJson(req);
+    const { user, site, response } = await requireSiteOwner(req, body.siteId, body.userId);
+    if (response) return response;
+    const domain = cleanDomain((await params).domain);
+    if (!domain || !(await getDomain(user.uid, site.id, domain))) return refuse('NOT_FOUND', 'Domain not found');
+
+    // Anyone can list a domain on their site; only the site it points at may
+    // disconnect it.
+    const mappingRef = doc(db, 'domains', domain);
+    const mapping = (await getDoc(mappingRef)).data();
+    if (mapping?.userId === user.uid && mapping.siteId === site.id) {
+      await removeFromVercel(domain);
+      await deleteDoc(mappingRef);
+    }
+    await removeDomain(user.uid, site.id, domain);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e.message }, { status: 500 });

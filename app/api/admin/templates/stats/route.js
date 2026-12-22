@@ -5,18 +5,13 @@
 
 import { NextResponse } from 'next/server';
 import { db, collection, query, where, getDocs, orderBy, limit } from '@/lib/serverFirestore';
-import { verifyAdminAccess } from '@/lib/adminAuth';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
     // Verify admin access
-    const authResult = await verifyAdminAccess(request);
-    if (!authResult.success) {
-      return NextResponse.json({ 
-        success: false, 
-        error: authResult.error 
-      }, { status: authResult.status });
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const range = searchParams.get('range') || '30d';

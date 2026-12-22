@@ -1,60 +1,42 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { isDocId, requireSiteOwner } from '@/lib/routeGuard';
+import { ownOnly, plain } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // GET /api/email/messages?siteId=...&template=...&status=...&to=...&from=ISO&toDate=ISO&cursor=...&limit=20
 export async function GET(req) {
+  const params = new URL(req.url).searchParams;
+  const siteId = params.get('siteId');
+  const { user, response } = await requireSiteOwner(req, siteId);
+  if (response) return response;
   try {
-    const url = new URL(req.url);
-    const siteId = url.searchParams.get('siteId');
-    const templateKey = url.searchParams.get('template');
-    const status = url.searchParams.get('status');
-    const toEmail = url.searchParams.get('to');
-    const start = url.searchParams.get('from');
-    const end = url.searchParams.get('toDate');
-    const cursor = url.searchParams.get('cursor');
-    const limit = Math.min(Number(url.searchParams.get('limit')) || 20, 100);
-
-  const db = adminDb;
-  if (!db) return NextResponse.json({ ok:false, error:'Firestore not initialized' }, { status:500 });
-  let q = db.collection('emailMessages').orderBy('createdAt', 'desc');
-
-    if (siteId) q = q.where('siteId', '==', siteId);
-    if (templateKey) q = q.where('templateKey', '==', templateKey);
-    if (status) q = q.where('status', '==', status);
-    if (toEmail) q = q.where('to', '==', toEmail);
-
-    if (start || end) {
-      // Firestore requires range filters on same field; use createdAt
-      if (start) q = q.where('createdAt', '>=', new Date(start));
-      if (end) q = q.where('createdAt', '<=', new Date(end));
+    const limit = Math.min(Math.max(Number(params.get('limit')) || 20, 1), 100);
+    const messages = adminDb.collection('emailMessages');
+    let q = messages.orderBy('createdAt', 'desc').where('siteId', '==', siteId);
+    for (const [param, field] of [['template', 'templateKey'], ['status', 'status'], ['to', 'to']]) {
+      if (params.get(param)) q = q.where(field, '==', params.get(param));
+    }
+    if (params.get('from')) q = q.where('createdAt', '>=', new Date(params.get('from')));
+    if (params.get('toDate')) q = q.where('createdAt', '<=', new Date(params.get('toDate')));
+    const cursor = params.get('cursor');
+    if (isDocId(cursor)) {
+      const last = await messages.doc(cursor).get();
+      if (last.exists) q = q.startAfter(last);
     }
 
-    if (cursor) {
-  const cursorDoc = await db.collection('emailMessages').doc(cursor).get();
-      if (cursorDoc.exists) {
-        q = q.startAfter(cursorDoc);
-      }
-    }
-
-    q = q.limit(limit + 1);
-    const snap = await q.get();
-    const docs = [];
-    snap.forEach(d => {
-      const data = d.data();
-      docs.push({ id: d.id, ...data });
+    // One extra tells us whether there is another page.
+    const found = await q.limit(limit + 1).get();
+    const page = found.docs.slice(0, limit);
+    return NextResponse.json({
+      ok: true,
+      messages: ownOnly({ docs: page }, user).docs.map(plain),
+      nextCursor: found.docs.length > limit ? page[page.length - 1].id : null
     });
-    let nextCursor = null;
-    if (docs.length > limit) {
-      const last = docs.pop();
-      nextCursor = last.id; // last removed element id
-    }
-
-    return NextResponse.json({ ok: true, messages: docs, nextCursor });
   } catch (e) {
-    console.error('messages list error', e);
-    return NextResponse.json({ ok:false, error: e.message }, { status: 500 });
+    return emailFailure(e);
   }
 }

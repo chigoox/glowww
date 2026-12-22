@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readJson, requireUser } from '@/lib/routeGuard';
 const { getShippoClient, assertEnv, getShippoClientForUserId } = require('@/lib/shippo');
 import { adminDb } from '@/lib/firebaseAdmin';
 import Stripe from 'stripe';
@@ -6,14 +7,17 @@ import Stripe from 'stripe';
 // Purchase a label from a selected rate_id
 export async function POST(req) {
   try {
+    const body = await readJson(req);
+    const { user, response } = await requireUser(req, body.userId);
+    if (response) return response;
     assertEnv();
-    const body = await req.json();
-    const { rate_id, label_file_type = 'PDF', async = false, userId } = body || {};
+    const { rate_id, label_file_type = 'PDF', async = false } = body;
     if (!rate_id) return NextResponse.json({ error: 'rate_id required' }, { status: 400 });
 
+    const userId = user.uid;
     // Determine if user has a custom Shippo token
     let userHasShippoToken = false;
-    if (adminDb && userId) {
+    if (adminDb) {
       try {
         const snap = await adminDb.collection('users').doc(userId).get();
         const data = snap.exists ? snap.data() : null;
@@ -34,7 +38,7 @@ export async function POST(req) {
 
     // If we fell back to platform token, charge $1 platform fee (best-effort)
     let fee = { attempted: false, status: 'skipped' };
-    if (!userHasShippoToken && userId) {
+    if (!userHasShippoToken) {
       fee.attempted = true;
       try {
         const secret = process.env.STRIPE_SECRET_KEY;

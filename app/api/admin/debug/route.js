@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { adminDb, adminAuth } from '@/lib/firebaseAdmin';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+
   try {
     // Check if Firebase Admin is properly configured
     if (!adminDb || !adminAuth) {

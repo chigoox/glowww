@@ -15,14 +15,30 @@ Components:
 - Inbound (`/api/email/inbound`) – webhook storage + list.
 - Analytics (`/api/email/analytics/summary`) – per-site: totals, day series, template breakdown.
 - Export (`/api/email/messages/export`) – CSV of recent messages.
-- Idempotency (header `Idempotency-Key`) – prevents duplicate sends.
+- Idempotency (header `Idempotency-Key` on `/send`) – prevents duplicate sends.
+
+## Who can do what
+- Every route needs a signed-in person, and works only on the sites and records of that account. Each message, draft and test stores the `userId` it belongs to. A site id is public, so it never decides ownership. Records saved before `userId` existed are not shown.
+- Businesses can send only the `site-user` templates. Account emails such as password resets need the internal key.
+- Only `/unsubscribe` (signed link), `/events` and `/inbound` (shared secrets) work without a login. The inbound list is for admins.
+- Emails always come from `no-reply@<host of PLATFORM_BASE_URL>`. Replies go to the site's `supportEmail`, or else to the account's email address.
+
+## Settings
+| Variable | Needed for |
+|----------|------------|
+| `PLATFORM_BASE_URL` | the sender address and unsubscribe links |
+| `EMAIL_UNSUB_HMAC_SECRET` | marketing emails; without it production refuses to send them |
+| `POSTMARK_WEBHOOK_SECRET` | delivery reports, sent as `X-Postmark-Webhook-Secret`; without it `/events` answers 503 |
+| `INBOUND_WEBHOOK_SECRET` or `INBOUND_SECRET` | incoming email; without either `/inbound` answers 503 |
+| `EMAIL_INTERNAL_API_KEY` | our own servers sending account emails |
 
 Firestore Collections:
 - `emailMessages` – outbound log (status, counts, attempts, provider ids).
 - `emailSuppression` – `{ email, scope, reason }`.
 - `emailDailyStats` – warm-up counters (domain, date).
 - `emailInbound` – captured inbound emails.
-- `emailIdempotency` – key → message metadata for dedupe.
+- `idempotency` – key → result, for dedupe (shared with checkout).
+- `emailQuotaUsage` – emails sent per account per UTC day.
 
 Statuses: `queued` → `sent` → (`delivered` / `opened` / `clicked`) or `bounced` / `complained`.
 
@@ -31,26 +47,26 @@ Event Processing: `/api/email/events` updates opensCount, clicksCount, status tr
 ## Endpoints Summary
 | Endpoint | Method | Purpose | Notes |
 |----------|--------|---------|-------|
-| `/api/email/send` | POST | Send registered template | Body: `{ to, templateKey, data, siteId?, tenantId?, overrideSubject? }` |
-| `/api/email/custom-send` | POST | Send custom HTML | Body: `{ to, subject, html, text?, siteId?, marketing? }` |
+| `/api/email/send` | POST | Send registered template | Body: `{ to, templateKey, data, siteId, overrideSubject? }` |
+| `/api/email/custom-send` | POST | Send custom HTML | Body: `{ to, subject, html, text?, siteId, marketing? }` |
 | `/api/email/templates` | GET | List templates | key, audience, category |
 | `/api/email/templates/preview` | POST | Render template preview | No send; validates requiredData |
 | `/api/email/messages` | GET | List messages | Filters: `siteId,status,template,to,cursor,limit` |
 | `/api/email/messages/[id]` | GET | Message detail + rendered HTML | Re-renders template safely |
 | `/api/email/messages/export` | GET | CSV export | Query: `siteId,limit` |
-| `/api/email/suppressions` | GET/POST/DELETE | Manage suppressions | Scopes: `site:{id}`, `platform-mkt` |
+| `/api/email/suppressions` | GET/POST/DELETE | Manage suppressions | By `siteId`; `platform-mkt` for admins |
 | `/api/email/warmup/stats` | GET | Domain usage vs cap | Does not increment |
 | `/api/email/analytics/summary` | GET | Email analytics (30d) | Query: `siteId,days?` |
-| `/api/email/inbound` | POST/GET | Inbound webhook + list | Header `x-inbound-secret` optional |
+| `/api/email/inbound` | POST/GET | Inbound webhook + list | POST needs a secret; GET is for admins |
 
 ## Idempotency
-Include header `Idempotency-Key: <uuid>` on `/send` or `/custom-send`. If key seen before, response returns previous `messageId`/`providerMessageId` with `reused:true`.
+Include header `Idempotency-Key: <uuid>` on `/send`. A repeated key returns the first answer instead of sending again. Keys are kept apart per account.
 
 ## Retry & Backoff
 Transient Postmark error codes (sample set: 406, 407, 600, 601, 602) retried up to 3 attempts with incremental jitter (≈200ms * attempt + random 0‑150ms). Attempts count stored in message document.
 
 ## Suppression Scopes
-- Site marketing/unsubscribes: `site:{siteId}`
+- Site marketing/unsubscribes: `site:{userId}/{siteId}` (older entries: `site:{siteId}`, still honoured when sending)
 - Platform marketing: `platform-mkt`
 (Transactional templates skip suppression unless `canUnsubscribe` or category `marketing`.)
 
@@ -58,11 +74,11 @@ Transient Postmark error codes (sample set: 406, 407, 600, 601, 602) retried up 
 `checkWarmupCap` enforces per-domain daily send limit; stats endpoint gives read-only count/cap so UI can show badge.
 
 ## Inbound
-Generic webhook captures minimal fields; set `INBOUND_SECRET` to require `x-inbound-secret` header. Optional `STORE_INBOUND_RAW=1` to persist full payload (ensure PII policies).
+Generic webhook captures minimal fields. Set `INBOUND_WEBHOOK_SECRET` for requests signed in `x-inbound-signature`, or `INBOUND_SECRET` for a plain `x-inbound-secret` header. Optional `STORE_INBOUND_RAW=1` to persist full payload (ensure PII policies).
 
 ## Security & Headers
-- Internal key: set `EMAIL_INTERNAL_API_KEY` and require client to send `x-email-internal-key` for protected send endpoints.
-- Unsubscribe tokens: HMAC-like token stored in unsubscribe link via `createUnsubToken`.
+- Internal key: set `EMAIL_INTERNAL_API_KEY` and send it as `x-email-internal-key` to use `/send` from our own servers.
+- Unsubscribe tokens: signed, valid 30 days, made by `createUnsubToken`. Opening the link asks first; the button (and one-click unsubscribe in Gmail) posts.
 - Idempotency header: `Idempotency-Key` as above.
 - Inbound secret: `x-inbound-secret`.
 
@@ -81,27 +97,25 @@ Template Send:
 ```bash
 curl -X POST https://your.app/api/email/send \
   -H 'Content-Type: application/json' \
-  -H 'x-email-internal-key: $EMAIL_INTERNAL_API_KEY' \
+  -H "x-email-internal-key: $EMAIL_INTERNAL_API_KEY" \
   -H 'Idempotency-Key: 123e4567-e89b-12d3-a456-426614174000' \
-  -d '{"to":"user@example.com","templateKey":"account.verification","data":{"verificationUrl":"https://..."},"siteId":"SITE123"}'
+  -d '{"to":"user@example.com","templateKey":"account.verification","data":{"verificationUrl":"https://..."}}'
 ```
 Preview:
 ```bash
 curl -X POST https://your.app/api/email/templates/preview \
   -H 'Content-Type: application/json' \
-  -d '{"templateKey":"account.verification","data":{"verificationUrl":"https://..."},"siteId":"SITE123"}'
+  -H "Authorization: Bearer $ID_TOKEN" \
+  -d '{"templateKey":"site.user.verification","data":{"verificationUrl":"https://..."},"siteId":"SITE123"}'
 ```
 Export:
 ```bash
-curl 'https://your.app/api/email/messages/export?siteId=SITE123&limit=500' -o emails.csv
+curl -H "Authorization: Bearer $ID_TOKEN" 'https://your.app/api/email/messages/export?siteId=SITE123&limit=500' -o emails.csv
 ```
 
 ## Future Enhancements (Suggested)
 - Per-tenant dedicated server tokens / streams.
-- Bounce & complaint automated suppression.
 - Detailed engagement funnel (unique opens vs total).
-- Rate limiting / quotas per plan.
-- Webhook signature verification (HMAC) for inbound & events.
 - Template versioning & test data sets.
 - Bulk send batching / queueing.
 

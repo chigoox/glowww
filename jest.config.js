@@ -22,4 +22,10 @@ const config = {
   verbose: true
 };
 
-module.exports = createJestConfig(config);
+// Jest cannot run the import() inside this package unless it compiles it.
+const COMPILED_PACKAGES = ['@react-email/render'];
+
+module.exports = async () => ({
+  ...(await createJestConfig(config)()),
+  transformIgnorePatterns: [`/node_modules/(?!(${COMPILED_PACKAGES.join('|')})/)`, '^.+\\.module\\.(css|sass|scss)$']
+});

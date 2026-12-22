@@ -4,9 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { db, collection, limit } from '@/lib/serverFirestore';
-import { requireAuth } from '../../../lib/apiAuth';
-import { getPersonalizedRecommendations } from '../../../lib/templateDiscovery';
+import { requireAdmin } from '@/lib/routeGuard';
 import { createTemplateCollection, getTemplateCollections } from '../../../lib/templateCollections';
 
 // GET /api/collections - Get all template collections
@@ -54,14 +52,8 @@ export async function GET(request) {
 // POST /api/collections - Create new template collection (Admin only)
 export async function POST(request) {
   try {
-    const authResult = await requireAuth(request);
-    
-    if (!authResult.success) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Admin access required' },
-        { status: 401 }
-      );
-    }
+    const { user, response } = await requireAdmin(request);
+    if (response) return response;
 
     const body = await request.json();
     const {
@@ -92,7 +84,7 @@ export async function POST(request) {
       featured,
       pricing,
       metadata,
-      createdBy: authResult.user.uid
+      createdBy: user.uid
     });
 
     if (!result.success) {

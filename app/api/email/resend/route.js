@@ -1,31 +1,24 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { readJson, refuse, requireUser } from '@/lib/routeGuard';
 import { sendEmail } from '@/lib/email/send';
+import { ownRecord } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// POST { messageId }
+// POST { messageId } -> send a template email again
 export async function POST(req) {
+  const { messageId } = await readJson(req);
+  const { user, response } = await requireUser(req);
+  if (response) return response;
   try {
-    const { messageId } = await req.json();
-    if (!messageId) return NextResponse.json({ ok:false, error:'messageId required' }, { status:400 });
-    if (!adminDb) return NextResponse.json({ ok:false, error:'Firestore not ready' }, { status:500 });
-    const doc = await adminDb.collection('emailMessages').doc(messageId).get();
-    if (!doc.exists) return NextResponse.json({ ok:false, error:'Not found' }, { status:404 });
-    const data = doc.data();
-    if (!data.templateKey) return NextResponse.json({ ok:false, error:'Original not template-based' }, { status:400 });
-    const resend = await sendEmail({
-      to: data.to,
-      templateKey: data.templateKey,
-      data: data.data || {},
-      tenantId: data.tenantId || null,
-      siteId: data.siteId || null,
-      overrideSubject: data.subject
-    });
-    return NextResponse.json(resend);
+    const message = await ownRecord('emailMessages', messageId, user);
+    if (!message) return refuse('NOT_FOUND', 'Email not found');
+    const { to, templateKey, data, siteId, subject } = message.data();
+    if (templateKey?.startsWith('custom')) return refuse('BAD_REQUEST', 'Emails you wrote yourself are not kept, so please write it again');
+    return NextResponse.json(await sendEmail({ to, templateKey, data: data || {}, siteId, overrideSubject: subject, userId: user.uid, userEmail: user.email }));
   } catch (e) {
-    console.error('resend error', e);
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }

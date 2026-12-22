@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
 import { adminDb, adminStorage } from '@/lib/firebaseAdmin';
+import { readJson, requireSiteOwner } from '@/lib/routeGuard';
 
 export const runtime = 'nodejs'; // required for puppeteer (not edge)
 export const dynamic = 'force-dynamic';
@@ -165,6 +166,15 @@ async function probePublicCaptureUrl(baseUrl, pageUrl, { timeoutMs = 4000 } = {}
 	return pageUrl; // fallback
 }
 
+// Always the caller's own site on this server: names come from our records and
+// not from the browser, so nobody can point the camera at another address.
+async function siteAddress(request, user, site, page) {
+	const profile = (await adminDb.collection('users').doc(user.uid).get()).data() || {};
+	const parts = [profile.username || user.uid, site.subdomain || site.name || site.id];
+	const baseUrl = `${new URL(request.url).origin}/u/${parts.map(encodeURIComponent).join('/')}`;
+	return { baseUrl, pageUrl: `${baseUrl}/${encodeURIComponent(page || 'home')}` };
+}
+
 async function singleFlight(key, fn) {
 	const existing = generationLocks.get(key);
 	if (existing) return existing.promise;
@@ -177,10 +187,15 @@ async function singleFlight(key, fn) {
 
 export async function POST(request) {
 	const started = Date.now();
+	const body = await readJson(request);
+	const { user, site, response } = await requireSiteOwner(request, body.siteId, body.userId);
+	if (response) return response;
+	const userId = user.uid;
+	const siteId = site.id;
+	const siteName = String(site.name || 'Site');
 	try {
 		metrics.requests++;
-	const body = await request.json().catch(() => ({}));
-		const { siteId, userId, username, siteName, width = 1200, height = 630, delayMs, waitSelector, pageKey, slug } = body || {};
+		const { width = 1200, height = 630, delayMs, waitSelector, pageKey, slug } = body;
 	const { searchParams } = new URL(request.url);
 	const noCache = searchParams.get('nocache') === '1';
 	const ttlMinutesParam = searchParams.get('ttlMinutes');
@@ -191,21 +206,7 @@ export async function POST(request) {
 	}
 	const freshHours = freshHoursParam ? Math.max(1/60, Math.min(24 * 7, Number(freshHoursParam))) : DEFAULT_FRESH_HOURS; // allow down to 1 minute, up to 7 days
 
-		if (!username || !siteName) {
-			return NextResponse.json({ success: false, error: 'Missing required fields: username and siteName' }, { status: 400 });
-		}
-
-		// Build target URL robustly
-		const headerOrigin = request.headers.get('origin');
-		const host = request.headers.get('host');
-		const proto = request.headers.get('x-forwarded-proto') || 'http';
-		const resolvedOrigin = process.env.PLATFORM_DOMAIN || headerOrigin || (host ? `${proto}://${host}` : 'http://localhost:3000');
-		const safeUsername = encodeURIComponent(username);
-		const safeSite = encodeURIComponent(siteName);
-		// Decide pagePath (prefer explicit pageKey or slug; fallback to 'home')
-		let pagePath = pageKey || slug || 'home';
-		const baseUrl = `${resolvedOrigin}/u/${safeUsername}/${safeSite}`;
-		const pageUrl = `${baseUrl}/${pagePath}`;
+		const { baseUrl, pageUrl } = await siteAddress(request, user, site, pageKey || slug);
 		// Probe server-side to prefer a publicly available URL (avoid capturing preview-restricted pages)
 		const chosen = await probePublicCaptureUrl(baseUrl, pageUrl).catch(() => pageUrl);
 		const targetUrl = chosen;
@@ -221,7 +222,7 @@ export async function POST(request) {
 			}
 
 			// 2. Firestore stored thumbnail (persistent cache) with site updatedAt comparison
-			if (adminDb && siteId && userId && !noCache) {
+			if (adminDb && !noCache) {
 				try {
 					const siteRef = adminDb.collection('users').doc(userId).collection('sites').doc(siteId);
 					const snap = await siteRef.get();
@@ -280,7 +281,7 @@ export async function POST(request) {
 			metrics.generated++;
 
 			// Persist to storage + Firestore (best-effort)
-			if (adminStorage && adminDb && siteId && userId) {
+			if (adminStorage && adminDb) {
 				(async () => {
 					try {
 						// Convert data URL to buffer
@@ -324,24 +325,16 @@ export async function POST(request) {
 	}
 }
 
-	// Lightweight HEAD endpoint: use query params (username, siteName, siteId, userId) to check cache; returns ETag if present.
+	// Says whether a saved picture exists (with its ETag), without sending it.
 	export async function HEAD(request) {
-		metrics.requests++;
 		const { searchParams } = new URL(request.url);
-		const username = searchParams.get('username');
-		const siteName = searchParams.get('siteName');
-		const siteId = searchParams.get('siteId');
-		const userId = searchParams.get('userId');
+		const { user, site, response } = await requireSiteOwner(request, searchParams.get('siteId'), searchParams.get('userId'));
+		if (response) return response;
+		metrics.requests++;
 		const width = Number(searchParams.get('width') || 1200);
 		const height = Number(searchParams.get('height') || 630);
-		if (!username || !siteName) return new NextResponse(null, { status: 400 });
-		const host = request.headers.get('host');
-		const proto = request.headers.get('x-forwarded-proto') || 'http';
-		const resolvedOrigin = process.env.PLATFORM_DOMAIN || (host ? `${proto}://${host}` : 'http://localhost:3000');
-		// Always treat main/public page as '/home' unless a specific pageKey or slug is provided
-		const pagePath = searchParams.get('pageKey') || searchParams.get('slug') || 'home';
-		const targetUrl = `${resolvedOrigin}/u/${4766(username)}/${encodeURIComponent(siteName)}/${encodeURIComponent(pagePath)}`;
-		const cacheKey = `${targetUrl}|${width}|${height}`;
+		const { baseUrl } = await siteAddress(request, user, site);
+		const cacheKey = `${baseUrl}|${width}|${height}`;
 
 		// Memory cache check
 		const mem = memoryCache.get(cacheKey);
@@ -351,28 +344,12 @@ export async function POST(request) {
 			return new NextResponse(null, { status: 200, headers: { 'ETag': etag, 'X-Thumbnail-Cache': 'memory' } });
 		}
 
-		// Firestore check
-		if (adminDb && siteId && userId) {
-			try {
-				const siteRef = adminDb.collection('users').doc(userId).collection('sites').doc(siteId);
-				const snap = await siteRef.get();
-				if (snap.exists) {
-					const d = snap.data();
-					if (d?.thumbnailUrl && d?.thumbnailUpdatedAt) {
-						const thumbUpdatedAt = d.thumbnailUpdatedAt.toMillis ? d.thumbnailUpdatedAt.toMillis() : (d.thumbnailUpdatedAt?._seconds ? d.thumbnailUpdatedAt._seconds * 1000 : 0);
-						const etag = `W/"${thumbUpdatedAt}-${Buffer.from(d.thumbnailUrl).length}"`;
-						metrics.firestoreHits++;
-						return new NextResponse(null, { status: 200, headers: { 'ETag': etag, 'X-Thumbnail-Cache': 'firestore' } });
-					}
-				}
-			} catch (e) {
-				if (!PROD) console.warn('HEAD firestore check error', e?.message);
-			}
+		if (site.thumbnailUrl && site.thumbnailUpdatedAt) {
+			const updated = site.thumbnailUpdatedAt;
+			const thumbUpdatedAt = updated.toMillis ? updated.toMillis() : (updated._seconds ? updated._seconds * 1000 : 0);
+			const etag = `W/"${thumbUpdatedAt}-${Buffer.from(site.thumbnailUrl).length}"`;
+			metrics.firestoreHits++;
+			return new NextResponse(null, { status: 200, headers: { 'ETag': etag, 'X-Thumbnail-Cache': 'firestore' } });
 		}
 		return new NextResponse(null, { status: 404, headers: { 'X-Thumbnail-Cache': 'miss' } });
 	}
-
-export function GET() { return NextResponse.json({ error: 'Method Not Allowed' }, { status: 405 }); }
-export function PUT() { return NextResponse.json({ error: 'Method Not Allowed' }, { status: 405 }); }
-export function DELETE() { return NextResponse.json({ error: 'Method Not Allowed' }, { status: 405 }); }
-

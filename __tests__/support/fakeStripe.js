@@ -6,7 +6,7 @@ export const stripeState = {};
 
 export function resetStripe(over = {}) {
   Object.assign(stripeState, {
-    calls: [], customers: {}, subscriptions: {}, accounts: {}, sessions: [], oauth: {}, nextId: 1
+    calls: [], customers: {}, subscriptions: {}, accounts: {}, prices: {}, sessions: [], oauth: {}, nextId: 1
   }, over);
 }
 resetStripe();
@@ -118,7 +118,7 @@ export default class FakeStripe {
     };
     this.prices = {
       create: async (params) => { record('prices.create', params); return { id: id('price') }; },
-      retrieve: async (key2) => { throw missing('price', key2); }
+      retrieve: async (key2) => find('price', 'prices', key2)
     };
   }
 }

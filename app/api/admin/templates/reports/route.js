@@ -5,18 +5,13 @@
 
 import { NextResponse } from 'next/server';
 import { db, collection, query, where, getDocs, orderBy, doc, updateDoc, getDoc } from '@/lib/serverFirestore';
-import { verifyAdminAccess } from '@/lib/adminAuth';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
     // Verify admin access
-    const authResult = await verifyAdminAccess(request);
-    if (!authResult.success) {
-      return NextResponse.json({ 
-        success: false, 
-        error: authResult.error 
-      }, { status: authResult.status });
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || 'pending';
@@ -98,13 +93,8 @@ export async function GET(request) {
 export async function PUT(request) {
   try {
     // Verify admin access
-    const authResult = await verifyAdminAccess(request);
-    if (!authResult.success) {
-      return NextResponse.json({ 
-        success: false, 
-        error: authResult.error 
-      }, { status: authResult.status });
-    }
+    const { user, response } = await requireAdmin(request);
+    if (response) return response;
 
     const { reportId, action, notes } = await request.json();
 
@@ -120,7 +110,7 @@ export async function PUT(request) {
     const updateData = {
       status: action,
       resolvedAt: new Date(),
-      resolvedBy: authResult.user.uid,
+      resolvedBy: user.uid,
       adminNotes: notes || '',
       updatedAt: new Date()
     };

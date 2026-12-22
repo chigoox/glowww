@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { readJson, requireSiteOwner } from '@/lib/routeGuard';
+import { ownOnly, plain } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,9 +16,8 @@ export async function GET(req) {
     const testId = url.searchParams.get('testId');
     const status = url.searchParams.get('status') || 'all'; // active, completed, all
     
-    if (!siteId) {
-      return NextResponse.json({ ok: false, error: 'siteId required' }, { status: 400 });
-    }
+    const { user, response } = await requireSiteOwner(req, siteId);
+    if (response) return response;
     
     let query = adminDb.collection('emailABTests').where('siteId', '==', siteId);
     
@@ -27,14 +29,14 @@ export async function GET(req) {
       query = query.where('status', '==', status);
     }
     
-    const testsSnap = await query.orderBy('createdAt', 'desc').get();
+    const testsSnap = ownOnly(await query.orderBy('createdAt', 'desc').get(), user);
     const tests = [];
     
     for (const testDoc of testsSnap.docs) {
       const testData = testDoc.data();
-      const testResults = await calculateTestResults(testData);
+      const testResults = await calculateTestResults(testData, user);
       tests.push({
-        ...testData,
+        ...plain(testDoc),
         ...testResults
       });
     }
@@ -45,24 +47,25 @@ export async function GET(req) {
       summary: calculateTestsSummary(tests)
     });
   } catch (e) {
-    console.error('A/B testing analytics error:', e);
-    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
+    return emailFailure(e);
   }
 }
 
 // POST /api/email/analytics/ab-tests - Create new A/B test
 export async function POST(req) {
   try {
-    const body = await req.json();
-    const { siteId, testName, variants, trafficSplit, testMetric, duration, subjectA, subjectB, templateA, templateB } = body;
+    const { siteId, testName, variants, trafficSplit, testMetric, duration, subjectA, subjectB, templateA, templateB } = await readJson(req);
+    const { user, response } = await requireSiteOwner(req, siteId);
+    if (response) return response;
     
-    if (!siteId || !testName || !variants || variants.length < 2) {
+    if (!testName || !Array.isArray(variants) || variants.length < 2) {
       return NextResponse.json({ ok: false, error: 'Invalid test configuration' }, { status: 400 });
     }
     
     const testId = `test_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     const testDoc = {
       testId,
+      userId: user.uid,
       siteId,
       testName,
       status: 'active',
@@ -71,9 +74,9 @@ export async function POST(req) {
       variants: variants.map((variant, index) => ({
         id: `variant_${String.fromCharCode(65 + index)}`, // A, B, C, etc.
         name: variant.name || `Variant ${String.fromCharCode(65 + index)}`,
-        subject: variant.subject || (index === 0 ? subjectA : subjectB),
-        template: variant.template || (index === 0 ? templateA : templateB),
-        trafficPercentage: variant.trafficPercentage || (trafficSplit ? trafficSplit[index] : 50),
+        subject: variant.subject || (index === 0 ? subjectA : subjectB) || null,
+        template: variant.template || (index === 0 ? templateA : templateB) || null,
+        trafficPercentage: variant.trafficPercentage ?? trafficSplit?.[index] ?? 50,
         sent: 0,
         opens: 0,
         clicks: 0,
@@ -88,7 +91,7 @@ export async function POST(req) {
       winner: null,
       config: {
         trafficSplit: trafficSplit || [50, 50],
-        duration,
+        duration: duration || null,
         autoStop: true, // Stop when statistical significance reached
         minRunTime: 24 // Minimum hours to run test
       }
@@ -101,12 +104,11 @@ export async function POST(req) {
       test: testDoc
     });
   } catch (e) {
-    console.error('Create A/B test error:', e);
-    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
+    return emailFailure(e);
   }
 }
 
-async function calculateTestResults(testData) {
+async function calculateTestResults(testData, user) {
   const results = {
     variants: [],
     statisticalSignificance: false,
@@ -118,11 +120,11 @@ async function calculateTestResults(testData) {
   
   // Get actual performance data for each variant
   for (const variant of testData.variants) {
-    const messagesSnap = await adminDb.collection('emailMessages')
+    const messagesSnap = ownOnly(await adminDb.collection('emailMessages')
       .where('siteId', '==', testData.siteId)
       .where('abTestId', '==', testData.testId)
       .where('abVariant', '==', variant.id)
-      .get();
+      .get(), user);
     
     let sent = 0, opens = 0, clicks = 0, bounces = 0;
     const uniqueEmails = new Set();

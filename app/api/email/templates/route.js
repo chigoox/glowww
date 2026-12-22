@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireUser } from '@/lib/routeGuard';
 import { listTemplates } from '@/lib/email/registry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// GET /api/email/templates -> list of available templates (key, audience, category, description)
-export async function GET() {
-  try {
-    const list = listTemplates();
-    return NextResponse.json({ ok: true, templates: list });
-  } catch (e) {
-    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
-  }
+// GET /api/email/templates -> the templates a business can send to its customers
+export async function GET(req) {
+  const { response } = await requireUser(req);
+  if (response) return response;
+  return NextResponse.json({ ok: true, templates: listTemplates().filter((template) => template.audience === 'site-user') });
 }

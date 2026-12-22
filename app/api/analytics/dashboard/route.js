@@ -5,20 +5,13 @@
 
 import { NextResponse } from 'next/server';
 import { db, collection, doc, getDocs, query, where, orderBy, limit, getAggregateFromServer, count } from '@/lib/serverFirestore';
-import { verifyAuth, isAdmin } from '../../../../lib/serverAuth';
+import { requireAdmin } from '@/lib/routeGuard';
 
 // GET /api/analytics/dashboard - Get analytics data
 export async function GET(request) {
   try {
-    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
-    const authResult = await verifyAuth(token);
-    
-    if (!authResult.success || !isAdmin(authResult.user)) {
-      return NextResponse.json(
-        { error: 'Unauthorized - Admin access required' },
-        { status: 401 }
-      );
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get('startDate');

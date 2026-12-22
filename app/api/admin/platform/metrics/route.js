@@ -1,45 +1,14 @@
 import { NextResponse } from 'next/server';
-import { adminAuth } from '@/lib/firebaseAdmin';
 import { db, collection, getDocs, query, where, orderBy, limit, getCountFromServer } from '@/lib/serverFirestore';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const range = searchParams.get('range') || '30d';
     
-    // Verify admin authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const user = await adminAuth.getUser(decodedToken.uid);
-    
-    // Check if user is admin - check multiple fields
-    const hasAdminAccess = user.customClaims?.admin || 
-                          user.customClaims?.tier === 'admin' || 
-                          user.customClaims?.subscriptionTier === 'admin';
-    
-    if (!hasAdminAccess) {
-      // Also check Firestore user data as fallback
-      const userDocRef = collection(db, 'users');
-      const userQuery = query(userDocRef, where('uid', '==', decodedToken.uid));
-      const userSnapshot = await getDocs(userQuery);
-      
-      if (!userSnapshot.empty) {
-        const userData = userSnapshot.docs[0].data();
-        const hasFirestoreAdmin = userData.tier === 'admin' || 
-                                 userData.subscriptionTier === 'admin' || 
-                                 userData.subscription?.plan === 'admin';
-        if (!hasFirestoreAdmin) {
-          return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-        }
-      } else {
-        return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-      }
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     // Calculate date range
     const now = new Date();

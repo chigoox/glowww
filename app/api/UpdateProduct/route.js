@@ -3,17 +3,16 @@ export const dynamic = 'force-dynamic';
 
 import { adminDb } from '@/lib/firebaseAdmin';
 import Stripe from 'stripe';
+import { isDocId, readJson, refuse, requireUser } from '@/lib/routeGuard';
 
 export async function POST(request) {
   try {
-    if (!adminDb) {
-      return new Response(JSON.stringify({ error: 'Firebase Admin not configured' }), { status: 500 });
-    }
-    const { productData } = await request.json();
-    const id = productData?.id;
-    if (!productData || !id) {
-      return new Response(JSON.stringify({ error: 'Missing productData.id' }), { status: 400 });
-    }
+    const body = await readJson(request);
+    const { user, response } = await requireUser(request);
+    if (response) return response;
+    // Who sells it, when it was added and what it is in Stripe are not up for editing.
+    const { id, userId: _seller, created: _created, stripeProductId: _stripeId, stripeDefaultPriceId: _priceId, ...productData } = body.productData || {};
+    if (!isDocId(id)) return refuse('BAD_REQUEST', 'Missing productData.id');
 
     const stripeKey = process.env.STRIPE_SECRET_KEY;
     if (!stripeKey) {
@@ -27,6 +26,7 @@ export async function POST(request) {
       return new Response(JSON.stringify({ error: 'Product not found' }), { status: 404 });
     }
     const existing = docSnap.data() || {};
+    if (existing.userId !== user.uid) return refuse('FORBIDDEN_PRODUCT', 'This product belongs to another shop');
     const stripeProductId = existing.stripeProductId;
 
     // Upsert Stripe product
@@ -36,7 +36,7 @@ export async function POST(request) {
       ? productData.images.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
       : [];
     const metadata = {
-      userId: existing.userId || productData.userId || '',
+      userId: user.uid,
       category: productData?.metadata?.category || '',
       tags: productData?.metadata?.tags || '',
       hasVariants: String(!!productData?.hasVariants),
@@ -59,7 +59,6 @@ export async function POST(request) {
         images,
         metadata,
       });
-      productData.stripeProductId = stripeProduct.id;
     }
 
     const currency = (productData.currency || existing.currency || 'usd').toLowerCase();
@@ -76,7 +75,7 @@ export async function POST(request) {
           let needsNew = true;
           try {
             const current = await stripe.prices.retrieve(v.stripePriceId);
-            if (current && current.unit_amount === unitAmount && current.currency === currency) {
+            if (current && current.product === stripeProduct.id && current.unit_amount === unitAmount && current.currency === currency) {
               needsNew = false;
             }
           } catch {}
@@ -143,7 +142,6 @@ export async function POST(request) {
           });
           stripeDefaultPriceId = price.id;
           await stripe.products.update(stripeProduct.id, { default_price: stripeDefaultPriceId });
-          productData.stripeDefaultPriceId = stripeDefaultPriceId;
         }
       }
     }

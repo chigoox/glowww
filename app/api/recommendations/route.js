@@ -4,7 +4,8 @@
  */
 
 import { NextResponse } from 'next/server';
-import { requireAuth } from '../../../lib/apiAuth';
+import { requireAuth } from '@/lib/apiAuth';
+import { requireUser } from '@/lib/routeGuard';
 import { getPersonalizedRecommendations, smartTemplateSearch } from '../../../lib/templateDiscovery';
 
 // GET /api/recommendations - Get personalized recommendations
@@ -58,7 +59,8 @@ export async function GET(request) {
 // POST /api/recommendations/search - Smart template search
 export async function POST(request) {
   try {
-    const authResult = await requireAuth(request);
+    const { user, response } = await requireUser(request);
+    if (response) return response;
     
     const body = await request.json();
     const { query, filters = {}, sortBy = 'relevance', page = 1, limit = 20 } = body;
@@ -71,7 +73,7 @@ export async function POST(request) {
     }
 
     const result = await smartTemplateSearch(query, {
-      userId: authResult.success ? authResult.user.uid : null,
+      userId: user.uid,
       filters,
       sortBy,
       page,

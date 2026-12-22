@@ -1,17 +1,19 @@
 import { NextResponse } from 'next/server';
-const { getShippoClient, assertEnv, getShippoClientForUserId } = require('@/lib/shippo');
+import { requireUser } from '@/lib/routeGuard';
+const { assertEnv, getShippoClientForUserId } = require('@/lib/shippo');
 
 export async function GET(req) {
   try {
-    assertEnv();
     const { searchParams } = new URL(req.url);
+    const { user, response } = await requireUser(req, searchParams.get('userId'));
+    if (response) return response;
+    assertEnv();
   const carrier = searchParams.get('carrier');
     const tracking_number = searchParams.get('tracking_number');
-  const userId = searchParams.get('userId') || undefined;
     if (!carrier || !tracking_number) {
       return NextResponse.json({ error: 'carrier and tracking_number required' }, { status: 400 });
     }
-  const shippo = userId ? await getShippoClientForUserId(userId) : getShippoClient();
+  const shippo = await getShippoClientForUserId(user.uid);
     const tracking = await shippo.track.get_status(carrier, tracking_number);
     return NextResponse.json(tracking);
   } catch (e) {

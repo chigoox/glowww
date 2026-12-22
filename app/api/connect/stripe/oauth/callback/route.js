@@ -32,12 +32,13 @@ export async function GET(request) {
     const now = new Date().toISOString();
     await adminDb.collection('stripe_connect').doc(started.uid).set({
       accountId: token.stripe_user_id,
-      access_token: token.access_token,
-      refresh_token: token.refresh_token,
-      scope: token.scope,
-      livemode: token.livemode,
-      token_type: token.token_type,
-      publishable_key: token.stripe_publishable_key,
+      // Stripe may leave these out, and the database refuses `undefined`.
+      access_token: token.access_token ?? null,
+      refresh_token: token.refresh_token ?? null,
+      scope: token.scope ?? null,
+      livemode: token.livemode ?? null,
+      token_type: token.token_type ?? null,
+      publishable_key: token.stripe_publishable_key ?? null,
       updatedAt: now,
       createdAt: now
     }, { merge: true });

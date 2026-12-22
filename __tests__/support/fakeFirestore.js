@@ -1,10 +1,14 @@
 // In-memory stand-in for the Firestore admin client, covering what the routes use.
-// Like the real one, a transaction refuses a read after a write.
+// Like the real one, a transaction refuses a read after a write, `undefined` can't be
+// saved, dates come back as Timestamps, and dates only compare with dates.
+import { Timestamp } from 'firebase-admin/firestore';
 
 const clone = (value) => {
+  if (value === undefined) throw new Error('Cannot use "undefined" as a Firestore value');
+  if (value instanceof Date) return Timestamp.fromDate(value);
   if (Array.isArray(value)) return value.map(clone);
   if (value && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => [k, clone(v)]));
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clone(v)]));
   }
   return value;
 };
@@ -32,7 +36,7 @@ const writeField = (data, field, value) => {
 // FieldValue.increment() and friends, applied the way the server would.
 const applied = (value, before) => {
   switch (value?.methodName) {
-    case 'FieldValue.serverTimestamp': return new Date();
+    case 'FieldValue.serverTimestamp': return Timestamp.now();
     case 'FieldValue.increment': return (typeof before === 'number' ? before : 0) + value.operand;
     case 'FieldValue.arrayUnion': return [...new Set([...(before || []), ...value.elements])];
     case 'FieldValue.arrayRemove': return (before || []).filter((item) => !value.elements.includes(item));
@@ -44,7 +48,16 @@ const applyAll = (data, before) => Object.fromEntries(Object.entries(data).map((
   [key, isPlain(value) ? applyAll(value, before?.[key]) : applied(value, before?.[key])]
 )));
 
-const comparable = (value) => (value instanceof Date ? value.getTime() : value);
+const comparable = (value) => {
+  if (value instanceof Date) return value.getTime();
+  return value instanceof Timestamp ? value.toMillis() : value;
+};
+
+const kind = (value) => (value instanceof Date || value instanceof Timestamp ? 'date' : typeof value);
+
+const matches = (op, stored, asked) => (
+  /^[<>]/.test(op) && kind(stored) !== kind(asked) ? false : OPERATORS[op](comparable(stored), comparable(asked))
+);
 
 const OPERATORS = {
   '==': (a, b) => a === b,
@@ -105,7 +118,7 @@ export function createFakeFirestore(seed = {}) {
         .filter((key) => (path.startsWith('**/') ? `**/${parentOf(key).pop()}` : parentOf(key).join('/')) === path)
         .map((key) => snapshot(docRef(key)));
       for (const step of steps.filter((s) => s.type === 'where')) {
-        docs = docs.filter((d) => OPERATORS[step.op](comparable(readField(d.data(), step.field)), comparable(step.value)));
+        docs = docs.filter((d) => matches(step.op, readField(d.data(), step.field), step.value));
       }
       for (const step of steps.filter((s) => s.type === 'orderBy')) {
         const sign = step.direction === 'desc' ? -1 : 1;

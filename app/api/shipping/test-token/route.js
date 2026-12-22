@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
+import { requireUser } from '@/lib/routeGuard';
 const shippoFactory = require('shippo');
 
 export async function POST(req) {
   try {
+    const { response } = await requireUser(req);
+    if (response) return response;
     const { token } = await req.json();
     if (!token) return NextResponse.json({ error: 'token required' }, { status: 400 });
     const shippo = shippoFactory(token);

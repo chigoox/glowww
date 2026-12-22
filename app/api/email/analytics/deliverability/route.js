@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { requireSiteOwner } from '@/lib/routeGuard';
+import { ownOnly } from '@/lib/email/records';
+import { siteScope } from '@/lib/email/suppression';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,21 +17,20 @@ export async function GET(req) {
     const days = Math.min(Number(url.searchParams.get('days')) || 30, 90);
     const includeRecommendations = url.searchParams.get('includeRecommendations') !== 'false';
     
-    if (!siteId) {
-      return NextResponse.json({ ok: false, error: 'siteId required' }, { status: 400 });
-    }
+    const { user, response } = await requireSiteOwner(req, siteId);
+    if (response) return response;
     
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     
     // Get email messages and delivery events
-    const messagesSnap = await adminDb.collection('emailMessages')
+    const messagesSnap = ownOnly(await adminDb.collection('emailMessages')
       .where('siteId', '==', siteId)
       .where('createdAt', '>=', since)
-      .get();
+      .get(), user);
     
     // Get suppression list data
-    const suppressionsSnap = await adminDb.collection('emailSuppressions')
-      .where('siteId', '==', siteId)
+    const suppressionsSnap = await adminDb.collection('emailSuppression')
+      .where('scope', '==', siteScope(user.uid, siteId))
       .get();
     
     // Analyze deliverability metrics
@@ -50,8 +53,7 @@ export async function GET(req) {
       benchmarks: getIndustryBenchmarks()
     });
   } catch (e) {
-    console.error('Deliverability analytics error:', e);
-    return NextResponse.json({ ok: false, error: e.message }, { status: 500 });
+    return emailFailure(e);
   }
 }
 

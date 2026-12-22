@@ -1,22 +1,10 @@
 import { NextResponse } from 'next/server';
-import { adminAuth } from '@/lib/firebaseAdmin';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
-    // Verify admin authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const user = await adminAuth.getUser(decodedToken.uid);
-    
-    // Check if user is admin
-    if (!user.customClaims?.admin && user.customClaims?.tier !== 'admin') {
-      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     // Get system health metrics
     const health = await getSystemHealth();

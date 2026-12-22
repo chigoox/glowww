@@ -1,26 +1,14 @@
 import { NextResponse } from 'next/server';
-import { adminAuth } from '@/lib/firebaseAdmin';
 import { db, collection, getDocs, query, where, orderBy } from '@/lib/serverFirestore';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const range = searchParams.get('range') || '30d';
     
-    // Verify admin authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const user = await adminAuth.getUser(decodedToken.uid);
-    
-    // Check if user is admin
-    if (!user.customClaims?.admin && user.customClaims?.tier !== 'admin') {
-      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     // Calculate date range
     const now = new Date();

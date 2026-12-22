@@ -2,6 +2,7 @@
 import { authFetch } from '@/lib/authFetch';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
+import EmailFrame from './EmailFrame';
 import { Drawer, Table, Tag, Space, Select, Input, Button, Tooltip, Typography, Modal, Form, Switch, message, Tabs, Divider, Popconfirm, Alert, Badge } from 'antd';
 import { ReloadOutlined, FilterOutlined, BulbOutlined, SendOutlined, RedoOutlined, EditOutlined, DeleteOutlined, SaveOutlined, MailOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -43,7 +44,6 @@ export default function SiteEmailManager({ site, open, onClose }) {
   const [inboundLoading, setInboundLoading] = useState(false);
   const [addSuppOpen, setAddSuppOpen] = useState(false);
   const [suppForm] = Form.useForm();
-  const [suppScope, setSuppScope] = useState();
   const [recipientSuppressed, setRecipientSuppressed] = useState(false);
   const editorRef = useRef(null);
   const [warmup, setWarmup] = useState(null);
@@ -125,7 +125,10 @@ export default function SiteEmailManager({ site, open, onClose }) {
   };
 
   // Reload on filter change or when opened
-  useEffect(()=>{ if (open) { reset(); load(); fetchTemplates(); fetchDrafts(); loadSuppressions(); fetchInbound(); fetchQuotaStatus(); } }, [open, load]);
+  useEffect(()=>{ if (open) { reset(); load(); fetchTemplates(); fetchDrafts(); loadSuppressions(); fetchQuotaStatus(); } }, [open, load]);
+
+  // One mailbox for the whole platform, so only admins see it.
+  useEffect(()=>{ if (open && user?.isAdmin) fetchInbound(); }, [open, user?.isAdmin]);
 
   async function fetchQuotaStatus() {
     if (!user?.uid) return;
@@ -152,12 +155,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
   useEffect(()=>{
     const toVal = composeForm.getFieldValue('to');
     if (!toVal) { setRecipientSuppressed(false); return; }
-    const low = toVal.toLowerCase();
-    const scopesToCheck = new Set();
-    if (site?.id) scopesToCheck.add(`site:${site.id}`);
-    scopesToCheck.add('platform-mkt');
-    const hit = suppressions.some(s=> s.email === low && scopesToCheck.has(s.scope));
-    setRecipientSuppressed(hit);
+    setRecipientSuppressed(suppressions.some(s => s.email === toVal.toLowerCase()));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [composeForm.getFieldValue('to'), suppressions, site?.id]);
 
@@ -174,8 +172,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
 
   async function addSuppression(values) {
     try {
-      const scope = values.scope || (values.siteScope ? `site:${site.id}` : 'platform-mkt');
-      const body = { email: values.email, reason: values.reason || 'manual', scope };
+      const body = { siteId: site.id, email: values.email, reason: values.reason || 'manual' };
       const res = await authFetch('/api/email/suppressions', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Add failed');
@@ -216,7 +213,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
   }
 
   const columns = [
-    { title: 'Sent', dataIndex: 'createdAt', key: 'createdAt', width: 140, render: v => v?.toDate ? new Date(v.toDate()).toLocaleString() : (v?.seconds ? new Date(v.seconds * 1000).toLocaleString() : '—') },
+    { title: 'Sent', dataIndex: 'createdAt', key: 'createdAt', width: 140, render: showDate },
     { title: 'To', dataIndex: 'to', key: 'to', ellipsis: true },
     { title: 'Template', dataIndex: 'templateKey', key: 'templateKey', ellipsis: true },
     { title: 'Subject', dataIndex: 'subject', key: 'subject', ellipsis: true },
@@ -290,7 +287,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
         endpoint = '/api/email/custom-send';
         payload = { to: values.to, subject: values.subject, html: values.body || editorRef.current?.getContent?.() || '<p>(No content)</p>', siteId: site.id, marketing };
       }
-      const res = await authFetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-internal-email-key': process.env.NEXT_PUBLIC_DUMMY || '' }, body: JSON.stringify({...payload, userId: user?.uid}) });
+      const res = await authFetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Send failed');
       message.success('Email sent');
@@ -350,7 +347,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
       setTestSending(true);
       const mode = values.mode || 'template';
       const payload = mode === 'template' ? { mode:'template', templateKey: values.templateKey, siteId: site.id, data:{}, subjectOverride: values.subject } : { mode:'custom', siteId: site.id, subject: values.subject, html: values.body || editorRef.current?.getContent?.() || '<p>(No content)</p>' };
-      const res = await authFetch('/api/email/test-send', { method:'POST', headers:{ 'Content-Type':'application/json', 'x-test-recipient': testEmail }, body: JSON.stringify(payload) });
+      const res = await authFetch('/api/email/test-send', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Test send failed');
       message.success('Test email sent to you');
@@ -430,7 +427,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
         { key:'messages', label:'Messages' },
         { key:'drafts', label:'Drafts' },
   { key:'suppressions', label: <span>Suppressions{suppLoading? '': ` (${suppressions.length})`}</span> },
-  { key:'inbound', label:'Inbound' }
+  ...(user?.isAdmin ? [{ key:'inbound', label:'Inbound' }] : [])
       ]} />
       {activeTab === 'drafts' && <>
       <Divider plain style={{ margin:'4px 0' }}>Drafts</Divider>
@@ -441,7 +438,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
         loading={draftLoading}
         pagination={false}
         columns={[
-          { title:'Updated', dataIndex:'updatedAt', width:140, render:v=>v?.toDate? new Date(v.toDate()).toLocaleString() : (v?.seconds? new Date(v.seconds*1000).toLocaleString():'—') },
+          { title:'Updated', dataIndex:'updatedAt', width:140, render:showDate },
           { title:'To', dataIndex:'to', ellipsis:true },
           { title:'Subject', dataIndex:'subject', ellipsis:true },
           { title:'Mode', dataIndex:'mode', width:80 },
@@ -486,20 +483,18 @@ export default function SiteEmailManager({ site, open, onClose }) {
           <Space>
             <Button size="small" onClick={()=> setAddSuppOpen(true)} type="primary">Add</Button>
             <Button size="small" onClick={loadSuppressions} loading={suppLoading} icon={<ReloadOutlined />}>Refresh</Button>
-            <Select size="small" allowClear placeholder="Scope filter" style={{ width:180 }} value={suppScope} onChange={v=> setSuppScope(v)} options={[{ value:`site:${site.id}`, label:`site:${site.id}` }, { value:'platform-mkt', label:'platform-mkt' }]} />
           </Space>
         </div>
         <Table
           size="small"
           rowKey="id"
-          dataSource={suppressions.filter(s=> !suppScope || s.scope===suppScope)}
+          dataSource={suppressions}
           loading={suppLoading}
           pagination={false}
           columns={[
             { title:'Email', dataIndex:'email', ellipsis:true },
-            { title:'Scope', dataIndex:'scope', width:160 },
             { title:'Reason', dataIndex:'reason', width:120 },
-            { title:'Added', dataIndex:'createdAt', width:140, render:v=> v?.toDate? new Date(v.toDate()).toLocaleString() : (v?.seconds? new Date(v.seconds*1000).toLocaleString(): '—') },
+            { title:'Added', dataIndex:'createdAt', width:140, render:showDate },
             { title:'Source', dataIndex:'automated', width:80, render:v=> v ? <Tag color="blue" size="small">Auto</Tag> : <Tag size="small">Manual</Tag> },
             { title:'Actions', key:'actions', width:90, render:(_,r)=> <Popconfirm title="Remove suppression?" onConfirm={()=>removeSuppression(r)}><Button size="small" danger icon={<DeleteOutlined />} /></Popconfirm> }
           ]}
@@ -507,7 +502,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
           scroll={{ y: 420 }}
         />
       </>}
-      {activeTab === 'inbound' && <>
+      {user?.isAdmin && activeTab === 'inbound' && <>
         <Divider plain style={{ margin:'4px 0' }}>Inbound Email</Divider>
         <div style={{ marginBottom:8 }}>
           <Space>
@@ -521,11 +516,11 @@ export default function SiteEmailManager({ site, open, onClose }) {
           loading={inboundLoading}
           pagination={false}
           columns={[
-            { title:'Received', dataIndex:'receivedAt', width:150, render:v=> v?.toDate ? new Date(v.toDate()).toLocaleString() : (v?.seconds ? new Date(v.seconds*1000).toLocaleString(): '—') },
+            { title:'Received', dataIndex:'receivedAt', width:150, render:showDate },
             { title:'From', dataIndex:'from', ellipsis:true },
             { title:'To', dataIndex:'to', ellipsis:true },
             { title:'Subject', dataIndex:'subject', ellipsis:true },
-            { title:'Actions', key:'a', width:90, render:(_,r)=> <Button size="small" onClick={()=> Modal.info({ title:r.subject||'Inbound Email', width:720, content:<div style={{ maxHeight:400, overflow:'auto' }} dangerouslySetInnerHTML={{ __html: r.html || `<pre>${(r.text||'').replace(/</g,'&lt;')}</pre>` }} /> })}>View</Button> }
+            { title:'Actions', key:'a', width:90, render:(_,r)=> <Button size="small" onClick={()=> Modal.info({ title:r.subject||'Inbound Email', width:720, content:<EmailFrame html={r.html || `<pre>${(r.text||'').replace(/</g,'&lt;')}</pre>`} /> })}>View</Button> }
           ]}
           scroll={{ y:420 }}
           locale={{ emptyText: inboundLoading? 'Loading...' : 'No inbound email' }}
@@ -587,7 +582,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
                 const res = await authFetch('/api/email/templates/preview', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ templateKey: key, siteId: site.id, data:{} }) });
                 const json = await res.json();
                 if (!json.ok) throw new Error(json.error || 'Preview failed');
-                Modal.info({ title:`Preview: ${json.subject}`, width:720, content: <div style={{ maxHeight:400, overflow:'auto' }} dangerouslySetInnerHTML={{ __html: json.html }} /> });
+                Modal.info({ title:`Preview: ${json.subject}`, width:720, content: <EmailFrame html={json.html} /> });
               } catch (e) { message.error(e.message); }
             }}>Preview Template</Button>
           )}
@@ -622,19 +617,13 @@ export default function SiteEmailManager({ site, open, onClose }) {
         okText="Add"
         destroyOnHidden
       >
-        <Form form={suppForm} layout="vertical" onFinish={addSuppression} initialValues={{ siteScope:true }}>
+        <Form form={suppForm} layout="vertical" onFinish={addSuppression}>
           <Form.Item name="email" label="Email" rules={[{ required:true, message:'Email required' }]}>
             <Input placeholder="user@example.com" />
           </Form.Item>
           <Form.Item name="reason" label="Reason">
             <Input placeholder="unsubscribe / complaint / bounce / manual" />
           </Form.Item>
-          <Form.Item name="siteScope" label="Scope" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Typography.Paragraph type="secondary" style={{ fontSize:12, marginTop:-8 }}>
-            {`If ON uses site:${site?.id}; otherwise platform-mkt.`}
-          </Typography.Paragraph>
         </Form>
       </Modal>
       <Drawer
@@ -659,10 +648,10 @@ export default function SiteEmailManager({ site, open, onClose }) {
               <div><strong>To:</strong> {detail.message.to}</div>
               <div><strong>From:</strong> {detail.message.from}</div>
               {detail.message.siteId && <div><strong>Site:</strong> {detail.message.siteId}</div>}
-              <div><strong>Created:</strong> {detail.message.createdAt?.toDate ? new Date(detail.message.createdAt.toDate()).toLocaleString() : (detail.message.createdAt?.seconds ? new Date(detail.message.createdAt.seconds*1000).toLocaleString(): '—')}</div>
+              <div><strong>Created:</strong> {showDate(detail.message.createdAt)}</div>
             </div>
             {detail.rendered && !detail.rendered.error && (
-              <div style={{ border:'1px solid #ddd', borderRadius:6, padding:12, maxHeight:300, overflow:'auto', background:'#fff' }} dangerouslySetInnerHTML={{ __html: detail.rendered.html }} />
+              <EmailFrame html={detail.rendered.html} height={300} />
             )}
             {detail.rendered?.error && <Alert type="error" message="Template render failed" description={detail.rendered.error} showIcon />}
             <Divider orientation="left" plain style={{ margin:'8px 0' }}>Raw JSON</Divider>
@@ -673,6 +662,8 @@ export default function SiteEmailManager({ site, open, onClose }) {
     </Drawer>
   );
 }
+
+const showDate = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
 
 function statusColor(s) {
   switch (s) {

@@ -1,58 +1,65 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { isAdminUser, isDocId, readJson, refuse, requireAdmin, requireSiteOwner, requireUser } from '@/lib/routeGuard';
+import { PLATFORM_SCOPE, addSuppression, isScopeOf, siteScope } from '@/lib/email/suppression';
+import { assertOneAddress } from '@/lib/email/send';
+import { plain } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// GET /api/email/suppressions?scope=...&email=...&siteId=...
-// Scope derivation: if scope provided use it; else if siteId -> site:{siteId}; else platform-mkt (default marketing scope)
+// The list for a site belongs to its owner, and the platform's own to admins.
+async function listFor(req, { siteId, scope }) {
+  if (scope === PLATFORM_SCOPE) {
+    const { response } = await requireAdmin(req);
+    return { response, scope };
+  }
+  const { user, response } = await requireSiteOwner(req, siteId);
+  return response ? { response } : { scope: siteScope(user.uid, siteId) };
+}
+
+// GET /api/email/suppressions?siteId=...&email=...
 export async function GET(req) {
+  const params = new URL(req.url).searchParams;
+  const { scope, response } = await listFor(req, { siteId: params.get('siteId'), scope: params.get('scope') });
+  if (response) return response;
   try {
-    const url = new URL(req.url);
-    const scopeParam = url.searchParams.get('scope');
-    const siteId = url.searchParams.get('siteId');
-    const email = url.searchParams.get('email');
-    const scope = scopeParam || (siteId ? `site:${siteId}` : 'platform-mkt');
-    if (!scope) return NextResponse.json({ ok:false, error:'scope required' }, { status:400 });
-    let q = adminDb.collection('emailSuppression').where('scope','==', scope).orderBy('createdAt','desc').limit(500);
-    if (email) q = q.where('email','==', email.toLowerCase());
-    const snap = await q.get();
-    const suppressions = [];
-    snap.forEach(d=> suppressions.push({ id: d.id, ...d.data() }));
-    return NextResponse.json({ ok:true, suppressions, scope });
+    let q = adminDb.collection('emailSuppression').where('scope', '==', scope).orderBy('createdAt', 'desc');
+    if (params.get('email')) q = q.where('email', '==', params.get('email').toLowerCase());
+    const snap = await q.limit(500).get();
+    return NextResponse.json({ ok: true, suppressions: snap.docs.map(plain) });
   } catch (e) {
-    console.error('suppressions GET error', e);
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }
 
-// POST { email, reason?, scope?, siteId? }
-// Derive scope if not provided (same logic as GET). Adds suppression.
+// POST { siteId, email, reason? }
 export async function POST(req) {
+  const { siteId, scope: asked, email, reason } = await readJson(req);
+  const { scope, response } = await listFor(req, { siteId, scope: asked });
+  if (response) return response;
   try {
-    const body = await req.json();
-    let { email, reason='manual', scope, siteId } = body;
-    if (!email) return NextResponse.json({ ok:false, error:'email required' }, { status:400 });
-    email = email.toLowerCase();
-    scope = scope || (siteId ? `site:${siteId}` : 'platform-mkt');
-    const doc = { email, scope, reason, createdAt: new Date() };
-    await adminDb.collection('emailSuppression').add(doc);
-    return NextResponse.json({ ok:true });
+    assertOneAddress(email);
+    await addSuppression({ email, scope, reason: typeof reason === 'string' && reason ? reason : 'manual' });
+    return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error('suppressions POST error', e);
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }
 
-// DELETE body: { id } removes suppression document
+// DELETE { id }
 export async function DELETE(req) {
+  const { id } = await readJson(req);
+  const { user, response } = await requireUser(req);
+  if (response) return response;
   try {
-    const { id } = await req.json();
-    if (!id) return NextResponse.json({ ok:false, error:'id required' }, { status:400 });
-    await adminDb.collection('emailSuppression').doc(id).delete();
-    return NextResponse.json({ ok:true });
+    const snap = isDocId(id) && await adminDb.collection('emailSuppression').doc(id).get();
+    const theirs = snap && snap.exists && (isScopeOf(snap.data().scope, user.uid) || await isAdminUser(user));
+    if (!theirs) return refuse('NOT_FOUND', 'Not on your list');
+    await snap.ref.delete();
+    return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error('suppressions DELETE error', e);
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }

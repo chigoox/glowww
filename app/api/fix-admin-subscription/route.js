@@ -102,11 +102,3 @@ export async function POST(request) {
     }, { status: 500 });
   }
 }
-
-export async function GET() {
-  return NextResponse.json({
-    message: 'Admin Subscription Fix API',
-    usage: 'POST to this endpoint while logged in as admin to fix subscription tier',
-    authentication: 'Requires Bearer token in Authorization header'
-  });
-}

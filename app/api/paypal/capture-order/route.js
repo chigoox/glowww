@@ -1,15 +1,7 @@
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
+import { refuse } from '@/lib/routeGuard';
 
-import { db, doc, updateDoc } from '@/lib/serverFirestore';
-
-export async function POST(req) {
-  try {
-    const { orderId, userId } = await req.json();
-    if (!orderId || !userId) return Response.json({ error: 'Missing orderId or userId' }, { status: 400 });
-    try { await updateDoc(doc(db, 'users', userId, 'orders', orderId), { status:'paid', paidAt: Date.now() }); } catch {}
-    return Response.json({ status: 'COMPLETED', id: orderId });
-  } catch (e) {
-    return Response.json({ error: e.message || 'Failed to capture order' }, { status: 500 });
-  }
+// PayPal checkout isn't built yet. Until PayPal itself confirms a payment, no
+// order may be opened or marked as paid here.
+export function POST() {
+  return refuse('PAYPAL_UNAVAILABLE', 'PayPal checkout is not available yet');
 }

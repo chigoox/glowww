@@ -1,44 +1,15 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
-import { db, collection, getDocs, query, where, doc, updateDoc } from '@/lib/serverFirestore';
+import { db, doc, updateDoc } from '@/lib/serverFirestore';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function POST(request) {
   try {
-    const { userId, newTier } = await request.json();
     
-    // Verify admin authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { user, response } = await requireAdmin(request);
+    if (response) return response;
 
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const user = await adminAuth.getUser(decodedToken.uid);
-    
-    // Check if user is admin - check multiple fields
-    const hasAdminAccess = user.customClaims?.admin || 
-                          user.customClaims?.tier === 'admin' || 
-                          user.customClaims?.subscriptionTier === 'admin';
-    
-    if (!hasAdminAccess) {
-      // Also check Firestore user data as fallback
-      const userDocRef = collection(db, 'users');
-      const userQuery = query(userDocRef, where('uid', '==', decodedToken.uid));
-      const userSnapshot = await getDocs(userQuery);
-      
-      if (!userSnapshot.empty) {
-        const userData = userSnapshot.docs[0].data();
-        const hasFirestoreAdmin = userData.tier === 'admin' || 
-                                 userData.subscriptionTier === 'admin' || 
-                                 userData.subscription?.plan === 'admin';
-        if (!hasFirestoreAdmin) {
-          return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-        }
-      } else {
-        return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-      }
-    }
+    const { userId, newTier } = await request.json();
 
     if (!userId || !newTier) {
       return NextResponse.json({ error: 'Missing userId or newTier' }, { status: 400 });
@@ -57,7 +28,7 @@ export async function POST(request) {
       subscriptionTier: newTier, // Update both for compatibility
       'subscription.plan': newTier,
       tierUpdatedAt: new Date(),
-      tierUpdatedBy: decodedToken.uid
+      tierUpdatedBy: user.uid
     });
 
     // Update Firebase Auth custom claims if admin SDK is available

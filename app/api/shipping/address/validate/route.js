@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
+import { requireUser } from '@/lib/routeGuard';
 const { getShippoClient, assertEnv } = require('@/lib/shippo');
 
 export async function POST(req) {
   try {
+    const { response } = await requireUser(req);
+    if (response) return response;
     assertEnv();
     const address = await req.json();
     const required = ['street1','city','state','zip','country'];

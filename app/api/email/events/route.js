@@ -1,92 +1,44 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { verifyPostmarkSignature } from '@/lib/email/webhookAuth';
+import { PLATFORM_SCOPE, addSuppression, siteScope } from '@/lib/email/suppression';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // POST /api/email/events
-// Postmark webhooks (single event payload). Configure in Postmark dashboard.
-// Optional security: set POSTMARK_WEBHOOK_SECRET and require header X-Postmark-Webhook-Secret
+// Postmark webhooks (single event payload). Configure in Postmark dashboard, with
+// POSTMARK_WEBHOOK_SECRET sent in the X-Postmark-Webhook-Secret header.
 
-async function autoSuppressEmail(email, reason, messageData) {
-  if (!email || !adminDb) return;
-  try {
-    // Determine scope based on message context
-    const scope = messageData?.siteId ? `site:${messageData.siteId}` : 'platform-mkt';
-    
-    // Check if already suppressed to avoid duplicates
-    const existing = await adminDb.collection('emailSuppression')
-      .where('email', '==', email.toLowerCase())
-      .where('scope', '==', scope)
-      .limit(1)
-      .get();
-    
-    if (!existing.empty) {
-      console.log(`Email ${email} already suppressed for scope ${scope}`);
-      return;
-    }
-    
-    // Create suppression entry
-    await adminDb.collection('emailSuppression').add({
-      email: email.toLowerCase(),
-      scope,
-      reason,
-      createdAt: new Date(),
-      automated: true,
-      source: 'postmark_webhook'
-    });
-    
-    console.log(`Auto-suppressed ${email} (${reason}) for scope ${scope}`);
-  } catch (e) {
-    console.error('Auto-suppression failed:', e);
-  }
+// Stops marketing to an address that bounces or complains, for the site that wrote to it.
+async function autoSuppressEmail(email, reason, message) {
+  if (!email) return;
+  const { userId, siteId } = message;
+  const ownScope = userId ? siteScope(userId, siteId) : `site:${siteId}`;
+  await addSuppression({ email, scope: siteId ? ownScope : PLATFORM_SCOPE, reason, automated: true, source: 'postmark_webhook' });
 }
 
 async function findMessagesByProviderId(providerMessageId) {
-  const db = adminDb;
-  if (!db) return [];
-  try {
-    const snap = await db.collection('emailMessages').where('providerMessageId', '==', providerMessageId).get();
-    const docs = [];
-    snap.forEach(d => docs.push({ id: d.id, data: d.data() }));
-    return docs;
-  } catch (e) {
-    console.error('findMessagesByProviderId error', e);
-    return [];
-  }
+  const snap = await adminDb.collection('emailMessages').where('providerMessageId', '==', providerMessageId).get();
+  return snap.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
 }
 
 async function updateMessages(ids, patch) {
-  const db = adminDb;
-  if (!db) return;
-  const batch = db.batch();
-  ids.forEach(id => {
-    batch.set(db.collection('emailMessages').doc(id), patch, { merge: true });
-  });
-  try {
-    await batch.commit();
-  } catch (e) {
-    console.error('updateMessages error', e);
-  }
+  const batch = adminDb.batch();
+  ids.forEach((id) => batch.set(adminDb.collection('emailMessages').doc(id), patch, { merge: true }));
+  await batch.commit();
 }
 
 export async function POST(req) {
+  const secret = process.env.POSTMARK_WEBHOOK_SECRET;
+  if (!secret) return NextResponse.json({ ok: false, error: 'Delivery reports are not set up' }, { status: 503 });
+  const body = await req.text();
+  if (!verifyPostmarkSignature(body, req.headers.get('x-postmark-webhook-secret'), secret)) {
+    return NextResponse.json({ ok: false, error: 'Invalid signature' }, { status: 401 });
+  }
   try {
-    // Get raw body for signature verification
-    const body = await req.text();
     const payload = JSON.parse(body);
-    
-    // Verify webhook signature if secret is configured
-    const secret = process.env.POSTMARK_WEBHOOK_SECRET;
-    if (secret) {
-      const signature = req.headers.get('x-postmark-webhook-secret');
-      if (!verifyPostmarkSignature(body, signature, secret)) {
-        console.warn('Postmark webhook signature verification failed');
-        return NextResponse.json({ ok: false, error: 'Invalid signature' }, { status: 401 });
-      }
-    }
-
     const recordType = payload.RecordType;
     const messageId = payload.MessageID;
 
@@ -108,8 +60,8 @@ export async function POST(req) {
         const bounceType = payload.Type; // HardBounce, SoftBounce, etc.
         const email = payload.Email;
         patch.status = 'bounced';
-        patch.bounceType = bounceType;
-        patch.bounceDescription = payload.Description;
+        patch.bounceType = bounceType || null;
+        patch.bounceDescription = payload.Description || null;
         
         // Auto-suppress for hard bounces and certain soft bounces
         if (email && (bounceType === 'HardBounce' || bounceType === 'SpamNotification' || bounceType === 'ManuallyDeactivated')) {
@@ -136,12 +88,6 @@ export async function POST(req) {
         break;
       }
       case 'Open': {
-        // Keep first open timestamp
-        matches.forEach(m => {
-          if (!m.data.openedAt) {
-            // mark first open separately per doc
-          }
-        });
         patch.openedAt = matches[0].data.openedAt || now; // preserve existing
         patch.opensCount = (matches[0].data.opensCount || 0) + 1;
         break;
@@ -159,6 +105,6 @@ export async function POST(req) {
     await updateMessages(matches.map(m => m.id), patch);
     return NextResponse.json({ ok: true, updated: matches.length, recordType });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: e.message || 'Handler error' }, { status: 500 });
+    return emailFailure(e);
   }
 }

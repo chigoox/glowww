@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireUser } from '@/lib/routeGuard';
 
 function parseAddress(components) {
   const find = (type) => components.find(c => c.types.includes(type))?.long_name || '';
@@ -15,6 +16,8 @@ function parseAddress(components) {
 
 export async function GET(req) {
   try {
+    const { response } = await requireUser(req);
+    if (response) return response;
     const { searchParams } = new URL(req.url);
     const place_id = searchParams.get('place_id');
     const sessiontoken = searchParams.get('sessiontoken') || undefined;

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { adminAuth } from '@/lib/firebaseAdmin';
+import { requireSelfOrAdmin } from '@/lib/routeGuard';
 import { db, collection, getDocs, query, where, orderBy, limit } from '@/lib/serverFirestore';
 
 export async function GET(request) {
@@ -10,24 +10,8 @@ export async function GET(request) {
     const status = searchParams.get('status');
     const limitCount = parseInt(searchParams.get('limit')) || 50;
     
-    // Verify authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    
-    // Check if user is requesting their own data or is admin
-    const requestingUserId = decodedToken.uid;
-    const isAdmin = decodedToken.customClaims?.admin || 
-                   decodedToken.customClaims?.tier === 'admin' || 
-                   decodedToken.customClaims?.subscriptionTier === 'admin';
-    
-    if (!isAdmin && requestingUserId !== userId) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
+    const { response } = await requireSelfOrAdmin(request, userId);
+    if (response) return response;
 
     if (!userId) {
       return NextResponse.json({ error: 'userId parameter required' }, { status: 400 });
@@ -224,24 +208,8 @@ export async function DELETE(request) {
     const emailId = searchParams.get('emailId');
     const userId = searchParams.get('userId');
     
-    // Verify authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    
-    // Check if user is requesting their own data or is admin
-    const requestingUserId = decodedToken.uid;
-    const isAdmin = decodedToken.customClaims?.admin || 
-                   decodedToken.customClaims?.tier === 'admin' || 
-                   decodedToken.customClaims?.subscriptionTier === 'admin';
-    
-    if (!isAdmin && requestingUserId !== userId) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
+    const { response } = await requireSelfOrAdmin(request, userId);
+    if (response) return response;
 
     if (!emailId || !userId) {
       return NextResponse.json({ error: 'emailId and userId required' }, { status: 400 });

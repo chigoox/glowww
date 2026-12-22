@@ -1,24 +1,26 @@
 import { NextResponse } from 'next/server';
-const { getShippoClient, assertEnv, getShippoClientForUserId } = require('@/lib/shippo');
+import { readJson, requireUser } from '@/lib/routeGuard';
+const { assertEnv, getShippoClientForUserId } = require('@/lib/shippo');
 
 export async function POST(req) {
   try {
+    const body = await readJson(req);
+    const { user, response } = await requireUser(req, body.userId);
+    if (response) return response;
     assertEnv();
-    const body = await req.json();
     const {
       address_from,
       address_to,
       parcels,
       carrier_accounts, // optional list to limit carriers
-      async = false,
-      userId,
-    } = body || {};
+      async = false
+    } = body;
 
     if (!address_from || !address_to || !parcels?.length) {
       return NextResponse.json({ error: 'address_from, address_to, parcels[] required' }, { status: 400 });
     }
 
-  const shippo = userId ? await getShippoClientForUserId(userId) : getShippoClient();
+  const shippo = await getShippoClientForUserId(user.uid);
 
     // Create shipment and get rates
     const shipment = await shippo.shipment.create({

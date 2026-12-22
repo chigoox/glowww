@@ -4,16 +4,17 @@ export const dynamic = 'force-dynamic';
 import admin from 'firebase-admin';
 import { adminDb } from '@/lib/firebaseAdmin';
 import Stripe from 'stripe';
+import { readJson, requireUser } from '@/lib/routeGuard';
 
 export async function POST(request) {
   try {
-    if (!adminDb) {
-      return new Response(JSON.stringify({ error: 'Firebase Admin not configured' }), { status: 500 });
+    const { productData, UID: claimedUserId } = await readJson(request);
+    const { user, response } = await requireUser(request, claimedUserId);
+    if (response) return response;
+    if (!productData) {
+      return new Response(JSON.stringify({ error: 'Missing productData' }), { status: 400 });
     }
-    const { productData, UID } = await request.json();
-    if (!productData || !UID) {
-      return new Response(JSON.stringify({ error: 'Missing productData or UID' }), { status: 400 });
-    }
+    const UID = user.uid;
 
     const stripeKey = process.env.STRIPE_SECRET_KEY;
     if (!stripeKey) {

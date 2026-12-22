@@ -1,24 +1,28 @@
 import { NextResponse } from 'next/server';
-import { getTemplateDefinition, assertTemplateData } from '@/lib/email/registry';
+import { readJson, requireSiteOwner } from '@/lib/routeGuard';
+import { assertTemplateData } from '@/lib/email/registry';
 import { resolveBranding } from '@/lib/email/branding';
-import { renderEmail } from '@/lib/email/render';
+import { siteTemplate, writeTemplate } from '@/lib/email/send';
+import { EmailError, emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // POST { templateKey, data, siteId }
 export async function POST(req) {
+  const { templateKey, data, siteId } = await readJson(req);
+  const { user, response } = await requireSiteOwner(req, siteId);
+  if (response) return response;
   try {
-    const { templateKey, data = {}, siteId } = await req.json();
-    if (!templateKey) return NextResponse.json({ ok:false, error:'templateKey required' }, { status:400 });
-    const def = getTemplateDefinition(templateKey);
-    if (!def) return NextResponse.json({ ok:false, error:'Unknown template' }, { status:404 });
-    try { assertTemplateData(def, data); } catch (e) { return NextResponse.json({ ok:false, error:e.message }, { status:400 }); }
-    const branding = await resolveBranding({ siteId });
-    const { html, text } = await renderEmail(def.component, { branding, data, to:'preview@example.com' });
-    const subject = def.subject(data, branding);
-    return NextResponse.json({ ok:true, html, text, subject });
+    const def = siteTemplate(templateKey);
+    try {
+      assertTemplateData(def, data || {});
+    } catch (e) {
+      throw new EmailError(400, e.message);
+    }
+    const branding = await resolveBranding({ siteId, userId: user.uid, userEmail: user.email });
+    return NextResponse.json({ ok: true, ...(await writeTemplate(def, { branding, data: data || {}, to: 'preview@example.com' })) });
   } catch (e) {
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
   }
 }

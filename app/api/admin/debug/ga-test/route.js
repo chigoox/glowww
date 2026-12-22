@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { testPlatformGoogleAnalyticsConnection, getPlatformAnalyticsBySite } from '@/lib/googleAnalytics';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+
   try {
     const { searchParams } = new URL(request.url);
     const action = searchParams.get('action') || 'test';

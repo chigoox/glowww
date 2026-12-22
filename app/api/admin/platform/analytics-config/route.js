@@ -1,28 +1,12 @@
 import { NextResponse } from 'next/server';
-import { adminAuth } from '@/lib/firebaseAdmin';
 import { db, collection, getDocs, doc, updateDoc } from '@/lib/serverFirestore';
 import { testGoogleAnalyticsConnection } from '@/lib/googleAnalytics';
+import { requireAdmin } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
-    // Verify admin authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const user = await adminAuth.getUser(decodedToken.uid);
-    
-    // Check if user is admin
-    const hasAdminAccess = user.customClaims?.admin || 
-                          user.customClaims?.tier === 'admin' || 
-                          user.customClaims?.subscriptionTier === 'admin';
-    
-    if (!hasAdminAccess) {
-      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
-    }
+    const { response } = await requireAdmin(request);
+    if (response) return response;
 
     // Get all sites and their Google Analytics configurations
     const siteConfigs = [];
@@ -78,6 +62,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const { user, response } = await requireAdmin(request);
+    if (response) return response;
+
     const body = await request.json();
     const { siteId, userId, propertyId, action = 'update' } = body;
 
@@ -85,25 +72,6 @@ export async function POST(request) {
       return NextResponse.json({ 
         error: 'Site ID and User ID are required' 
       }, { status: 400 });
-    }
-
-    // Verify admin authentication
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const idToken = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const user = await adminAuth.getUser(decodedToken.uid);
-    
-    // Check if user is admin
-    const hasAdminAccess = user.customClaims?.admin || 
-                          user.customClaims?.tier === 'admin' || 
-                          user.customClaims?.subscriptionTier === 'admin';
-    
-    if (!hasAdminAccess) {
-      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
     if (action === 'test' && propertyId) {
@@ -127,7 +95,7 @@ export async function POST(request) {
         updateData.googleAnalytics = {
           propertyId: propertyId.toString(),
           configuredAt: new Date(),
-          configuredBy: decodedToken.uid
+          configuredBy: user.uid
         };
         updateData.ga4PropertyId = propertyId.toString(); // For backward compatibility
       } else {

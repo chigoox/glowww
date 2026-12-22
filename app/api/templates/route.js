@@ -13,7 +13,10 @@ import {
   getQualityTemplatesForAI,
   updateTemplateMarketplace
 } from '../../../lib/templateMarketplace';
-import { requireAuth } from '../../../lib/apiAuth';
+import { db, doc, getDoc } from '@/lib/serverFirestore';
+import { requireAuth } from '@/lib/apiAuth';
+import { isAdminUser, isDocId, readJson, refuse, requireUser } from '@/lib/routeGuard';
+import { makerName, publicTemplate } from '@/lib/publicTemplate';
 
 /**
  * GET /api/templates - Get templates with filtering
@@ -44,16 +47,18 @@ export async function GET(request) {
  */
 export async function POST(request) {
   try {
+    const { user, response } = await requireUser(request);
+    if (response) return response;
     const { searchParams } = new URL(request.url);
     const action = searchParams.get('action');
 
     switch (action) {
       case 'save':
-        return await handleSaveTemplate(request);
+        return await handleSaveTemplate(request, user);
       case 'rate':
-        return await handleRateTemplate(request);
+        return await handleRateTemplate(request, user);
       case 'comment':
-        return await handleAddComment(request);
+        return await handleAddComment(request, user);
       case 'track-usage':
         return await handleTrackUsage(request);
       default:
@@ -70,12 +75,14 @@ export async function POST(request) {
  */
 export async function PUT(request) {
   try {
+    const { user, response } = await requireUser(request);
+    if (response) return response;
     const { searchParams } = new URL(request.url);
     const action = searchParams.get('action');
 
     switch (action) {
       case 'update':
-        return await handleUpdateTemplate(request);
+        return await handleUpdateTemplate(request, user);
       default:
         return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }
@@ -90,6 +97,7 @@ export async function PUT(request) {
  */
 async function handleGetTemplates(request) {
   const { searchParams } = new URL(request.url);
+  const { user: viewer } = await requireAuth(request);
   
   const category = searchParams.get('category');
   const type = searchParams.get('type');
@@ -98,7 +106,7 @@ async function handleGetTemplates(request) {
   const onlyFeatured = searchParams.get('onlyFeatured') === 'true';
   const searchQuery = searchParams.get('searchQuery');
   const sortBy = searchParams.get('sortBy') || 'newest';
-  const limit = searchParams.get('limit') || '20';
+  const limitCount = Math.min(Math.max(parseInt(searchParams.get('limit'), 10) || 20, 1), 50);
   const cursor = searchParams.get('cursor');
 
   const options = {
@@ -109,8 +117,8 @@ async function handleGetTemplates(request) {
     onlyFeatured,
     searchQuery,
     sortBy,
-    limitCount: parseInt(limit),
-    lastDoc: cursor ? JSON.parse(cursor) : null
+    limitCount,
+    lastDoc: isDocId(cursor) ? await getDoc(doc(db, 'pageTemplates', cursor)) : null
   };
 
   const result = await getTemplates(options);
@@ -118,8 +126,8 @@ async function handleGetTemplates(request) {
   if (result.success) {
     return NextResponse.json({
       success: true,
-      templates: result.templates,
-      nextCursor: result.lastDoc ? JSON.stringify(result.lastDoc) : null
+      templates: result.templates.map((template) => publicTemplate(template, viewer?.uid)).filter(Boolean),
+      nextCursor: result.lastDoc?.id || null
     });
   }
 
@@ -138,7 +146,7 @@ async function handleGetQualityTemplates(request) {
   if (result.success) {
     return NextResponse.json({
       success: true,
-      templates: result.templates.map(template => ({
+      templates: result.templates.filter((template) => publicTemplate(template)).map(template => ({
         id: template.id,
         name: template.name,
         category: template.category,
@@ -159,13 +167,9 @@ async function handleGetQualityTemplates(request) {
 /**
  * Save new template
  */
-async function handleSaveTemplate(request) {
-  const authResult = await requireAuth(request);
-  if (!authResult.success) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
+async function handleSaveTemplate(request, user) {
 
-  const body = await request.json();
+  const body = await readJson(request);
   const {
     name,
     description,
@@ -195,8 +199,8 @@ async function handleSaveTemplate(request) {
     jsonData,
     thumbnail,
     previewImages: Array.isArray(previewImages) ? previewImages : [],
-    createdBy: authResult.user.uid,
-    creatorDisplayName: authResult.user.email,
+    createdBy: user.uid,
+    creatorDisplayName: await makerName(user.uid),
     type: type || 'free',
     price: parseFloat(price) || 0,
     isListed: Boolean(isListed),
@@ -219,13 +223,9 @@ async function handleSaveTemplate(request) {
 /**
  * Rate template
  */
-async function handleRateTemplate(request) {
-  const authResult = await requireAuth(request);
-  if (!authResult.success) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
+async function handleRateTemplate(request, user) {
 
-  const body = await request.json();
+  const body = await readJson(request);
   const { templateId, rating, comment } = body;
 
   // Validation
@@ -237,7 +237,7 @@ async function handleRateTemplate(request) {
 
   const result = await rateTemplate(
     templateId, 
-    authResult.user.uid, 
+    user.uid, 
     parseInt(rating), 
     comment || ''
   );
@@ -256,13 +256,9 @@ async function handleRateTemplate(request) {
 /**
  * Add comment to template
  */
-async function handleAddComment(request) {
-  const authResult = await requireAuth(request);
-  if (!authResult.success) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
+async function handleAddComment(request, user) {
 
-  const body = await request.json();
+  const body = await readJson(request);
   const { templateId, comment } = body;
 
   // Validation
@@ -280,8 +276,8 @@ async function handleAddComment(request) {
 
   const result = await addTemplateComment(
     templateId,
-    authResult.user.uid,
-    authResult.user.email,
+    user.uid,
+    await makerName(user.uid),
     comment
   );
   
@@ -300,7 +296,7 @@ async function handleAddComment(request) {
  * Track template usage
  */
 async function handleTrackUsage(request) {
-  const body = await request.json();
+  const body = await readJson(request);
   const { templateId, actionType = 'usage' } = body;
 
   if (!templateId) {
@@ -328,6 +324,9 @@ async function handleTrackUsage(request) {
  * Track template view
  */
 async function handleTrackView(request) {
+  const { response } = await requireUser(request);
+  if (response) return response;
+
   const { searchParams } = new URL(request.url);
   const templateId = searchParams.get('templateId');
 
@@ -350,13 +349,9 @@ async function handleTrackView(request) {
 /**
  * Update template marketplace settings
  */
-async function handleUpdateTemplate(request) {
-  const authResult = await requireAuth(request);
-  if (!authResult.success) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
+async function handleUpdateTemplate(request, user) {
 
-  const body = await request.json();
+  const body = await readJson(request);
   const { templateId, ...updateData } = body;
 
   if (!templateId) {
@@ -370,6 +365,12 @@ async function handleUpdateTemplate(request) {
       return NextResponse.json({ error: 'Invalid price' }, { status: 400 });
     }
     updateData.price = price;
+  }
+
+  const template = isDocId(templateId) ? await getDoc(doc(db, 'pageTemplates', templateId)) : null;
+  if (!template?.exists()) return refuse('NOT_FOUND', 'Template not found');
+  if (template.data().createdBy !== user.uid && !(await isAdminUser(user))) {
+    return refuse('FORBIDDEN_TEMPLATE', 'This template belongs to someone else');
   }
 
   const result = await updateTemplateMarketplace(templateId, updateData);

@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getAnalyticsSetupStatus } from '@/lib/userAnalytics';
+import { requireAdmin } from '@/lib/routeGuard';
 
-export async function GET() {
+export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+
   try {
     // Test the analytics setup
     const setupStatus = getAnalyticsSetupStatus();

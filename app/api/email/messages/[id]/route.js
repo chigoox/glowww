@@ -1,35 +1,36 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { refuse, requireUser } from '@/lib/routeGuard';
 import { getTemplateDefinition } from '@/lib/email/registry';
-import { resolveBranding } from '@/lib/email/branding';
-import { renderEmail } from '@/lib/email/render';
+import { resolveBranding, getPlatformBranding } from '@/lib/email/branding';
+import { writeTemplate } from '@/lib/email/send';
+import { ownRecord, plain } from '@/lib/email/records';
+import { emailFailure } from '@/lib/email/error';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(_req, { params }) {
+export async function GET(req, { params }) {
+  const { user, response } = await requireUser(req);
+  if (response) return response;
   try {
-    const { id } = params || {};
-    if (!id) return NextResponse.json({ ok:false, error:'id required' }, { status:400 });
-    const snap = await adminDb.collection('emailMessages').doc(id).get();
-    if (!snap.exists) return NextResponse.json({ ok:false, error:'not found' }, { status:404 });
-    const data = snap.data();
-    let rendered = null;
-    if (data.templateKey) {
-      try {
-        const def = getTemplateDefinition(data.templateKey);
-        if (def) {
-          const branding = await resolveBranding({ siteId: data.siteId || null });
-          const { html, text } = await renderEmail(def.component, { branding, data: data.data || {}, to: data.to });
-          rendered = { html, text };
-        }
-      } catch (e) {
-        rendered = { error: e.message };
-      }
-    }
-    return NextResponse.json({ ok:true, message: { id: snap.id, ...data }, rendered });
+    const { id } = await params;
+    const message = await ownRecord('emailMessages', id, user);
+    if (!message) return refuse('NOT_FOUND', 'Email not found');
+    return NextResponse.json({ ok: true, message: plain(message), rendered: await redraw(message.data(), user) });
   } catch (e) {
-    console.error('message detail error', e);
-    return NextResponse.json({ ok:false, error:e.message }, { status:500 });
+    return emailFailure(e);
+  }
+}
+
+// What a template email looked like. Emails people wrote themselves are not kept.
+async function redraw({ templateKey, siteId, data, to }, user) {
+  const def = getTemplateDefinition(templateKey);
+  if (!def) return null;
+  try {
+    const branding = await resolveBranding({ siteId, userId: user.uid, userEmail: user.email });
+    const { html, text } = await writeTemplate(def, { branding: branding || getPlatformBranding(), data: data || {}, to });
+    return { html, text };
+  } catch (e) {
+    return { error: e.message };
   }
 }
