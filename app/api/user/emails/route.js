@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebaseAdmin';
-import { collection, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, collection, getDocs, query, where, orderBy, limit } from '@/lib/serverFirestore';
 
 export async function GET(request) {
   try {

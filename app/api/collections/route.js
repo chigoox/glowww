@@ -4,21 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { 
-  collection,
-  doc,
-  getDocs,
-  getDoc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  serverTimestamp
-} from 'firebase/firestore';
-import { db } from '../../../lib/firebase';
+import { db, collection, limit } from '@/lib/serverFirestore';
 import { requireAuth } from '../../../lib/apiAuth';
 import { getPersonalizedRecommendations } from '../../../lib/templateDiscovery';
 import { createTemplateCollection, getTemplateCollections } from '../../../lib/templateCollections';

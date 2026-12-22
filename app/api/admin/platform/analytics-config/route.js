@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebaseAdmin';
-import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, collection, getDocs, doc, updateDoc } from '@/lib/serverFirestore';
 import { testGoogleAnalyticsConnection } from '@/lib/googleAnalytics';
 
 export async function GET(request) {

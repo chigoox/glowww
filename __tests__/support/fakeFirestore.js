@@ -29,6 +29,21 @@ const writeField = (data, field, value) => {
   at[last] = value;
 };
 
+// FieldValue.increment() and friends, applied the way the server would.
+const applied = (value, before) => {
+  switch (value?.methodName) {
+    case 'FieldValue.serverTimestamp': return new Date();
+    case 'FieldValue.increment': return (typeof before === 'number' ? before : 0) + value.operand;
+    case 'FieldValue.arrayUnion': return [...new Set([...(before || []), ...value.elements])];
+    case 'FieldValue.arrayRemove': return (before || []).filter((item) => !value.elements.includes(item));
+    default: return value;
+  }
+};
+
+const applyAll = (data, before) => Object.fromEntries(Object.entries(data).map(([key, value]) => (
+  [key, isPlain(value) ? applyAll(value, before?.[key]) : applied(value, before?.[key])]
+)));
+
 const comparable = (value) => (value instanceof Date ? value.getTime() : value);
 
 const OPERATORS = {
@@ -59,19 +74,24 @@ export function createFakeFirestore(seed = {}) {
     collection: (name) => collectionRef(`${path}/${name}`),
     get: async () => snapshot(docRef(path)),
     set: async (data, options) => {
-      const next = clone(data);
+      const next = applyAll(clone(data), options?.merge ? records.get(path) : undefined);
       records.set(path, options?.merge ? mergeInto(clone(records.get(path) || {}), next) : next);
     },
     update: async (data) => {
       if (!records.has(path)) throw new Error(`No document to update: ${path}`);
       const next = clone(records.get(path));
-      for (const [field, value] of Object.entries(clone(data))) writeField(next, field, value);
+      for (const [field, value] of Object.entries(clone(data))) {
+        writeField(next, field, isPlain(value) ? applyAll(value) : applied(value, readField(next, field)));
+      }
       records.set(path, next);
     },
     delete: async () => { records.delete(path); }
   });
 
+  // `path` is a collection, or `**/name` for every collection with that name.
   const query = (path, steps) => ({
+    count: () => ({ get: () => counted(query(path, steps)) }),
+    aggregate: (spec) => ({ get: async () => summarised(await query(path, steps).get(), spec) }),
     where: (field, op, value) => query(path, [...steps, { type: 'where', field, op, value }]),
     orderBy: (field, direction = 'asc') => {
       if (steps.some((s) => s.type === 'limit')) throw new Error('orderBy after limit is not supported by this fake');
@@ -80,9 +100,9 @@ export function createFakeFirestore(seed = {}) {
     limit: (count) => query(path, [...steps, { type: 'limit', count }]),
     startAfter: (after) => query(path, [...steps, { type: 'startAfter', after }]),
     get: async () => {
-      const depth = path.split('/').length + 1;
+      const parentOf = (key) => key.split('/').slice(0, -1);
       let docs = [...records.keys()]
-        .filter((key) => key.startsWith(`${path}/`) && key.split('/').length === depth)
+        .filter((key) => (path.startsWith('**/') ? `**/${parentOf(key).pop()}` : parentOf(key).join('/')) === path)
         .map((key) => snapshot(docRef(key)));
       for (const step of steps.filter((s) => s.type === 'where')) {
         docs = docs.filter((d) => OPERATORS[step.op](comparable(readField(d.data(), step.field)), comparable(step.value)));
@@ -104,6 +124,22 @@ export function createFakeFirestore(seed = {}) {
     }
   });
 
+  const counted = async (q) => {
+    const { size } = await q.get();
+    return { data: () => ({ count: size }) };
+  };
+
+  const summarised = ({ docs }, spec) => {
+    const numbers = (field) => docs.map((d) => readField(d.data(), field)).filter((n) => typeof n === 'number');
+    const total = (field) => numbers(field).reduce((sum, n) => sum + n, 0);
+    const answers = {
+      count: () => docs.length,
+      sum: (field) => total(field),
+      avg: (field) => (numbers(field).length ? total(field) / numbers(field).length : null)
+    };
+    return { data: () => Object.fromEntries(Object.entries(spec).map(([key, { aggregateType, _field }]) => [key, answers[aggregateType](_field)])) };
+  };
+
   const collectionRef = (path) => ({
     ...query(path, []),
     path,
@@ -117,6 +153,7 @@ export function createFakeFirestore(seed = {}) {
 
   return {
     collection: collectionRef,
+    collectionGroup: (name) => query(`**/${name}`, []),
     doc: docRef,
     batch: () => {
       const writes = [];

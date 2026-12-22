@@ -4,8 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { collection, query, where, getDocs, orderBy, doc, updateDoc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, collection, query, where, getDocs, orderBy, doc, updateDoc, getDoc } from '@/lib/serverFirestore';
 import { verifyAdminAccess } from '@/lib/adminAuth';
 
 export async function GET(request) {

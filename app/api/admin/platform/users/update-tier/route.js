@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
-import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, collection, getDocs, query, where, doc, updateDoc } from '@/lib/serverFirestore';
 
 export async function POST(request) {
   try {

@@ -1,20 +1,13 @@
-const mockUsers = {};
-jest.mock('@/lib/firebase', () => ({ db: {} }));
-jest.mock('firebase/firestore', () => ({
-  doc: (_db, _users, id) => id,
-  getDoc: async (id) => ({ exists: () => id in mockUsers, data: () => mockUsers[id] }),
-  setDoc: async () => {}, updateDoc: async () => {}, increment: (n) => n, serverTimestamp: () => 0,
-}));
+jest.mock('@/lib/firebaseAdmin', () => ({ adminDb: null }));
 
+const firebase = require('@/lib/firebaseAdmin');
+const { createFakeFirestore } = require('../support/fakeFirestore');
 const { getUserSubscription } = require('@/lib/subscriptions');
 
 const planOf = (subscriptionTier) => {
-  mockUsers.ann = { subscriptionTier, usage: {} };
+  firebase.adminDb = createFakeFirestore({ 'users/ann': { subscriptionTier, usage: {} } });
   return getUserSubscription('ann');
 };
-
-beforeEach(() => { jest.spyOn(console, 'error').mockImplementation(() => {}); });
-afterEach(() => jest.restoreAllMocks());
 
 it('gives a Business customer at least everything Pro has', async () => {
   const [pro, business] = [await planOf('pro'), await planOf('business')];

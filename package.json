@@ -2,6 +2,12 @@
   "name": "glowww",
   "version": "0.1.0",
   "private": true,
+  "imports": {
+    "#firestore": {
+      "browser": "./lib/browserFirestore.js",
+      "default": "./lib/serverFirestore.js"
+    }
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

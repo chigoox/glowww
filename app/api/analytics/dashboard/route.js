@@ -4,21 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { 
-  collection,
-  doc,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
-  getAggregateFromServer,
-  sum,
-  average,
-  count
-} from 'firebase/firestore';
-import { db } from '../../../../lib/firebase';
+import { db, collection, doc, getDocs, query, where, orderBy, limit, getAggregateFromServer, count } from '@/lib/serverFirestore';
 import { verifyAuth, isAdmin } from '../../../../lib/serverAuth';
 
 // GET /api/analytics/dashboard - Get analytics data

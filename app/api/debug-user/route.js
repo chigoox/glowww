@@ -5,8 +5,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '../../../lib/apiAuth';
 import { getUserSubscription, SUBSCRIPTION_TIERS } from '../../../lib/subscriptions';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../lib/firebase';
+import { db, doc, getDoc, updateDoc } from '@/lib/serverFirestore';
 
 export async function GET(request) {
   try {

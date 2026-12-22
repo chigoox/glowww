@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase';
-import { collectionGroup, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
+import { db, collectionGroup, query, where, getDocs, doc, getDoc } from '@/lib/serverFirestore';
 
 export const runtime = 'nodejs';
 

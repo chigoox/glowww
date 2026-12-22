@@ -3,8 +3,7 @@ import { NextResponse } from 'next/server';
 // NOTE: This file is nested (app/api/domains/verify/), so we need four levels up to reach /lib
 import { getDomain, updateDomainStatus } from '../../../../lib/domains';
 import { updateSite } from '../../../../lib/sites';
-import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db, doc, getDoc, setDoc } from '@/lib/serverFirestore';
 
 export const runtime = 'nodejs';
 

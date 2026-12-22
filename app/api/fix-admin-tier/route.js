@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyIdToken } from '../../../lib/serverAuth';
-import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../../lib/firebase';
+import { db, doc, getDoc, updateDoc, serverTimestamp } from '@/lib/serverFirestore';
 
 export async function POST(request) {
   try {

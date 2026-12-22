@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebaseAdmin';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, doc, getDoc } from '@/lib/serverFirestore';
 import { generateSiteTrackingCode, getAnalyticsSetupStatus } from '@/lib/userAnalytics';
 
 export async function GET(request) {

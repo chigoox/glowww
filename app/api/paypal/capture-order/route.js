@@ -1,8 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import { db } from '@/lib/firebase';
-import { doc, updateDoc } from '@/lib/firestoreDebug';
+import { db, doc, updateDoc } from '@/lib/serverFirestore';
 
 export async function POST(req) {
   try {

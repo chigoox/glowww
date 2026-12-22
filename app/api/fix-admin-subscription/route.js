@@ -4,8 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../../lib/firebase';
+import { db, doc, getDoc, updateDoc, serverTimestamp } from '@/lib/serverFirestore';
 import { requireAuth } from '../../../lib/apiAuth';
 
 export async function POST(request) {

@@ -4,14 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { 
-  doc,
-  getDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp
-} from 'firebase/firestore';
-import { db } from '../../../../lib/firebase';
+import { db, doc, getDoc, updateDoc, deleteDoc, serverTimestamp } from '@/lib/serverFirestore';
 import { requireAuth } from '../../../../lib/apiAuth';
 
 // GET /api/collections/[id] - Get specific collection
