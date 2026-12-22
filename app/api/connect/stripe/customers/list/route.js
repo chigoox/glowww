@@ -3,16 +3,18 @@ export const dynamic = 'force-dynamic';
 
 import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { requireUser } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
     const url = new URL(request.url);
-    const userId = url.searchParams.get('userId');
+    const { user, response } = await requireUser(request, url.searchParams.get('userId'));
+    if (response) return response;
+    const userId = user.uid;
     const email = url.searchParams.get('email') || undefined;
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 25)));
     const starting_after = url.searchParams.get('starting_after') || undefined;
 
-    if (!userId) return new Response(JSON.stringify({ error: 'Missing userId' }), { status: 400 });
     if (!adminDb) return new Response(JSON.stringify({ error: 'Admin not configured' }), { status: 500 });
 
     const doc = await adminDb.collection('stripe_connect').doc(userId).get();

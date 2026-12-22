@@ -1,26 +1,35 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { createConnectState } from '@/lib/connectState';
+import { readJson, requireUser } from '@/lib/routeGuard';
+
 export async function POST(request) {
+  const body = await readJson(request);
+  const { user, response } = await requireUser(request, body.userId);
+  if (response) return response;
+
+  const clientId = process.env.STRIPE_CONNECT_CLIENT_ID;
+  if (!clientId) {
+    return Response.json({ error: 'Stripe Connect not configured: missing STRIPE_CONNECT_CLIENT_ID' }, { status: 400 });
+  }
+
   try {
-    const { userId, email, returnUrl } = await request.json();
-    const missing = [];
-    if (!process.env.STRIPE_CONNECT_CLIENT_ID) missing.push('STRIPE_CONNECT_CLIENT_ID');
-    const clientId = process.env.STRIPE_CONNECT_CLIENT_ID;
-    const redirectUri = process.env.STRIPE_CONNECT_REDIRECT_URL || `${new URL(request.url).origin}/api/connect/stripe/oauth/callback`;
-    if (missing.length) {
-      return new Response(JSON.stringify({ error: `Stripe Connect not configured: missing ${missing.join(', ')}` }), { status: 400 });
-    }
+    const { state, setCookie } = createConnectState({
+      request, provider: 'stripe', uid: user.uid, returnUrl: body.returnUrl
+    });
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: clientId,
       scope: 'read_write',
-      redirect_uri: redirectUri,
-      state: JSON.stringify({ userId, email, returnUrl })
+      redirect_uri: process.env.STRIPE_CONNECT_REDIRECT_URL || `${new URL(request.url).origin}/api/connect/stripe/oauth/callback`,
+      state
     });
-    const url = `https://connect.stripe.com/oauth/authorize?${params.toString()}`;
-  return new Response(JSON.stringify({ url }), { status: 200 });
+    return Response.json(
+      { url: `https://connect.stripe.com/oauth/authorize?${params}` },
+      { headers: { 'Set-Cookie': setCookie } }
+    );
   } catch (e) {
-  return new Response(JSON.stringify({ error: e.message || 'Stripe Connect start failed' }), { status: 500 });
+    return Response.json({ error: e.message || 'Stripe Connect start failed' }, { status: 500 });
   }
 }

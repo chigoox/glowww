@@ -2,12 +2,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { adminDb } from '@/lib/firebaseAdmin';
+import { requireUser } from '@/lib/routeGuard';
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-    if (!userId) return new Response(JSON.stringify({ error: 'Missing userId' }), { status: 400 });
+    const { user, response } = await requireUser(request, searchParams.get('userId'));
+    if (response) return response;
+    const userId = user.uid;
     const doc = await adminDb.collection('paypal_connect').doc(userId).get();
     if (!doc.exists) return new Response(JSON.stringify({ connected: false }), { status: 200 });
     const data = doc.data();

@@ -3,11 +3,14 @@ export const dynamic = 'force-dynamic';
 
 import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { readJson, requireUser } from '@/lib/routeGuard';
 
 export async function POST(request) {
   try {
-    const { userId } = await request.json();
-    if (!userId) return new Response(JSON.stringify({ error: 'Missing userId' }), { status: 400 });
+    const body = await readJson(request);
+    const { user, response } = await requireUser(request, body.userId);
+    if (response) return response;
+    const userId = user.uid;
 
     const doc = await adminDb.collection('stripe_connect').doc(userId).get();
     if (doc.exists) {

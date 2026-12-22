@@ -1,3 +1,9 @@
+const nextJest = require('next/jest');
+
+// next/jest compiles the app's own files the way Next does, so tests can load
+// real route handlers and lib modules.
+const createJestConfig = nextJest({ dir: './' });
+
 /** @type {import('jest').Config} */
 const config = {
   testEnvironment: 'node',
@@ -15,4 +21,4 @@ const config = {
   verbose: true
 };
 
-module.exports = config;
+module.exports = createJestConfig(config);

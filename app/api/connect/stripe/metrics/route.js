@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { requireUser } from '@/lib/routeGuard';
 
 // Helper to get a Stripe client for the connected account
 async function getStripeForUser(userId) {
@@ -29,10 +30,11 @@ async function getStripeForUser(userId) {
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    const { user, response } = await requireUser(request, searchParams.get('userId'));
+    if (response) return response;
+    const userId = user.uid;
     const daysRaw = parseInt(searchParams.get('days') || '30', 10);
     const days = [7, 30, 90].includes(daysRaw) ? daysRaw : 30;
-    if (!userId) return new Response(JSON.stringify({ error: 'Missing userId' }), { status: 400 });
 
     const conn = await getStripeForUser(userId);
     if (!conn.connected) return new Response(JSON.stringify({ connected: false }), { status: 200 });

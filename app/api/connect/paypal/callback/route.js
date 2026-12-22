@@ -2,26 +2,29 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { adminDb } from '@/lib/firebaseAdmin';
+import { readConnectState, withQuery } from '@/lib/connectState';
 
 export async function GET(request) {
+  const { origin, searchParams } = new URL(request.url);
+  const goTo = (path, params) => Response.redirect(`${origin}${withQuery(path, params)}`);
+
+  const started = readConnectState({ request, provider: 'paypal', state: searchParams.get('state') });
+  if (!started) return goTo('/dashboard', { connect: 'paypal_error', reason: 'expired' });
+
+  // merchantIdInPayPal is the account; merchantId only echoes our own tracking id.
+  const merchantIdInPayPal = searchParams.get('merchantIdInPayPal');
+  if (!merchantIdInPayPal) return goTo('/dashboard', { connect: 'paypal_error', reason: 'missing_account' });
+
   try {
-    const url = new URL(request.url);
-    const merchantId = url.searchParams.get('merchantIdInPayPal') || url.searchParams.get('merchantId');
-    const trackingId = url.searchParams.get('trackingId') || url.searchParams.get('tracking_id');
-    const returnUrl = url.searchParams.get('returnUrl') || '/dashboard';
-
-    if (!merchantId || !trackingId) {
-      return new Response('Missing merchant or tracking', { status: 400 });
-    }
-
-    await adminDb.collection('paypal_connect').doc(trackingId).set({
-      merchantIdInPayPal: merchantId,
-      updatedAt: new Date().toISOString(),
-      createdAt: new Date().toISOString()
+    const now = new Date().toISOString();
+    await adminDb.collection('paypal_connect').doc(started.uid).set({
+      merchantIdInPayPal,
+      updatedAt: now,
+      createdAt: now
     }, { merge: true });
-
-    return Response.redirect(`${url.origin}${returnUrl}?connect=paypal_success`);
+    return goTo(started.returnPath, { connect: 'paypal_success' });
   } catch (e) {
-    return new Response(`PayPal callback error: ${e.message}`, { status: 500 });
+    console.error('paypal connect callback error', e);
+    return goTo('/dashboard', { connect: 'paypal_error', reason: 'failed' });
   }
 }

@@ -3,12 +3,17 @@ export const dynamic = 'force-dynamic';
 
 import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { readJson, requireUser } from '@/lib/routeGuard';
 
 export async function POST(request) {
   try {
-    const { userId, email, name, phone, metadata } = await request.json();
-    if (!userId || !email) {
-      return new Response(JSON.stringify({ error: 'Missing userId or email' }), { status: 400 });
+    const body = await readJson(request);
+    const { user, response } = await requireUser(request, body.userId);
+    if (response) return response;
+    const userId = user.uid;
+    const { email, name, phone, metadata } = body;
+    if (!email) {
+      return new Response(JSON.stringify({ error: 'Missing email' }), { status: 400 });
     }
     if (!adminDb) {
       return new Response(JSON.stringify({ error: 'Admin not configured' }), { status: 500 });

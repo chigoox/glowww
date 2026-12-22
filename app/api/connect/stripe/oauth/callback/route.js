@@ -3,61 +3,46 @@ export const dynamic = 'force-dynamic';
 
 import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { readConnectState, withQuery } from '@/lib/connectState';
 
 export async function GET(request) {
+  const { origin, searchParams } = new URL(request.url);
+  const goTo = (path, params) => Response.redirect(`${origin}${withQuery(path, params)}`);
+
+  const error = searchParams.get('error');
+  if (error) return goTo('/dashboard', { connect: 'stripe_error', reason: error });
+
+  // Checked before the code is spent, so a bad link never touches an account.
+  const started = readConnectState({ request, provider: 'stripe', state: searchParams.get('state') });
+  if (!started) return goTo('/dashboard', { connect: 'stripe_error', reason: 'expired' });
+
+  const code = searchParams.get('code');
+  if (!code) return new Response('Missing code', { status: 400 });
+  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_CONNECT_CLIENT_ID) {
+    return new Response('Stripe Connect not configured', { status: 500 });
+  }
+  if (!adminDb) {
+    return new Response('Firebase Admin not configured (missing credentials). Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY.', { status: 500 });
+  }
+
   try {
-    const url = new URL(request.url);
-    const code = url.searchParams.get('code');
-    const stateRaw = url.searchParams.get('state');
-    const error = url.searchParams.get('error');
-
-    if (error) {
-      return Response.redirect(`${url.origin}/dashboard?connect=stripe_error&reason=${encodeURIComponent(error)}`);
-    }
-
-    if (!code) {
-      return new Response('Missing code', { status: 400 });
-    }
-    if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_CONNECT_CLIENT_ID) {
-      return new Response('Stripe Connect not configured', { status: 500 });
-    }
-
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-
-    const tokenResp = await stripe.oauth.token({
-      grant_type: 'authorization_code',
-      code
-    });
-
-  const { stripe_user_id, access_token, refresh_token, scope, livemode, token_type, stripe_publishable_key } = tokenResp;
-
-    let state = {};
-    try { state = JSON.parse(stateRaw || '{}'); } catch {}
-
-    const userId = state.userId;
-    const returnUrl = state.returnUrl || '/dashboard';
-
-    if (!userId) {
-      return Response.redirect(`${url.origin}/dashboard?connect=stripe_missing_user`);
-    }
-
-    if (!adminDb) {
-      return new Response('Firebase Admin not configured (missing credentials). Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY.', { status: 500 });
-    }
-    await adminDb.collection('stripe_connect').doc(userId).set({
-      accountId: stripe_user_id,
-      access_token,
-      refresh_token,
-      scope,
-      livemode,
-      token_type,
-      publishable_key: stripe_publishable_key,
-      updatedAt: new Date().toISOString(),
-      createdAt: new Date().toISOString()
+    const token = await stripe.oauth.token({ grant_type: 'authorization_code', code });
+    const now = new Date().toISOString();
+    await adminDb.collection('stripe_connect').doc(started.uid).set({
+      accountId: token.stripe_user_id,
+      access_token: token.access_token,
+      refresh_token: token.refresh_token,
+      scope: token.scope,
+      livemode: token.livemode,
+      token_type: token.token_type,
+      publishable_key: token.stripe_publishable_key,
+      updatedAt: now,
+      createdAt: now
     }, { merge: true });
-
-    return Response.redirect(`${url.origin}${returnUrl || '/dashboard'}?connect=stripe_success`);
+    return goTo(started.returnPath, { connect: 'stripe_success' });
   } catch (e) {
-    return new Response(`Connect error: ${e.message}`, { status: 500 });
+    console.error('stripe connect callback error', e);
+    return goTo('/dashboard', { connect: 'stripe_error', reason: 'failed' });
   }
 }
