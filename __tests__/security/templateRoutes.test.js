@@ -58,3 +58,55 @@ it('shows a customer their own sites, and an admin anyone\'s', async () => {
   const open = async (as) => (await userSites.GET(call('/api/user/sites?userId=ann', { as }))).status;
   expect([await open('ann'), await open('root'), await open('bob')]).toEqual([200, 200, 403]);
 });
+
+describe('finding a template', () => {
+  const recommendations = require('@/app/api/recommendations/route');
+  const { POST: track } = require('@/app/api/analytics/track/route');
+
+  const template = (name, more) => ({ name, description: '', tags: [], category: 'other', isActive: true, isListed: true, createdBy: 'ann', createdAt: Timestamp.now(), ...more });
+  const suggested = async (as, query = '') => (await (await recommendations.GET(call(`/api/recommendations${query}`, { as }))).json()).recommendations;
+  const visit = (as, body) => track(call('/api/analytics/track', { method: 'POST', as, body }));
+
+  beforeEach(async () => {
+    await db.doc('pageTemplates/fade').set(template('Fade', { category: 'barber', tags: ['Dark'] }));
+    await db.doc('pageTemplates/yoga').set(template('Yoga', { category: 'fitness', downloadCount: 40 }));
+    await db.doc('pageTemplates/hidden').set(template('Hidden', { category: 'barber', isListed: false }));
+  });
+
+  it('starts with what is popular', async () => {
+    const [first] = await suggested('bob');
+    expect(first).toMatchObject({ id: 'yoga', recommendationType: 'trending' });
+  });
+
+  it('then follows what someone looks at', async () => {
+    await visit('bob', { type: 'view', templateId: 'x', category: 'barber', tags: ['dark'] });
+    const [first] = await suggested('bob');
+    expect(first).toMatchObject({ id: 'fade', recommendationType: 'category', recommendationReason: 'Based on your interest in barber' });
+    expect((await suggested('ann'))[0].id).toBe('yoga');
+  });
+
+  it('never suggests a private template, or shows an email address', async () => {
+    await visit('bob', { type: 'view', category: 'barber' });
+    const found = await suggested('bob');
+    expect(found.map((t) => t.id).sort()).toEqual(['fade', 't1', 'yoga']);
+    expect(JSON.stringify(found)).not.toContain('@');
+  });
+
+  it('gives as many as asked for', async () => {
+    expect(await suggested('bob', '?limit=1')).toHaveLength(1);
+  });
+
+  it('opens templates by id, without the private ones', async () => {
+    const byIds = async (as) => (await (await templates.GET(call('/api/templates?action=by-ids&ids=t2,fade,gone,t1', { as }))).json()).templates.map((t) => t.id);
+    expect(await byIds('bob')).toEqual(['fade', 't1']);
+    expect(await byIds('ann')).toEqual(['t2', 'fade', 't1']);
+  });
+
+  it('counts a look at a gallery', async () => {
+    await visit('bob', { type: 'view', collectionId: 'c1' });
+    await visit('bob', { type: 'click', collectionId: 'c1' });
+    await visit('bob', { type: 'revenue', collectionId: 'c1' });
+    expect(db.read('templateCollections/c1')).toMatchObject({ viewCount: 1, analytics: { impressions: 1, clicks: 1 } });
+    expect(db.read('templateCollections/c1').analytics.revenue).toBeUndefined();
+  });
+});

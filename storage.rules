@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Who may add files. Pictures on published sites use links that carry their own
+// key, so they open for visitors without any of these rules.
+//
+// Tests: npm run test:rules
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isUser(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function upTo(megabytes, kinds) {
+      return request.resource.size <= megabytes * 1024 * 1024 && request.resource.contentType.matches(kinds);
+    }
+
+    // The media library. Each plan's own limits are checked before uploading.
+    match /users/{uid}/media/{file=**} {
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid) && upTo(100, '(image|video)/.*');
+    }
+
+    match /{folder}/{uid}/{file=**} {
+      allow read, delete: if isUser(uid) && folder in ['images', 'logos', 'categories', 'collections'];
+      allow create, update: if isUser(uid) && folder in ['images', 'logos', 'categories', 'collections'] && upTo(10, 'image/.*');
+    }
+  }
+}

@@ -16,7 +16,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:email": "jest __tests__/email"
+    "test:email": "jest __tests__/email",
+    "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore,storage --project demo-glowww \"jest --config jest.rules.config.js --runInBand\""
   },
   "dependencies": {
     "@ant-design/charts": "^2.6.4",

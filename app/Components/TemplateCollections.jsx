@@ -52,11 +52,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { 
   getTemplateCollections, 
   getFeaturedCollections, 
-  updateCollectionAnalytics,
   COLLECTION_TYPES,
   SEASONAL_THEMES 
 } from '../../lib/templateCollections';
-import { getTemplatesByIds } from '../../lib/templateMarketplace';
+import { countGalleryVisit, templatesByIds } from '../../lib/templateRequests';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
@@ -175,14 +174,8 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
   const loadCollectionTemplates = async (collectionsToLoad) => {
     try {
       const templatePromises = collectionsToLoad.map(async (collection) => {
-        if (collection.templateIds?.length > 0) {
-          const result = await getTemplatesByIds(collection.templateIds.slice(0, 4)); // Load first 4 for preview
-          return {
-            collectionId: collection.id,
-            templates: result.success ? result.templates : []
-          };
-        }
-        return { collectionId: collection.id, templates: [] };
+        // First 4 for the preview
+        return { collectionId: collection.id, templates: await templatesByIds((collection.templateIds || []).slice(0, 4)) };
       });
 
       const templateResults = await Promise.all(templatePromises);
@@ -206,7 +199,7 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
     setPreviewVisible(true);
     
     // Track analytics
-    updateCollectionAnalytics(collection.id, 'view');
+    countGalleryVisit(collection.id, 'view');
   };
 
   /**
@@ -217,7 +210,7 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
     setDetailsVisible(true);
     
     // Track analytics
-    updateCollectionAnalytics(collection.id, 'click');
+    countGalleryVisit(collection.id, 'click');
   };
 
   /**

@@ -676,7 +676,7 @@ const showError = (errorMessage) => {
           category.images.map(async (file) => {
             if (typeof file == "string") return file;
             if (typeof file.url == 'string') return file.url
-            const storageRef = ref(STORAGE, `categories/${file.name}`);
+            const storageRef = ref(STORAGE, `categories/${getAuth().currentUser?.uid}/${file.name}`);
             const uploadTask = uploadBytesResumable(
               storageRef,
               file.originFileObj

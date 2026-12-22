@@ -51,25 +51,22 @@ const firebaseConfig = {
 2. Add a poster image to `public/images/auth-poster.jpg`
 3. The VideoBackground component will automatically use these files
 
-## 7. Security Rules for Firestore
+## 7. Access Rules for the Database and Files
 
-Go to **Firestore Database** → **Rules** and replace with:
+The rules live in `firestore.rules` and `storage.rules`. Do not write them in the
+Firebase console: the next deploy would replace them.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Users can read and write their own user document
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-    
-    // Allow users to read usernames for validation (but not other user data)
-    match /users/{userId} {
-      allow read: if request.auth != null && resource.data.keys().hasOnly(['username']);
-    }
-  }
-}
+Check them on a local copy (needs Java 21 or newer; never touches a real project):
+
+```bash
+npm run test:rules
+```
+
+Deploy the app first, then the rules and indexes. Older versions of the app read
+other people's records from the browser, which these rules refuse:
+
+```bash
+npx firebase-tools@15 deploy --only firestore,storage --project <your-project-id>
 ```
 
 ## 8. Test Authentication
@@ -112,7 +109,6 @@ service cloud.firestore {
 - Add user profile management
 - Implement role-based access
 - Add email verification
-- Set up production security rules
 - Add analytics and monitoring
 
 ## Support

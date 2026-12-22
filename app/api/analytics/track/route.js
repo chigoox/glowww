@@ -5,12 +5,13 @@
 
 import { NextResponse } from 'next/server';
 import { requireAuth } from '../../../../lib/apiAuth';
+import { isDocId } from '../../../../lib/routeGuard';
+import { updateCollectionAnalytics } from '../../../../lib/templateCollections';
 import { trackUserInteraction } from '../../../../lib/templateDiscovery';
 
 // POST /api/analytics/track - Track user interaction
 export async function POST(request) {
   try {
-    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
     const authResult = await requireAuth(request);
     
     if (!authResult.success) {
@@ -39,6 +40,8 @@ export async function POST(request) {
       searchQuery,
       metadata
     });
+
+    if (isDocId(collectionId) && ['view', 'click'].includes(type)) await updateCollectionAnalytics(collectionId, type);
 
     if (!result.success) {
       return NextResponse.json(

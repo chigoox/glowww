@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 import { 
   saveTemplate, 
   getTemplates, 
+  getTemplatesByIds,
   rateTemplate, 
   addTemplateComment, 
   trackTemplateUsage,
@@ -29,6 +30,8 @@ export async function GET(request) {
     switch (action) {
       case 'list':
         return await handleGetTemplates(request);
+      case 'by-ids':
+        return await handleGetTemplatesByIds(request);
       case 'quality':
         return await handleGetQualityTemplates(request);
       case 'track-view':
@@ -132,6 +135,14 @@ async function handleGetTemplates(request) {
   }
 
   return NextResponse.json(result, { status: 500 });
+}
+
+// The ones this viewer may see, in the order asked for
+async function handleGetTemplatesByIds(request) {
+  const ids = (new URL(request.url).searchParams.get('ids') || '').split(',').filter(isDocId).slice(0, 30);
+  const { user: viewer } = await requireAuth(request);
+  const { templates } = await getTemplatesByIds(ids);
+  return NextResponse.json({ success: true, templates: templates.map((template) => publicTemplate(template, viewer?.uid)).filter(Boolean) });
 }
 
 /**

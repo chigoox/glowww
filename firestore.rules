@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// What a signed-in person's browser may do with the database. The server skips
+// these rules, so anything not listed here still works there and nowhere else:
+// accounts, plans, addresses, domains, orders, payouts, email.
+//
+// Tests: npm run test:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isUser(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The same people lib/routeGuard.js and lib/apiAuth.js count as admins.
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.get('role', '') == 'admin'
+        || 'admin' in request.auth.token.get('roles', [])
+        || request.auth.token.get('admin', false) == true
+        || request.auth.token.get('isAdmin', false) == true
+        || request.auth.token.get('platformAdmin', false) == true
+        || hasAdminAccount());
+    }
+
+    function hasAdminAccount() {
+      let account = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return account.get('tier', '') == 'admin'
+        || account.get('subscriptionTier', '') == 'admin'
+        || account.get('isAdmin', false) == true
+        || account.get(['subscription', 'plan'], '') == 'admin';
+    }
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    match /users/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      // `usage` is only a tally of uploads: someone can reset their own.
+      allow update: if isUser(uid) && changed().hasOnly([
+        'fullName', 'phone', 'editorSettings', 'editorSettingsUpdatedAt',
+        'siteInfo', 'shippingDefaultFrom', 'shippingShippoToken', 'usage'
+      ]);
+
+      match /sites/{siteId} {
+        allow read: if isUser(uid) || isAdmin();
+        // Addresses are handed out by the server, which checks nobody has them.
+        allow update: if isUser(uid) && !changed().hasAny([
+          'id', 'userId', 'subdomain', 'customDomain', 'isMainSite', 'createdAt'
+        ]);
+
+        match /{part}/{id} {
+          allow read, write: if isUser(uid) && part in ['pages', 'data', 'discounts'];
+        }
+      }
+
+      match /{part}/{id} {
+        allow read, write: if isUser(uid) && part in [
+          'discounts', 'commerce', 'cartEventBatches', 'mediaLibrary', 'templateActivity'
+        ];
+      }
+    }
+
+    // Shops are public. Prices and stock change through the server, which keeps
+    // them in step with Stripe.
+    match /products/{id} {
+      allow read: if true;
+      allow update: if isUser(resource.data.userId)
+        && changed().hasOnly(['metadata'])
+        && request.resource.data.metadata.diff(resource.data.get('metadata', {})).affectedKeys().hasOnly(['collections']);
+    }
+
+    match /orders/{id} {
+      allow read: if isUser(resource.data.userId) || isUser(resource.data.get('sellerUserId', ''));
+    }
+
+    // A template holds its maker's email address, so other people get templates
+    // from the server, which leaves it out.
+    match /pageTemplates/{id} {
+      allow read: if isUser(resource.data.createdBy) || isAdmin();
+      allow update: if isAdmin() || (isUser(resource.data.createdBy) && changed().hasOnly([
+        'jsonData', 'currentVersion', 'totalVersions', 'lastUpdated', 'aiMetadata'
+      ]));
+      allow delete: if isAdmin();
+
+      match /versions/{versionId} {
+        allow read, create: if isUser(get(/databases/$(database)/documents/pageTemplates/$(id)).data.createdBy) || isAdmin();
+      }
+    }
+
+    match /templateCollections/{id} {
+      allow read: if (resource.data.isPublic == true && resource.data.status == 'active') || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /Admin/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

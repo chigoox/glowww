@@ -1,24 +1,10 @@
 'use client'
-import React, { useState } from 'react'
-import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { STORAGE } from '@/Firebase';
-import { getBase64 } from '../myCodes/Util';
+import { AUTH, STORAGE } from '@/Firebase';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 
-
+// Files go in a folder named after their owner, which is what storage.rules checks.
 export async function useUploader(file, folder) {
-    let URL;
-    const storage = STORAGE;
-    const storageRef = ref(storage, `images/${folder}/${file?.name}`);
-
-    const uploadTask = await uploadBytesResumable(storageRef, file);
-    await getDownloadURL(storageRef).then((downloadURL) => {
-        URL = downloadURL;
-    });
-
-
-
-
-
-    return URL
+    const storageRef = ref(STORAGE, `images/${AUTH.currentUser?.uid}/${folder}/${file?.name}`);
+    await uploadBytesResumable(storageRef, file);
+    return getDownloadURL(storageRef);
 }
-

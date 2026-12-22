@@ -16,7 +16,6 @@ import {
   Divider,
   Tooltip,
   Space,
-  AutoComplete,
   message,
   Empty
 } from 'antd';
@@ -29,16 +28,12 @@ import {
   HeartFilled,
   StarOutlined,
   TrophyOutlined,
-  ThunderboltOutlined,
   RobotOutlined,
   BulbOutlined
 } from '@ant-design/icons';
 import { useAuth } from '../../contexts/AuthContext';
-import { 
-  getPersonalizedRecommendations,
-  smartTemplateSearch,
-  trackUserInteraction
-} from '../../lib/templateDiscovery';
+import { trackUserInteraction } from '../../lib/templateDiscovery';
+import { searchTemplates, suggestedTemplates } from '../../lib/templateRequests';
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
@@ -57,14 +52,11 @@ const SmartTemplateRecommendations = ({
   const [recommendations, setRecommendations] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchSuggestions, setSuggestions] = useState([]);
   const [activeView, setActiveView] = useState('recommendations'); // recommendations | search
   const [previewModal, setPreviewModal] = useState({ open: false, template: null });
   const [favorites, setFavorites] = useState(new Set());
   const [filters, setFilters] = useState({
     category: null,
-    priceType: null,
-    rating: null,
     sortBy: 'relevance'
   });
 
@@ -74,17 +66,7 @@ const SmartTemplateRecommendations = ({
     
     try {
       setLoading(true);
-      const result = await getPersonalizedRecommendations(user.uid, {
-        limit: maxRecommendations,
-        minQualityScore: 60
-      });
-
-      if (result.success) {
-        setRecommendations(result.recommendations);
-      } else {
-        console.error('Failed to load recommendations:', result.error);
-        message.error('Failed to load recommendations');
-      }
+      setRecommendations(await suggestedTemplates(maxRecommendations));
     } catch (error) {
       console.error('Error loading recommendations:', error);
       message.error('Failed to load recommendations');
@@ -104,19 +86,7 @@ const SmartTemplateRecommendations = ({
       setSearchLoading(true);
       setActiveView('search');
       
-      const result = await smartTemplateSearch(query, {
-        userId: user?.uid,
-        filters,
-        limit: maxRecommendations
-      });
-
-      if (result.success) {
-        setSearchResults(result.results);
-        setSuggestions(result.suggestions || []);
-      } else {
-        console.error('Search failed:', result.error);
-        message.error('Search failed');
-      }
+      setSearchResults(await searchTemplates(query, filters, maxRecommendations));
     } catch (error) {
       console.error('Search error:', error);
       message.error('Search failed');
@@ -197,8 +167,6 @@ const SmartTemplateRecommendations = ({
     const typeConfig = {
       category: { color: 'blue', icon: <BulbOutlined /> },
       tags: { color: 'green', icon: <StarOutlined /> },
-      behavior: { color: 'purple', icon: <ThunderboltOutlined /> },
-      collaborative: { color: 'orange', icon: <RobotOutlined /> },
       trending: { color: 'gold', icon: <TrophyOutlined /> }
     };
 
@@ -211,7 +179,7 @@ const SmartTemplateRecommendations = ({
           icon={config.icon}
           style={{ fontSize: '11px' }}
         >
-          AI Pick
+          {recommendationType === 'trending' ? 'Popular' : 'For you'}
         </Tag>
       </Tooltip>
     );
@@ -328,23 +296,14 @@ const SmartTemplateRecommendations = ({
         <div style={{ marginBottom: 24 }}>
           <Row gutter={16} align="middle">
             <Col flex={1}>
-              <AutoComplete
+              <Input
                 size="large"
-                options={searchSuggestions.map(suggestion => ({ value: suggestion }))}
-                onSelect={(value) => {
-                  setSearchQuery(value);
-                  performSearch(value);
-                }}
-              >
-                <Input
-                  placeholder="Search templates with AI assistance..."
-                  prefix={<SearchOutlined />}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onPressEnter={() => performSearch()}
-                  loading={searchLoading}
-                />
-              </AutoComplete>
+                placeholder="Search templates"
+                prefix={<SearchOutlined />}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onPressEnter={() => performSearch()}
+              />
             </Col>
             {showFilters && (
               <Col>
@@ -409,7 +368,6 @@ const SmartTemplateRecommendations = ({
                   type={activeView === 'search' ? 'primary' : 'default'}
                   icon={<SearchOutlined />}
                   onClick={() => setActiveView('search')}
-                  loading={searchLoading}
                 >
                   Search Results ({searchResults.length})
                 </Button>

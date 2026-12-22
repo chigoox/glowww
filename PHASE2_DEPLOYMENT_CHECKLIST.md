@@ -143,8 +143,8 @@ NEXT_PUBLIC_RECOMMENDATION_CACHE_TTL=900
 # Deploy Firestore indexes
 firebase deploy --only firestore:indexes
 
-# Update security rules
-firebase deploy --only firestore:rules
+# Update access rules, after the app itself is deployed (see FIREBASE_SETUP.md)
+firebase deploy --only firestore:rules,storage
 ```
 
 ### 2. Application Deployment
