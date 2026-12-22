@@ -37,6 +37,17 @@ it('counts what was paid for, less what was given back', async () => {
   expect(await ask('sam')).toMatchObject({ orders: 3, revenue: { USD: 7500 }, customers: 2 });
 });
 
+it('counts someone who buys twice without an account as one customer', async () => {
+  const visitor = (userId, email) => order({ userId, customer: { name: 'Bea', email, phone: null } });
+  firebase.adminDb = createFakeFirestore({
+    'sellers/sam/orders/o1': visitor('guest_1', 'bea@example.test'),
+    'sellers/sam/orders/o2': visitor('guest_2', 'Bea@example.test'),
+    'sellers/sam/orders/o3': visitor('guest_3', 'cal@example.test'),
+    'sellers/sam/orders/o4': order({ userId: 'ann' })
+  });
+  expect(await ask('sam')).toMatchObject({ orders: 4, customers: 3 });
+});
+
 it('looks back 30 days', async () => {
   firebase.adminDb = createFakeFirestore({
     'sellers/sam/orders/new': order({ createdAt: NOW - 29 * DAY }),

@@ -19,6 +19,8 @@ const config = {
     '<rootDir>/.next/',
     '<rootDir>/node_modules/'
   ],
+  // A build rewrites this folder, so a test run beside one must not index it.
+  modulePathIgnorePatterns: ['<rootDir>/.next/'],
   verbose: true
 };
 

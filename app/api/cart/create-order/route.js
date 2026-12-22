@@ -22,7 +22,7 @@ export async function POST(request) {
 
   const parsed = validate(createOrderSchema, body);
   if (parsed.error) return Response.json({ ok: false, ...parsed.error, error: parsed.error.message }, { status: 400 });
-  const { items, discounts = [], siteId } = parsed.data;
+  const { items, discounts = [], siteId, note } = parsed.data;
   if (!items.every((item) => isDocId(item.productId))) return conflict('NO_AVAILABLE_ITEMS', 'All items unavailable');
 
   const limited = await rateLimit({ keyParts: [user.uid, 'create_order'], limit: 30, windowMs: 60 * 1000 });
@@ -80,7 +80,7 @@ export async function POST(request) {
       const orderRef = adminDb.collection('users').doc(user.uid).collection('orders').doc();
       const summary = {
         subtotal, delivery, total, discountAmount, currency, items: lines, needsDelivery: Boolean(deliver),
-        siteId: siteId || null, status: 'pending', createdAt: now
+        note: note || null, siteId: siteId || null, status: 'pending', createdAt: now
       };
       for (const id of new Set(lines.map((line) => line.productId))) saveStock(transaction, id, products.get(id));
       transaction.set(orderRef, {

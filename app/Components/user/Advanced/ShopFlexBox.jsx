@@ -389,7 +389,7 @@ export const ShopFlexBox = ({
         name: variant ? `${product.name} - ${variant.name}` : product.name,
         price: (variant || product).price,
         images: variant?.image ? [variant.image] : product.images,
-    }, variant ? { variantId: variant.id } : undefined);
+    }, { variantId: variant?.id, meta: { category: product.category } });
 
     const handleQuickAdd = (product) => {
         if (product.sample || product.soldOut) return;

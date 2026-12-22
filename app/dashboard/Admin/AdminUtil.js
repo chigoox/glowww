@@ -16,6 +16,14 @@ async function updateCollections(uid, productId, chosen) {
   if (collections.length) await updateDoc(user, { 'siteInfo.collections': collections });
 }
 
+// A saved product with what it costs the seller, which is kept apart from the
+// product because anyone can read that. Products last saved before then still
+// carry their own.
+export async function productToEdit(product) {
+  const cost = await getDoc(doc(db, 'products', product.id, 'private', 'cost'));
+  return cost.exists() ? { ...product, metadata: { ...product.metadata, costPerItem: cost.data().costPerItem } } : product;
+}
+
 export async function saveProduct(product) {
   const { id } = await askServer('POST', product.id ? '/api/UpdateProduct' : '/api/CreateProduct', { productData: product });
   // The product is saved by now, so this must not be reported as a failure to save it.

@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
-import { Input, Button, Empty, Divider, Space, Typography, Spin, Card } from 'antd';
+import { Input, Button, Empty, Divider, Space, Typography } from 'antd';
 import { whatChanged } from '@/lib/cartWords';
 
 const { Text } = Typography;
@@ -9,6 +9,7 @@ const { Text } = Typography;
 const PROMO_PROBLEMS = {
   not_found: 'Code not recognized',
   duplicate: 'This code is already applied',
+  no_remaining: 'This code takes nothing more off',
   min_spend: 'Spend a little more to use this code',
   non_stackable: 'This code cannot be combined with another',
   exclusion_product: 'This code does not cover something in your cart',
@@ -18,27 +19,38 @@ const PROMO_PROBLEMS = {
 
 export default function CartDrawer({ open, onClose, config }) {
   const {
-    items, updateQty, removeItem, reAddLineItem, subtotal, discountAmount, total, formatMoney,
+    items, updateQty, removeItem, reAddLineItem, subtotal, discountAmount, delivery, total, formatMoney,
   appliedCodes, applyCode, removeCode, loadingDiscounts,
-  crossSellItems, crossSellLoading, addItem, pendingNotice, acknowledgeNotice,
-  lastValidation, highlightLines, liveMessage, allowedProviders, beginCheckout
+  crossSellItems, addItem, pendingNotice, acknowledgeNotice,
+  lastValidation, highlightLines, liveMessage, allowedProviders, beginCheckout, validateCart
   } = useCart();
 
   const [promoError, setPromoError] = useState(null);
   const [undoState, setUndoState] = useState(null); // { line, timeoutId }
   const [paying, setPaying] = useState(false);
-  const [checkoutProblem, setCheckoutProblem] = useState(null); // { message, signIn }
-  const codeRef = useRef();
+  const [checkoutProblem, setCheckoutProblem] = useState(null);
+  const [note, setNote] = useState('');
   const checkOut = async () => {
     setPaying(true);
     setCheckoutProblem(null);
     try {
-      await beginCheckout();
+      await beginCheckout({ note: note.trim() });
     } catch (error) {
-      const signIn = error.code === 'AUTH_REQUIRED' || error.code === 'AUTH_INVALID';
-      setCheckoutProblem({ message: signIn ? 'Sign in to check out. Your cart will still be here.' : error.message, signIn });
+      setCheckoutProblem(error.message);
     }
     setPaying(false);
+  };
+  // Asks the shop what delivery costs as soon as the cart is in view.
+  const hasItems = items.length > 0;
+  useEffect(() => {
+    if (!open || !hasItems) return;
+    const waiting = setTimeout(validateCart, 300);
+    return () => clearTimeout(waiting);
+  }, [open, hasItems, validateCart]);
+  const usePromo = async (code) => {
+    const { ok, reason } = await applyCode(code);
+    setPromoError(ok ? null : PROMO_PROBLEMS[reason] || 'This code cannot be used right now');
+    return ok;
   };
   const side = config?.drawer?.side === 'left' ? 'left' : 'right';
   const widthDesktop = config?.drawer?.widthDesktop || 420;
@@ -200,21 +212,17 @@ export default function CartDrawer({ open, onClose, config }) {
   <footer style={{ padding: '16px 18px', borderTop: `1px solid ${config?.style?.border || '#f0f0f0'}`, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {config?.content?.crossSell !== false && crossSellItems.length > 0 && (
             <div>
-              <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-                <Text strong style={{ fontSize: 13 }}>You may also like</Text>
-                {crossSellLoading && <Spin size="small" />}
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 8, overflowX: 'auto' }}>
-                {crossSellItems.map(cs => (
-                  <Card key={cs.id} size="small" style={{ minWidth: 140 }} bodyStyle={{ padding: 8 }}>
-                    <div style={{ width: '100%', aspectRatio: '1/1', background: '#fafafa', borderRadius: 6, marginBottom: 6, overflow: 'hidden' }}>
-                      {cs.image && <img src={cs.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                    </div>
-                    <div style={{ fontSize: 11, fontWeight: 500, lineHeight: 1.2, marginBottom: 4, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{cs.title}</div>
-                    <Button size="small" type="dashed" block onClick={() => addItem({ id: cs.productId, name: cs.title, price: cs.price, images: [cs.image] }, { qty: 1, meta: cs.meta })}>Add</Button>
-                  </Card>
+              <Text strong style={{ fontSize: 13 }}>You may also like</Text>
+              <ul style={{ display: 'flex', gap: 8, margin: '8px 0 0', padding: 0, overflowX: 'auto', listStyle: 'none' }}>
+                {crossSellItems.map((product) => (
+                  <li key={product.id} style={{ flex: '0 0 120px', minWidth: 0 }}>
+                    <img src={product.images[0]} alt="" style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: 6 }} />
+                    <div style={{ fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{product.name}</div>
+                    <div style={{ fontSize: 12, marginBottom: 4 }}>{formatMoney(product.price)}</div>
+                    <Button size="small" block aria-label={`Add ${product.name}`} onClick={() => addItem(product, { meta: { category: product.category } })}>Add</Button>
+                  </li>
                 ))}
-              </div>
+              </ul>
               <Divider style={{ margin: '12px 0' }} />
             </div>
           )}
@@ -229,61 +237,31 @@ export default function CartDrawer({ open, onClose, config }) {
                       <button onClick={()=>removeCode(c.code)} style={{ ...linkBtn, marginLeft:'auto' }}>Remove</button>
                     </div>
                   ))}
-                  <Space.Compact style={{ width: '100%', marginTop:4 }}>
-                    <Input ref={codeRef} placeholder="Add code" size="small" disabled={loadingDiscounts} />
-                    <Button size="small" type="primary" onClick={async () => {
-                      const v = codeRef.current?.input?.value?.trim();
-                      if (!v) return;
-                      const res = await applyCode(v);
-                      if(!res?.ok) {
-                        setPromoError(PROMO_PROBLEMS[res.reason] || 'This code cannot be used right now');
-                        setTimeout(()=>setPromoError(null), 3500);
-                      } else {
-                        setPromoError(null); if (codeRef.current?.input) codeRef.current.input.value='';
-                      }
-                    }} disabled={loadingDiscounts}>Apply</Button>
-                  </Space.Compact>
                 </div>
-              ) : (
-                <Space.Compact style={{ width: '100%' }}>
-                  <Input ref={codeRef} placeholder="Promo code" size="small" disabled={loadingDiscounts} />
-                  <Button size="small" type="primary" onClick={async () => {
-                    const v = codeRef.current?.input?.value?.trim();
-                    if (!v) return;
-                    const res = await applyCode(v);
-                    if(!res?.ok) {
-                      setPromoError(PROMO_PROBLEMS[res.reason] || 'This code cannot be used right now');
-                      setTimeout(()=>setPromoError(null), 3500);
-                    } else {
-                      setPromoError(null); if (codeRef.current?.input) codeRef.current.input.value='';
-                    }
-                  }} disabled={loadingDiscounts}>Apply</Button>
-                </Space.Compact>
-              )}
-              {loadingDiscounts && <Spin size="small" style={{ marginTop: 4 }} />}
-              {promoError && <div style={{ color:'#f5222d', fontSize:11, marginTop:4 }}>{promoError}</div>}
+              ) : null}
+              <PromoCode another={appliedCodes.length > 0} busy={loadingDiscounts} onUse={usePromo} />
+              {promoError && <div role="alert" style={{ color:'#cf1322', fontSize:12, marginTop:4 }}>{promoError}</div>}
               {lastValidation?.rejected?.length > 0 && (
                 <div style={{ marginTop:4, display:'flex', flexDirection:'column', gap:2 }}>
                   {lastValidation.rejected.map(r => (
-                    <div key={r.code} style={{ fontSize:10, color:'#fa541c' }}>Code {r.code}: {mapRejectionReason(r.reason)}</div>
+                    <div key={r.code} style={{ fontSize:12, color:'#cf1322' }}>{r.code}: {PROMO_PROBLEMS[r.reason] || 'This code cannot be used right now'}</div>
                   ))}
                 </div>
               )}
             </div>
           )}
-          {showNotes && <Input.TextArea rows={2} placeholder="Order notes" style={{ fontSize: 12 }} />}
+          {showNotes && <Input.TextArea aria-label="Note for the shop" rows={2} maxLength={500} placeholder="Note for the shop" value={note} onChange={(e) => setNote(e.target.value)} />}
           <Divider style={{ margin: '4px 0 8px' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
             <span>Subtotal</span><strong>{formatMoney(subtotal)}</strong>
           </div>
           {discountAmount > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#52c41a' }}><span>Discount</span><span>-{formatMoney(discountAmount)}</span></div>}
+          {delivery !== null && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>Delivery</span><span>{delivery ? formatMoney(delivery) : 'Free'}</span></div>}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
             <span>Total</span><strong>{formatMoney(total)}</strong>
           </div>
           {checkoutProblem && (
-            <div role="alert" style={{ fontSize: 13, color: '#cf1322' }}>
-              {checkoutProblem.message} {checkoutProblem.signIn && <a href="/Login" style={{ color: 'inherit', textDecoration: 'underline' }}>Sign in</a>}
-            </div>
+            <div role="alert" style={{ fontSize: 13, color: '#cf1322' }}>{checkoutProblem}</div>
           )}
           {allowedProviders.stripe
             ? <Button type="primary" size="large" block disabled={!items.length} loading={paying} onClick={checkOut}>Check out</Button>
@@ -317,18 +295,15 @@ function ValidationNotice({ data, onClose }) {
   );
 }
 
-function mapRejectionReason(reason) {
-  switch(reason) {
-    case 'not_found': return 'not found';
-    case 'duplicate': return 'duplicate';
-    case 'min_spend': return 'min spend not met';
-    case 'exclusion_product': return 'product exclusion';
-    case 'exclusion_category': return 'category exclusion';
-    case 'non_stackable': return 'cannot stack';
-    case 'no_remaining': return 'no remaining amount';
-    case 'zero_value': return 'no value';
-    default: return reason;
-  }
+function PromoCode({ another, busy, onUse }) {
+  const [code, setCode] = useState('');
+  const apply = async () => { if (code.trim() && await onUse(code)) setCode(''); };
+  return (
+    <Space.Compact style={{ width: '100%', marginTop: another ? 4 : 0 }}>
+      <Input aria-label="Promo code" placeholder={another ? 'Another code' : 'Promo code'} value={code} disabled={busy} onChange={(e) => setCode(e.target.value)} onPressEnter={apply} />
+      <Button loading={busy} onClick={apply}>Apply</Button>
+    </Space.Compact>
+  );
 }
 
 // Shadow mapping helper

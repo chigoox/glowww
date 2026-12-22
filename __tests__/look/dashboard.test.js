@@ -1,4 +1,4 @@
-import { arrivalNotice, openingTab, orderStatus, planFor } from '@/lib/dashboard';
+import { arrivalNotice, openingTab, planFor } from '@/lib/dashboard';
 
 describe('which tab opens', () => {
   test('the one named in the address', () => {
@@ -46,17 +46,5 @@ describe('the plan a person is on', () => {
   });
   test('Free while the account has not loaded', () => {
     expect(planFor(null).id).toBe('free');
-  });
-});
-
-describe('order states', () => {
-  test.each([
-    ['pending_payment', 'Waiting for payment'],
-    ['expired', 'Not paid'],
-    ['paid', 'Paid'],
-    ['fulfilled', 'Shipped']
-  ])('%s reads as %s', (status, words) => expect(orderStatus(status)).toBe(words));
-  test('an unknown state is still readable', () => {
-    expect(orderStatus('on_hold')).toBe('On hold');
   });
 });

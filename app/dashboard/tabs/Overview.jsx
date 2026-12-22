@@ -4,8 +4,8 @@ import StatStrip from '../../Components/ui/StatStrip';
 import LoadError from '../../Components/ui/LoadError';
 import useAnswer from '../../Hooks/useAnswer';
 import SiteGrid from './SiteGrid';
-import { orderStatus } from '@/lib/dashboard';
 import { count, money, shortDate } from '@/lib/format';
+import { ORDER_STATES, buyerOf } from '@/lib/orderWords';
 
 function Orders({ answer, error, reload, onOpenShop }) {
   if (error) return <LoadError onRetry={reload}>Your orders could not be loaded.</LoadError>;
@@ -18,14 +18,14 @@ function Orders({ answer, error, reload, onOpenShop }) {
         {orders.map((order) => (
           <li key={order.id} className="flex items-baseline justify-between gap-4 py-3 first:pt-0">
             <span className="min-w-0">
-              <span className="block text-ink">{shortDate(order.createdAt)}</span>
-              <span className="block text-sm text-ink-faint">{orderStatus(order.status)}</span>
+              <span className="block truncate text-ink">{buyerOf(order)}</span>
+              <span className="block text-sm text-ink-soft">{ORDER_STATES[order.status]}, {shortDate(order.createdAt)}</span>
             </span>
             <span className="font-semibold tabular-nums text-ink">{money(order.total, order.currency)}</span>
           </li>
         ))}
       </ul>
-      <Button type="link" className="mt-2 px-0" onClick={onOpenShop}>Open your shop</Button>
+      <Button type="link" className="mt-2 px-0!" onClick={onOpenShop}>Open your shop</Button>
     </>
   );
 }
@@ -33,7 +33,7 @@ function Orders({ answer, error, reload, onOpenShop }) {
 export default function Overview({ name, user, sites, planName, maxSites, onCreate, onOpen, actions }) {
   const who = encodeURIComponent(user.uid);
   const visits = useAnswer(`/api/user/analytics?userId=${who}&range=30d`);
-  const orders = useAnswer(`/api/seller/orders?sellerUserId=${who}&limit=5`);
+  const orders = useAnswer(`/api/seller/orders?sellerUserId=${who}&limit=5&status=paid,fulfilled,refunded`);
   const views = visits.answer?.analytics?.success ? visits.answer.analytics.totalPageViews : null;
 
   return (

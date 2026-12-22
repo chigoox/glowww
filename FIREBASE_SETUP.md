@@ -69,6 +69,17 @@ other people's records from the browser, which these rules refuse:
 npx firebase-tools@15 deploy --only firestore,storage --project <your-project-id>
 ```
 
+Then hide what older products cost their sellers. Products saved by the new code
+are already private; older ones still show it. The first command only counts them.
+
+```bash
+node scripts/hide_product_costs.js
+```
+
+```bash
+node scripts/hide_product_costs.js --apply
+```
+
 ## 8. Test Authentication
 
 1. Start your development server: `npm run dev`

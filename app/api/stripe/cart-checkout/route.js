@@ -5,6 +5,7 @@ import { knownBuyer } from '@/lib/buyer';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { stripeClient } from '@/lib/billing';
 import { changeOrder } from '@/lib/orders';
+import { lineName } from '@/lib/orderWords';
 import { accountOptions, closePaymentPage } from '@/lib/paymentPage';
 import { withQuery } from '@/lib/returnPath';
 import { isDocId, readJson, refuse } from '@/lib/routeGuard';
@@ -78,7 +79,7 @@ export async function POST(request) {
       mode: 'payment',
       expires_at: Math.floor(payBy / 1000),
       line_items: order.items.map((item) => ({
-        price_data: { currency, product_data: { name: item.name }, unit_amount: item.price },
+        price_data: { currency, product_data: { name: lineName(item) }, unit_amount: item.price },
         quantity: item.qty
       })),
       ...(discounts ? { discounts } : {}),

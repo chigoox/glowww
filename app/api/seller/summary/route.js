@@ -28,7 +28,8 @@ export async function GET(request) {
       days: DAYS,
       orders: sales.length,
       revenue,
-      customers: new Set(sales.map((order) => order.userId)).size,
+      // Someone without an account gets a new ID with every order, so go by email.
+      customers: new Set(sales.map((order) => order.customer?.email?.toLowerCase() || order.userId)).size,
       products: products.data().count
     });
   } catch (error) {

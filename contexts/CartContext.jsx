@@ -1,11 +1,14 @@
 'use client';
-import { askServer, authFetch } from '@/lib/authFetch';
+import dynamic from 'next/dynamic';
+import { authFetch } from '@/lib/authFetch';
+import { dropUnpaidOrder, finishOrder, openPayment, readReturn } from '@/lib/checkout';
+import { money } from '@/lib/format';
 import React, { createContext, useContext, useCallback, useMemo, useRef, useEffect, useState } from 'react';
 import { v4 as uuid } from 'uuid';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-// TEMP: use debug wrapper to detect improper getDocs argument
-import { doc, getDoc, collection, query, where, limit, getDocs as _getDocs, addDoc, serverTimestamp, onSnapshot, setDoc } from '@/lib/firestoreDebug';
+import { doc, getDoc, collection, query, where, limit, getDocs, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
+import { alsoLike, categoriesIn } from '@/lib/suggestions';
 
 /**
  * CartContext: client-side cart state with persistence, discount codes, analytics, and cross-sell.
@@ -16,6 +19,8 @@ import { doc, getDoc, collection, query, where, limit, getDocs as _getDocs, addD
 const BASE_CART_STORAGE_KEY = 'glow_cart_v1';
 const STORAGE_VERSION = 1;
 const cartStorageKey = (siteId) => `${BASE_CART_STORAGE_KEY}__${siteId || 'global'}`;
+
+const OrderThanks = dynamic(() => import('@/app/Components/user/Cart/OrderThanks'), { ssr: false });
 
 const CartContext = createContext(null);
 
@@ -38,17 +43,9 @@ export function useShop(site) {
   }, [siteId, sellerId, setSiteScope, setSellerUserId]);
 }
 
-// Utility price formatter (cents -> string)
-const formatMoney = (cents, currency = 'USD') => {
-  if (typeof cents !== 'number') return '$0.00';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100);
-};
-
 const safeParse = (raw) => { try { return JSON.parse(raw); } catch { return null; } };
 
 export function CartProvider({ children }) {
-  // Debug: confirm provider mounts exactly once per React root
-  useEffect(()=>{ try { console.info('[CartProvider] mounted'); } catch {} return ()=>{ try { console.info('[CartProvider] unmounted'); } catch {} }; }, []);
   const [items, setItems] = useState([]); // line items { id, productId, variantId, qty, price, lineUpdatedAt }
   const clientIdRef = useRef(typeof window !== 'undefined' ? (localStorage.getItem('glow_cart_client_id') || (()=>{ const id='c_'+Math.random().toString(36).slice(2); try{ localStorage.setItem('glow_cart_client_id', id);}catch{} return id; })()) : 'server');
   const pendingRemovalsRef = useRef(new Set());
@@ -114,7 +111,10 @@ export function CartProvider({ children }) {
     return acc;
   }, [appliedCodes, subtotal]);
 
-  const total = useMemo(() => Math.max(subtotal - discountAmount, 0), [subtotal, discountAmount]);
+  // In cents once the shop has said this cart needs delivering, otherwise null.
+  const delivery = items.length && lastValidation?.needsDelivery ? lastValidation.delivery : null;
+  const total = Math.max(subtotal - discountAmount, 0) + (delivery || 0);
+  const formatMoney = useCallback((cents) => money(cents || 0, currency), [currency]);
 
   // Flush analytics buffer to Firestore (if authed) else persist locally
   const flushAnalytics = useCallback(async () => {
@@ -257,108 +257,19 @@ export function CartProvider({ children }) {
   enqueueAnnounce(`Removed code ${code}`);
   }, [emitEvent]);
 
-  // Cross-sell: fetch related products from Firestore (same category) caching per category
-  const [crossSellPool, setCrossSellPool] = useState({}); // { category: [products] }
-  const [crossSellItems, setCrossSellItems] = useState([]);
-  const [crossSellLoading, setCrossSellLoading] = useState(false);
-  const crossSellAbort = useRef(null);
-
-  // Wrap getDocs to catch improper usage (passing DocumentReference instead of Query) & log origin stack
-  const safeGetDocs = useCallback(async (arg) => {
-    const isDocLike = !!(arg && arg.type === 'document');
-    const ctorName = arg?.constructor?.name;
-    try {
-      if (typeof window !== 'undefined') {
-        const stack = new Error().stack?.split('\n').slice(1,6).join('\n');
-        console.info('[Cart][safeGetDocs] call', { ctorName, isDocLike, keys: Object.keys(arg||{}).slice(0,6) });
-        if(isDocLike) console.warn('[Cart][safeGetDocs] DocumentReference passed to getDocs candidate', arg);
-        console.debug('[Cart][safeGetDocs] stack preview:\n'+stack);
-      }
-      return await _getDocs(arg);
-    } catch (e) {
-      console.error('[Cart][safeGetDocs] error', e);
-      throw e;
-    }
-  }, []);
-
-  const fetchCrossSell = useCallback(async (category) => {
-    if(!category || !sellerUserId) return [];
-    const poolKey = `${sellerUserId}/${category}`; // one seller's products only
-    if(crossSellPool[poolKey]) return crossSellPool[poolKey];
-    setCrossSellLoading(true);
-    try {
-      const qRef = query(collection(db, 'products'), where('userId','==', sellerUserId), where('metadata.category','==', category), limit(20));
-      if (process.env.NODE_ENV !== 'production') console.info('[Cart] fetchCrossSell query constructed', { category, ctor: qRef?.constructor?.name });
-      const snap = await safeGetDocs(qRef);
-      const products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setCrossSellPool(prev => ({ ...prev, [poolKey]: products }));
-      return products;
-    } catch {
-      return [];
-    } finally { setCrossSellLoading(false); }
-  }, [crossSellPool, sellerUserId]);
-
-  // Helper to extract suggestion shape
-  const mapProductToSuggestion = useCallback((p, fallbackCat) => ({
-    id: p.id,
-    productId: p.id,
-    title: p.name || p.title || 'Product',
-    image: Array.isArray(p.images) ? p.images[0] : (p.image || ''),
-    price: Math.round(Number(p?.metadata?.price || 0) * 100) || (p.price || 0),
-    meta: { category: p?.metadata?.category || fallbackCat }
-  }), []);
-
-  // Recompute cross-sell with category diversity
-  useEffect(()=>{
-    if(!items.length) { setCrossSellItems([]); return; }
-    const categories = Array.from(new Set(items.map(i => i.meta?.category).filter(Boolean)));
-    const inCartIds = new Set(items.map(i => i.productId));
-    let active = true;
-
-    // Single category: keep focused suggestions (last added category priority)
-    if(categories.length <= 1) {
-      const last = items[items.length - 1];
-      const cat = last.meta?.category;
-      if(!cat) { setCrossSellItems([]); return; }
-      fetchCrossSell(cat).then(pool => {
-        if(!active) return;
-        const suggestions = pool.filter(p => !inCartIds.has(p.id))
-          .slice(0, 6)
-          .map(p => mapProductToSuggestion(p, cat));
-        setCrossSellItems(suggestions);
-      });
-      return () => { active=false; };
-    }
-
-    // Multi-category diversity: fetch top categories (by frequency) then mix & shuffle
-    const freq = categories.map(cat => ({
-      cat,
-      count: items.filter(i => i.meta?.category === cat).length
-    })).sort((a,b)=> b.count - a.count);
-    const targetCats = freq.slice(0, 4).map(f => f.cat); // limit categories to avoid many queries
-
-    setCrossSellLoading(true);
-    Promise.all(targetCats.map(c => fetchCrossSell(c)))
-      .then(results => {
-        if(!active) return;
-        const combined = [];
-        results.forEach((pool, idx) => {
-          const cat = targetCats[idx];
-          // Take up to 3 per category initially
-            const perCat = pool.filter(p => !inCartIds.has(p.id)).slice(0,3);
-          perCat.forEach(p => combined.push(mapProductToSuggestion(p, cat)));
-        });
-        // Shuffle combined (Fisher-Yates)
-        for(let i=combined.length-1; i>0; i--) {
-          const j = Math.floor(Math.random() * (i+1));
-          [combined[i], combined[j]] = [combined[j], combined[i]];
-        }
-        setCrossSellItems(combined.slice(0,6));
-      })
-      .finally(()=>{ if(active) setCrossSellLoading(false); });
-
-    return () => { active=false; };
-  }, [items, fetchCrossSell, mapProductToSuggestion]);
+  // "You may also like": this seller's other products from the categories in the cart.
+  const [related, setRelated] = useState([]);
+  const wantedKey = JSON.stringify(categoriesIn(items).slice(0, 10).sort());
+  useEffect(() => {
+    const categories = JSON.parse(wantedKey);
+    if (!sellerUserId || !categories.length) { setRelated([]); return; }
+    let current = true;
+    getDocs(query(collection(db, 'products'), where('userId', '==', sellerUserId), where('metadata.category', 'in', categories), limit(40)))
+      .then((snap) => { if (current) setRelated(snap.docs.map((d) => ({ ...d.data(), id: d.id }))); })
+      .catch((error) => console.error('Suggestions could not be loaded', error));
+    return () => { current = false; };
+  }, [wantedKey, sellerUserId]);
+  const crossSellItems = useMemo(() => alsoLike(related, items), [related, items]);
 
   // Server validation helper
   const validateCart = useCallback(async ()=>{
@@ -368,6 +279,7 @@ export function CartProvider({ children }) {
       const data = await res.json();
       if(!res.ok || !data.ok) return { ok:false };
   setLastValidation(data);
+  if (data.currency) setCurrency(data.currency);
   if(Array.isArray(data.rejected)) data.rejected.forEach(r => emitEvent('cart_promo_rejected', { code: r.code, reason: r.reason }));
   if(data.changed) emitEvent('cart_validate_changed', { removed: data.removedItemIds?.length || 0, adjustments: data.adjustments?.length || 0 });
       return data;
@@ -378,8 +290,10 @@ export function CartProvider({ children }) {
 
   // Checks the cart, opens an order and goes to the payment page. Throws with
   // words for the shopper when it can't.
-  const beginCheckout = useCallback(async () => {
+  const beginCheckout = useCallback(async ({ note } = {}) => {
     emitEvent('cart_checkout_clicked', { provider: 'stripe', subtotal, total });
+    // An earlier try may still be holding the last one in stock.
+    await dropUnpaidOrder(siteScope);
     const validation = await validateCart();
     if (!validation.ok) throw new Error('We could not check your cart. Try again in a minute.');
     if (validation.changed) {
@@ -392,15 +306,29 @@ export function CartProvider({ children }) {
       return;
     }
     try {
-      const order = await askServer('POST', '/api/cart/create-order', { userId, sellerUserId, items: validation.items, discounts: appliedCodes.map((applied) => ({ code: applied.code })), currency, siteId: siteScope });
+      const { order, url } = await openPayment({ siteId: siteScope, sellerUserId, userId, items: validation.items, codes: appliedCodes.map(({ code }) => code), note });
       emitEvent('order_created', { provider: 'stripe', orderId: order.orderId, total: order.total });
-      const { url } = await askServer('POST', '/api/stripe/cart-checkout', { meta: { orderId: order.orderId } });
       window.location.href = url;
     } catch (error) {
       emitEvent('cart_checkout_error', { provider: 'stripe', message: error.message });
       throw error;
     }
-  }, [currency, appliedCodes, subtotal, total, emitEvent, validateCart, userId, sellerUserId, siteScope]);
+  }, [appliedCodes, subtotal, total, emitEvent, validateCart, userId, sellerUserId, siteScope]);
+
+  // Back from the payment page: empty the cart that was paid for, or let go of
+  // the stock an unpaid order was holding.
+  const [paidOrder, setPaidOrder] = useState(null); // its number
+  useEffect(() => {
+    if (!siteScope) return;
+    const back = readReturn(window.location.href);
+    if (!back) return;
+    window.history.replaceState(window.history.state, '', back.address);
+    if (back.outcome === 'cancelled') { dropUnpaidOrder(siteScope); return; }
+    const number = finishOrder(siteScope);
+    if (!number) return;
+    clearCart();
+    setPaidOrder(number);
+  }, [siteScope, clearCart]);
 
   // Helper function to check if we're on a published page
   const isOnPublishedPage = () => {
@@ -603,9 +531,9 @@ export function CartProvider({ children }) {
 
   const value = {
     items, addItem, updateQty, removeItem, reAddLineItem, clearCart,
-    subtotal, discountAmount, total, formatMoney,
+    subtotal, discountAmount, delivery, total, formatMoney,
   appliedCodes, applyCode, removeCode, loadingDiscounts,
-    crossSellItems, crossSellLoading, beginCheckout, validateCart,
+    crossSellItems, beginCheckout, validateCart,
     currency, setCurrency, setSiteScope,
     pendingNotice, acknowledgeNotice: () => setPendingNotice(null),
   config: persistedConfig,
@@ -619,5 +547,10 @@ export function CartProvider({ children }) {
   sellerConnected
   };
 
-  return <CartContext.Provider value={{ ...value, setSiteScope }}>{children}</CartContext.Provider>;
+  return (
+    <CartContext.Provider value={{ ...value, setSiteScope }}>
+      {children}
+      {paidOrder && <OrderThanks number={paidOrder} onClose={() => setPaidOrder(null)} />}
+    </CartContext.Provider>
+  );
 }

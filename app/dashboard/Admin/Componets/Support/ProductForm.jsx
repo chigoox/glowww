@@ -177,10 +177,10 @@ export default function ProductForm({ product, siteInfo, onClose }) {
             <Form.Item name={['metadata', 'collections']} label="Collections"><Select mode="multiple" allowClear placeholder="None" options={choices(namesOf(siteInfo?.collections))} /></Form.Item>
             <Form.Item name={['metadata', 'tags']} label="Tags"><Select mode="tags" open={false} suffixIcon={null} tokenSeparators={[',']} placeholder="summer, limited" /></Form.Item>
           </Section>
-          <Section title="Stock and shipping">
+          <Section title="Stock and delivery">
             <Toggle name="trackQuantity" label="Count stock" />
             {tracked && !hasVariants && <Form.Item name="quantity" label="How many are left"><InputNumber min={0} precision={0} className="w-full!" /></Form.Item>}
-            <Toggle name="requiresShipping" label="Needs shipping" />
+            <Toggle name="requiresShipping" label="Needs delivering" />
             {ships && <Form.Item name="weight" label="Weight"><InputNumber min={0} suffix="g" className="w-full!" /></Form.Item>}
             <Form.Item name="sku" label="SKU"><Input /></Form.Item>
             <Form.Item name="barcode" label="Barcode"><Input /></Form.Item>

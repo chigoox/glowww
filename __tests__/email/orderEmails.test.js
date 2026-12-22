@@ -20,6 +20,7 @@ Object.assign(process.env, {
   EMAIL_UNSUB_HMAC_SECRET: 'unsubscribe-secret', STRIPE_SECRET_KEY: 'sk_test', STRIPE_WEBHOOK_SECRET: 'whsec'
 });
 
+const { openingTab } = require('@/lib/dashboard');
 const { state } = require('@/lib/firebaseAdmin');
 const { createFakeFirestore } = require('../support/fakeFirestore');
 const { resetStripe } = require('../support/fakeStripe');
@@ -75,7 +76,10 @@ describe('when an order is paid', () => {
     expect(email.Subject).toContain('$27.00');
     expect(email.TextBody).toContain('2 × Mug & saucer');
     expect(email.HtmlBody).toContain('2 × Mug &amp; saucer');
-    expect(email.HtmlBody).toContain('https://studio.test/dashboard?tab=shop&amp;adminMenu=Orders');
+    const link = new URL(email.HtmlBody.match(/href="([^"]+)"/)[1].replaceAll('&amp;', '&'));
+    expect(link.origin + link.pathname).toBe('https://studio.test/dashboard');
+    expect(openingTab(link.search)).toBe('ecommerce');
+    expect(link.searchParams.get('adminMenu')).toBe('Orders');
   });
 
   it('the receipt still goes when the shop named a site it does not have', async () => {

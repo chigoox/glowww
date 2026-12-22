@@ -8,12 +8,12 @@ import useAnswer from '../../Hooks/useAnswer';
 import { count, moneyList } from '@/lib/format';
 
 const later = (load) => dynamic(load, { ssr: false, loading: () => <Skeleton active paragraph={{ rows: 6 }} /> });
-const Orders = later(() => import('../Admin/Componets/Pages/AdminOrders').then(({ AdminOrders }) => AdminOrders));
+const Orders = later(() => import('../Admin/Componets/Pages/Orders'));
 const Products = later(() => import('../Admin/Componets/Pages/AdminProduct').then(({ AdminProduct }) => AdminProduct));
 const Customers = later(() => import('../Admin/Componets/Pages/AdminCustomers'));
 const Categories = later(() => import('../Admin/Componets/Pages/AdminCatCol'));
 const Discounts = later(() => import('../Admin/Componets/Pages/AdminDiscount'));
-const Shipping = later(() => import('../Admin/Componets/Pages/AdminShipping'));
+const Delivery = later(() => import('../Admin/Componets/Pages/Delivery'));
 
 function Home({ owner, onOpen, onAddProduct }) {
   const { answer, error, loading, reload } = useAnswer(`/api/seller/summary?sellerUserId=${encodeURIComponent(owner.uid)}`);
@@ -49,12 +49,12 @@ export default function Shop({ owner }) {
 
   const items = [
     { key: 'Home', label: 'Home', children: <Home owner={owner} onOpen={open} onAddProduct={() => open('Products', true)} /> },
-    { key: 'Orders', label: 'Orders', children: <Orders OWNER={owner} /> },
+    { key: 'Orders', label: 'Orders', children: <Orders owner={owner} /> },
     { key: 'Products', label: 'Products', children: <Products SITEINFO={owner.siteInfo} productId={asked.get('productId')} adding={adding} /> },
     { key: 'Customers', label: 'Customers', children: <Customers /> },
     { key: 'Categories', label: 'Categories', children: <Categories SITEINFO={owner.siteInfo} /> },
     { key: 'Discounts', label: 'Discounts', children: <Discounts SITEINFO={owner.siteInfo} OWNER={owner} /> },
-    { key: 'Shipping', label: 'Shipping', children: <Shipping ownerData={owner} /> }
+    { key: 'Delivery', label: 'Delivery', children: <Delivery /> }
   ];
   return (
     <div className="mx-auto max-w-6xl">

@@ -69,6 +69,13 @@ describe('making an order', () => {
     expect((await order({ items: [line('shirt', 1, { variantId: 'm' })] })).status).toBe(409);
   });
 
+  it('keeps the note the shopper wrote, for both sides', async () => {
+    const { orderId } = await order({ note: '  Leave it by the back door  ' });
+    expect(firebase.adminDb.read(`users/ann/orders/${orderId}`).note).toBe('Leave it by the back door');
+    expect(firebase.adminDb.read(`sellers/sam/orders/${orderId}`).note).toBe('Leave it by the back door');
+    expect((await order({ note: 'x'.repeat(501) })).status).toBe(400);
+  });
+
   it('counts the same product on two lines against one stock', async () => {
     const result = await order({ items: [line('mug', 3), line('mug', 3)] });
     expect(result.subtotal).toBe(5 * 1250);
@@ -165,6 +172,14 @@ describe('paying', () => {
     await deliver('checkout.session.completed', { id: 'cs_1', payment_intent: 'pi_1', payment_status: 'paid', metadata: { userId: 'ann', orderId } }, 'acct_sam');
     expect((await pay(orderId)).status).toBe(409);
   });
+});
+
+it('says on the payment page which size or color is being bought', async () => {
+  await firebase.adminDb.doc('products/tee').set({ userId: 'sam', name: 'Tee', hasVariants: true, variants: [
+    { id: 'm', title: 'M / Red', price: 20, options: [{ name: 'Size', value: 'M' }, { name: 'Color', value: 'Red' }] }
+  ] });
+  await pay((await order({ items: [line('tee', 1, { variantId: 'm' })] })).orderId);
+  expect(stripeState.sessions.at(-1).params.line_items[0].price_data.product_data.name).toBe('Tee, M, Red');
 });
 
 describe('after paying', () => {
