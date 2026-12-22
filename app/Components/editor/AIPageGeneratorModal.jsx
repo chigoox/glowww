@@ -5,6 +5,7 @@
  */
 
 'use client';
+import { authFetch } from '@/lib/authFetch';
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -52,7 +53,7 @@ const AIPageGeneratorModal = ({ visible, onCancel, onPageGenerated }) => {
 
   const loadQualityTemplates = async () => {
     try {
-      const response = await fetch('/api/templates?action=quality');
+      const response = await authFetch('/api/templates?action=quality');
       const data = await response.json();
       
       if (data.success) {

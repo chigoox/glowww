@@ -1,3 +1,4 @@
+import { authFetch } from '@/lib/authFetch';
 import React, { useState, useEffect } from 'react';
 import { 
   Card, Typography, Row, Col, Button, Modal, Tabs, Spin, Alert, 
@@ -68,10 +69,10 @@ export default function AdvancedEmailAnalytics({
       
       // Load all analytics data in parallel
       const [analyticsRes, deliverabilityRes, abTestRes, engagementRes] = await Promise.all([
-        fetch(`/api/email/analytics/summary?${baseParams}`),
-        fetch(`/api/email/analytics/deliverability?${baseParams}&includeRecommendations=true`),
-        fetch(`/api/email/analytics/ab-tests?${baseParams}&status=all`),
-        fetch(`/api/email/analytics/engagement?${baseParams}&cohortType=monthly&includeChurn=true`)
+        authFetch(`/api/email/analytics/summary?${baseParams}`),
+        authFetch(`/api/email/analytics/deliverability?${baseParams}&includeRecommendations=true`),
+        authFetch(`/api/email/analytics/ab-tests?${baseParams}&status=all`),
+        authFetch(`/api/email/analytics/engagement?${baseParams}&cohortType=monthly&includeChurn=true`)
       ]);
 
       const [analytics, deliverability, abTests, engagement] = await Promise.all([

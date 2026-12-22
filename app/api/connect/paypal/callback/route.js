@@ -2,7 +2,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { adminDb } from '@/lib/firebaseAdmin';
-import { readConnectState, withQuery } from '@/lib/connectState';
+import { readConnectState } from '@/lib/connectState';
+import { withQuery } from '@/lib/returnPath';
 
 export async function GET(request) {
   const { origin, searchParams } = new URL(request.url);

@@ -1,3 +1,4 @@
+import { authFetch } from '@/lib/authFetch';
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Tag, Space, Typography, Tooltip, message, Image, Statistic, Row, Col } from 'antd';
 import {
@@ -196,7 +197,7 @@ const FlipSiteCard = ({
         headers['Authorization'] = `Bearer ${user.accessToken}`;
       }
       
-      const response = await fetch(`/api/sites/${encodeURIComponent(user.username)}/${encodeURIComponent(siteName)}/analytics/summary`, {
+      const response = await authFetch(`/api/sites/${encodeURIComponent(user.username)}/${encodeURIComponent(siteName)}/analytics/summary`, {
         headers,
         cache: 'no-store' // Ensure fresh data
       });

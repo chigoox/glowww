@@ -100,6 +100,18 @@ export default class FakeStripe {
       stripeState.sessions.push({ params, options });
       return { url: 'https://checkout.stripe.test/session' };
     } } };
+    this.coupons = { create: async (params, options) => {
+      record('coupons.create', params);
+      return { id: id('coupon'), account: options?.stripeAccount };
+    } };
+    this.refunds = { create: async (params, options) => {
+      stripeState.calls.push({ name: 'refunds.create', args: params, options, key });
+      return { id: id('refund') };
+    } };
+    this.webhooks = { constructEvent: (body, signature) => {
+      if (signature !== 'signed-by-stripe') throw new Error('Invalid signature');
+      return JSON.parse(body);
+    } };
     this.products = {
       create: async (params) => { record('products.create', params); return { id: id('prod') }; },
       update: async (key2, params) => { record('products.update', { id: key2, ...params }); return { id: key2 }; }

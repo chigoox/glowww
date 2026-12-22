@@ -1,4 +1,5 @@
 "use client";
+import { authFetch } from '@/lib/authFetch';
 import React, { useEffect, useState } from 'react';
 import { Input, Button, Alert } from 'antd';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -41,7 +42,7 @@ export default function AdminShipping({ ownerData }) {
     try {
       if (!token) { setStatus({ type: 'warning', msg: 'Enter a token first' }); return; }
       setLoading(true);
-      const res = await fetch('/api/shipping/test-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+      const res = await authFetch('/api/shipping/test-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Test failed');
       setStatus({ type: 'success', msg: 'Token works. Carrier accounts accessible.' });

@@ -3,7 +3,8 @@ export const dynamic = 'force-dynamic';
 
 import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebaseAdmin';
-import { readConnectState, withQuery } from '@/lib/connectState';
+import { readConnectState } from '@/lib/connectState';
+import { withQuery } from '@/lib/returnPath';
 
 export async function GET(request) {
   const { origin, searchParams } = new URL(request.url);

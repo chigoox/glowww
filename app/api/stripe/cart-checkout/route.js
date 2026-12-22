@@ -1,87 +1,81 @@
-import Stripe from 'stripe';
-import { adminDb } from '@/lib/firebaseAdmin';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req) {
+import { adminDb } from '@/lib/firebaseAdmin';
+import { stripeClient } from '@/lib/billing';
+import { withQuery } from '@/lib/returnPath';
+import { isDocId, readJson, refuse, requireUser } from '@/lib/routeGuard';
+
+// Back to the shop page the shopper came from.
+function shopPage(request, outcome) {
+  const { origin } = new URL(request.url);
+  const from = URL.parse(request.headers.get('referer') || '');
+  const path = from?.origin === origin ? `${from.pathname}${from.search}` : '/';
+  return `${origin}${withQuery(path, { checkout: outcome })}`;
+}
+
+// Body: { meta: { orderId } }. Everything charged comes from the saved order.
+export async function POST(request) {
+  const body = await readJson(request);
+  const { user, response } = await requireUser(request);
+  if (response) return response;
+  const orderId = body.meta?.orderId;
+  if (!isDocId(orderId)) return refuse('BAD_REQUEST', 'orderId required');
+  if (!process.env.STRIPE_SECRET_KEY) return Response.json({ error: 'Stripe not configured' }, { status: 500 });
+
   try {
-    if (!process.env.STRIPE_SECRET_KEY) {
-      return Response.json({ error: 'Stripe not configured' }, { status: 500 });
-    }
-    const { currency = 'USD', items = [], discounts: clientDiscounts = [], meta, sellerUserId, siteId } = await req.json();
-    if (!Array.isArray(items) || items.length === 0) {
-      return Response.json({ error: 'No items' }, { status: 400 });
-    }
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2024-06-20' });
-
-    // Lookup connected account (if provided) for seller
-    let accountId = null;
-    if (sellerUserId) {
-      try {
-        const doc = await adminDb.collection('stripe_connect').doc(sellerUserId).get();
-        if (doc.exists) accountId = doc.data().accountId || null;
-      } catch (e) {
-        console.warn('[cart-checkout] connected account lookup failed', e.message);
-      }
+    const orderRef = adminDb.collection('users').doc(user.uid).collection('orders').doc(orderId);
+    const orderSnap = await orderRef.get();
+    if (!orderSnap.exists) return Response.json({ error: 'Order not found' }, { status: 404 });
+    const order = orderSnap.data();
+    if (order.lifecycleStatus !== 'pending_payment') {
+      return Response.json({ error: 'This order is no longer waiting for payment' }, { status: 409 });
     }
 
-    // Optional fee (basis points). If > 0 we use destination charge pattern; else direct charge on connected account.
+    const sellerSnap = await adminDb.collection('stripe_connect').doc(order.sellerUserId).get();
+    const accountId = sellerSnap.exists ? sellerSnap.data().accountId : null;
+    if (!accountId) return Response.json({ error: 'This shop cannot take card payments yet' }, { status: 409 });
+
+    // With a platform fee we charge and pass the rest on; without one the
+    // seller's own account charges.
     const feeBps = parseInt(process.env.STRIPE_PLATFORM_FEE_BPS || '0', 10);
-    const useFee = accountId && feeBps > 0;
+    const fee = Math.floor((order.total * feeBps) / 10000);
+    const paymentAccount = feeBps > 0 ? null : accountId;
+    const options = paymentAccount ? { stripeAccount: paymentAccount } : undefined;
 
-    const line_items = items.map(it => ({
-      price_data: {
-        currency: currency.toLowerCase(),
-        product_data: { name: it.name || 'Item' },
-        unit_amount: it.amount // cents
-      },
-      quantity: it.qty || 1
-    }));
-
-  const discounts = [];
-  // Placeholder: No direct Stripe coupon integration yet. clientDiscounts available if needed.
-
-    // Build base session params
-    const sessionParams = {
-      mode: 'payment',
-      line_items,
-      discounts: discounts.length ? discounts : undefined,
-      success_url: process.env.NEXT_PUBLIC_CHECKOUT_SUCCESS_URL || 'https://example.com/success',
-      cancel_url: process.env.NEXT_PUBLIC_CHECKOUT_CANCEL_URL || 'https://example.com/cancel',
-      metadata: {
-        ...(meta?.orderId ? { orderId: meta.orderId } : {}),
-        ...(sellerUserId ? { sellerUserId } : {}),
-        ...(siteId ? { siteId } : {}),
-        ...(accountId ? { connectedAccount: accountId } : {}),
-        chargeMode: accountId ? (useFee ? 'destination_fee' : 'direct') : 'platform'
-      }
+    const stripe = stripeClient();
+    const currency = order.currency.toLowerCase();
+    const discounts = order.discountAmount > 0
+      ? [{ coupon: (await stripe.coupons.create({ amount_off: order.discountAmount, currency, duration: 'once', max_redemptions: 1, name: 'Discount' }, options)).id }]
+      : undefined;
+    const metadata = {
+      userId: user.uid,
+      orderId,
+      sellerUserId: order.sellerUserId,
+      ...(order.siteId ? { siteId: order.siteId } : {})
     };
 
-    let session;
-    if (accountId) {
-      if (useFee) {
-        // Destination charge on platform with transfer to seller & fee
-        const subtotalCents = line_items.reduce((s, li) => s + (li.price_data.unit_amount * (li.quantity || 1)), 0);
-        const application_fee_amount = Math.floor((subtotalCents * feeBps) / 10000);
-        session = await stripe.checkout.sessions.create({
-          ...sessionParams,
-          payment_intent_data: {
-            transfer_data: { destination: accountId },
-            application_fee_amount: application_fee_amount > 0 ? application_fee_amount : undefined
-          }
-        });
-      } else {
-        // Direct charge in connected account context (seller pays Stripe fees directly)
-        session = await stripe.checkout.sessions.create(sessionParams, { stripeAccount: accountId });
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: order.items.map((item) => ({
+        price_data: { currency, product_data: { name: item.name }, unit_amount: item.price },
+        quantity: item.qty
+      })),
+      ...(discounts ? { discounts } : {}),
+      success_url: process.env.NEXT_PUBLIC_CHECKOUT_SUCCESS_URL || shopPage(request, 'success'),
+      cancel_url: process.env.NEXT_PUBLIC_CHECKOUT_CANCEL_URL || shopPage(request, 'cancelled'),
+      metadata,
+      payment_intent_data: {
+        metadata,
+        ...(paymentAccount ? {} : { transfer_data: { destination: accountId }, ...(fee > 0 ? { application_fee_amount: fee } : {}) })
       }
-    } else {
-      // Platform fallback
-      session = await stripe.checkout.sessions.create(sessionParams);
-    }
+    }, options);
 
+    // The webhook only believes a payment that arrives through this account.
+    await orderRef.set({ paymentAccount }, { merge: true });
     return Response.json({ url: session.url });
-  } catch (e) {
-    console.error('cart-checkout error', e);
-    return Response.json({ error: e.message || 'Checkout failed' }, { status: 500 });
+  } catch (error) {
+    console.error('cart-checkout error', error);
+    return Response.json({ error: 'Checkout failed' }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@
  */
 
 'use client';
+import { authFetch } from '@/lib/authFetch';
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -81,7 +82,7 @@ const TemplateRatingModal = ({
 
     setSubmitting(true);
     try {
-      const response = await fetch('/api/templates?action=rate', {
+      const response = await authFetch('/api/templates?action=rate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

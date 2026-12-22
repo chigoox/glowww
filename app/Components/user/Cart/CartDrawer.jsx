@@ -5,10 +5,20 @@ import { Input, Button, Empty, Divider, Space, Typography, Spin, Card } from 'an
 
 const { Text } = Typography;
 
+const PROMO_PROBLEMS = {
+  not_found: 'Code not recognized',
+  duplicate: 'This code is already applied',
+  min_spend: 'Spend a little more to use this code',
+  non_stackable: 'This code cannot be combined with another',
+  exclusion_product: 'This code does not cover something in your cart',
+  exclusion_category: 'This code does not cover something in your cart',
+  zero_value: 'This code takes nothing more off'
+};
+
 export default function CartDrawer({ open, onClose, config }) {
   const {
     items, updateQty, removeItem, reAddLineItem, subtotal, discountAmount, total, formatMoney,
-  appliedCodes, applyCode, removeCode, loadingDiscounts, fetchDiscountCodes,
+  appliedCodes, applyCode, removeCode, loadingDiscounts,
   crossSellItems, crossSellLoading, addItem, pendingNotice, acknowledgeNotice,
   lastValidation, shippingEstimate, taxEstimate, highlightLines, liveMessage, allowedProviders
   } = useCart();
@@ -23,8 +33,6 @@ export default function CartDrawer({ open, onClose, config }) {
   const title = config?.content?.title || 'Your cart';
   const emptyTitle = config?.content?.emptyTitle || 'Your cart is empty';
   const emptySubtitle = config?.content?.emptySubtitle || 'Keep exploring to find something you love.';
-
-  useEffect(() => { if (open) fetchDiscountCodes({}); }, [open, fetchDiscountCodes]);
 
   // Accessibility & focus management
   const previouslyFocused = useRef(null);
@@ -213,15 +221,15 @@ export default function CartDrawer({ open, onClose, config }) {
                   ))}
                   <Space.Compact style={{ width: '100%', marginTop:4 }}>
                     <Input ref={codeRef} placeholder="Add code" size="small" disabled={loadingDiscounts} />
-                    <Button size="small" type="primary" onClick={() => {
+                    <Button size="small" type="primary" onClick={async () => {
                       const v = codeRef.current?.input?.value?.trim();
                       if (!v) return;
-                      const res = applyCode(v);
+                      const res = await applyCode(v);
                       if(!res?.ok) {
-                        setPromoError(res?.reason || 'Invalid code');
+                        setPromoError(PROMO_PROBLEMS[res.reason] || 'This code cannot be used right now');
                         setTimeout(()=>setPromoError(null), 3500);
                       } else {
-                        setPromoError(null); codeRef.current.input.value='';
+                        setPromoError(null); if (codeRef.current?.input) codeRef.current.input.value='';
                       }
                     }} disabled={loadingDiscounts}>Apply</Button>
                   </Space.Compact>
@@ -229,21 +237,21 @@ export default function CartDrawer({ open, onClose, config }) {
               ) : (
                 <Space.Compact style={{ width: '100%' }}>
                   <Input ref={codeRef} placeholder="Promo code" size="small" disabled={loadingDiscounts} />
-                  <Button size="small" type="primary" onClick={() => {
+                  <Button size="small" type="primary" onClick={async () => {
                     const v = codeRef.current?.input?.value?.trim();
                     if (!v) return;
-                    const res = applyCode(v);
+                    const res = await applyCode(v);
                     if(!res?.ok) {
-                      setPromoError(res?.reason || 'Invalid code');
+                      setPromoError(PROMO_PROBLEMS[res.reason] || 'This code cannot be used right now');
                       setTimeout(()=>setPromoError(null), 3500);
                     } else {
-                      setPromoError(null); codeRef.current.input.value='';
+                      setPromoError(null); if (codeRef.current?.input) codeRef.current.input.value='';
                     }
                   }} disabled={loadingDiscounts}>Apply</Button>
                 </Space.Compact>
               )}
               {loadingDiscounts && <Spin size="small" style={{ marginTop: 4 }} />}
-              {promoError && <div style={{ color:'#f5222d', fontSize:11, marginTop:4 }}>{promoError === 'not_found' ? 'Code not recognized' : promoError}</div>}
+              {promoError && <div style={{ color:'#f5222d', fontSize:11, marginTop:4 }}>{promoError}</div>}
               {lastValidation?.rejected?.length > 0 && (
                 <div style={{ marginTop:4, display:'flex', flexDirection:'column', gap:2 }}>
                   {lastValidation.rejected.map(r => (

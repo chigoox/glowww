@@ -1,8 +1,8 @@
+import { authFetch } from '@/lib/authFetch';
 import React, { useEffect, useState } from 'react'
 
 import { useUploader } from "../../Hooks/useUploader"
 import { filterNullFromArray as filterObject } from "../../myCodes/Util"
-import axios from 'axios'
 import { message } from 'antd'
 import { db } from '@/lib/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
@@ -72,19 +72,17 @@ export const useCreateProductUtil = async (product, runFunAfter, setLoading) => 
 
 
     const sendData = async () => {
-    const { data } = await axios.post('/api/CreateProduct', {
+    const res = await authFetch('/api/CreateProduct', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
             productData: PRODUCT,
             UID:user.uid
-        },
-            {
-                headers: {
-                    "Content-Type": "application/json",
-                    'Cache-Control': 'no-cache',
-                    'Pragma': 'no-cache',
-                    'Expires': '0',
-                },
             })
-        return (data)
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data?.error || 'The product could not be saved')
+        return data
 
     }
 
@@ -173,18 +171,16 @@ export const useUpdateProductUtil = async (product, runFunAfter, setLoading) => 
 
 
     const sendData = async () => {
-        const { data } = await axios.post('/api/UpdateProduct', {
+        const res = await authFetch('/api/UpdateProduct', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
             productData: PRODUCT,
-        },
-            {
-                headers: {
-                    "Content-Type": "application/json",
-                    'Cache-Control': 'no-cache',
-                    'Pragma': 'no-cache',
-                    'Expires': '0',
-                },
             })
-        return (data)
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data?.error || 'The product could not be saved')
+        return data
 
     }
 

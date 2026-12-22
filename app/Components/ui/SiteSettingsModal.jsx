@@ -1,4 +1,5 @@
 "use client";
+import { authFetch } from '@/lib/authFetch';
 import React, { useState, useEffect, useRef } from 'react';
 import { Modal, Form, Input, Button, message, Divider, Typography, Space, Tag, Alert, Tooltip, List, Tabs, theme, Card, Badge } from 'antd';
 import PaymentProvidersSettings from '@/app/dashboard/Admin/Componets/Sections/PaymentProvidersSettings';
@@ -94,7 +95,7 @@ const SiteSettingsModal = ({
   const loadDomains = async () => {
     try {
       if (!user || !site) return;
-      const res = await fetch(`/api/domains?userId=${encodeURIComponent(user.uid)}&siteId=${encodeURIComponent(site.id)}`);
+      const res = await authFetch(`/api/domains?userId=${encodeURIComponent(user.uid)}&siteId=${encodeURIComponent(site.id)}`);
       const json = await res.json();
       if (json.ok) setDomains(json.domains || []);
     } catch (e) { /* ignore */ }
@@ -203,7 +204,7 @@ const SiteSettingsModal = ({
       if (!domainPattern.test(domain)) return message.error('Enter a valid domain like mysite.com or shop.mysite.co');
       form.setFieldsValue({ customDomain: domain });
       setAddingDomain(true);
-      const res = await fetch('/api/domains', {
+      const res = await authFetch('/api/domains', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user.uid, siteId: site.id, domain }),
@@ -223,7 +224,7 @@ const SiteSettingsModal = ({
   const handleVerify = async (domain) => {
     try {
       setVerifying(domain);
-      const res = await fetch('/api/domains/verify', {
+      const res = await authFetch('/api/domains/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user.uid, siteId: site.id, domain }),
@@ -251,7 +252,7 @@ const SiteSettingsModal = ({
   const actuallyRemove = async (domain) => {
     try {
       setRemoving(domain);
-      const res = await fetch(`/api/domains/${encodeURIComponent(domain)}`, {
+      const res = await authFetch(`/api/domains/${encodeURIComponent(domain)}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user.uid, siteId: site.id }),

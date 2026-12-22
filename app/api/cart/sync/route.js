@@ -1,77 +1,64 @@
-import { db } from '@/lib/firebase';
-import { doc, runTransaction } from '@/lib/firestoreDebug';
-
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// POST /api/cart/sync
-// Body: { userId, clientId, siteId?, items:[{productId, variantId, qty, price, lineUpdatedAt}], removedKeys:[key], discounts:[{code,type,amount}], currency, baseVersion }
-// Performs per-line timestamp merge & tombstone removal semantics in a transaction.
-export async function POST(req) {
+import { adminDb } from '@/lib/firebaseAdmin';
+import { cartRef } from '@/lib/savedCart';
+import { isDocId, readJson, refuse, requireUser } from '@/lib/routeGuard';
+
+const keyOf = (line) => `${line.productId}::${line.variantId || ''}`;
+const list = (value) => (Array.isArray(value) ? value : []);
+
+// Merges this device's cart into the saved one. For each line the newest change
+// wins, and a removal is remembered so another device does not bring it back.
+// Body: { userId, clientId, siteId?, items, removedKeys, discounts, currency }
+export async function POST(request) {
+  const { userId, clientId, siteId, items = [], removedKeys = [], discounts = [], currency } = await readJson(request);
+  const { user, response } = await requireUser(request, userId);
+  if (response) return response;
+  if (!clientId || !Array.isArray(items) || !Array.isArray(removedKeys) || !items.every((line) => isDocId(line?.productId))) {
+    return refuse('BAD_REQUEST', 'Invalid cart');
+  }
+
   try {
-  const { userId, clientId, siteId, items = [], removedKeys = [], discounts = [], currency = 'USD', baseVersion } = await req.json();
-    if(!userId || !clientId) return Response.json({ error:'Missing userId or clientId' }, { status:400 });
-    if(!Array.isArray(items) || !Array.isArray(removedKeys)) return Response.json({ error:'Invalid payload' }, { status:400 });
-
-    const cartDocId = siteId ? `cart__${siteId}` : 'activeCart';
-    const cartRef = doc(db, 'users', userId, 'commerce', cartDocId);
-
-    const result = await runTransaction(db, async (tx) => {
-      const snap = await tx.get(cartRef).catch(()=>null);
+    const ref = cartRef(user.uid, siteId);
+    const cart = await adminDb.runTransaction(async (transaction) => {
+      const snap = await transaction.get(ref);
+      const saved = snap.exists ? snap.data() : {};
       const now = Date.now();
-      let data = snap?.exists() ? snap.data() : {};
-      const version = (data.version || 0) + 1;
-      const existingItems = Array.isArray(data.items) ? data.items : [];
-      const existingMap = {}; existingItems.forEach(li => { const key = `${li.productId}::${li.variantId||''}`; existingMap[key] = li; });
-      const tombstones = new Map((Array.isArray(data.removedLines)? data.removedLines: []).map(t => [t.key, t]));
+      const lines = new Map(list(saved.items).map((line) => [keyOf(line), line]));
+      const removed = new Map(list(saved.removedLines).map((line) => [line.key, line]));
+      for (const key of removedKeys) removed.set(key, { key, removedAt: now });
 
-      // Apply incoming removals (tombstones)
-      removedKeys.forEach(key => {
-        const existing = tombstones.get(key);
-        const ts = now; // treat request time as removal time
-        if(!existing || (existing && existing.removedAt < ts)) tombstones.set(key, { key, removedAt: ts });
-      });
-
-      // Merge lines
-      items.forEach(line => {
-        const key = `${line.productId}::${line.variantId||''}`;
-        if(!line.lineUpdatedAt) line.lineUpdatedAt = now;
-        const tomb = tombstones.get(key);
-        if(tomb && tomb.removedAt >= line.lineUpdatedAt) return; // suppressed by newer removal
-        const cur = existingMap[key];
-        if(!cur || (line.lineUpdatedAt > (cur.lineUpdatedAt || 0))) {
-          existingMap[key] = { productId: line.productId, variantId: line.variantId||null, qty: line.qty, price: line.price, lineUpdatedAt: line.lineUpdatedAt };
+      for (const line of items) {
+        const updatedAt = line.lineUpdatedAt || now;
+        if (updatedAt > (lines.get(keyOf(line))?.lineUpdatedAt || 0)) {
+          lines.set(keyOf(line), {
+            productId: line.productId, variantId: line.variantId || null, qty: line.qty, price: line.price, lineUpdatedAt: updatedAt
+          });
         }
-      });
-
-      // Remove any lines with tombstones newer than their update time
-      tombstones.forEach((t, key) => {
-        const cur = existingMap[key];
-        if(cur && (!cur.lineUpdatedAt || t.removedAt >= cur.lineUpdatedAt)) delete existingMap[key];
-      });
-
-      const mergedItems = Object.values(existingMap);
-      const removedLines = Array.from(tombstones.values()).slice(-200); // cap history
+      }
+      for (const [key, { removedAt }] of removed) {
+        if (lines.has(key) && removedAt >= (lines.get(key).lineUpdatedAt || 0)) lines.delete(key);
+      }
 
       const merged = {
-        items: mergedItems,
-        removedLines,
-  discounts: Array.isArray(discounts) ? discounts : (Array.isArray(data.discounts)? data.discounts: []),
-        currency: currency || data.currency || 'USD',
+        items: [...lines.values()],
+        removedLines: [...removed.values()].slice(-200),
+        discounts: list(discounts),
+        currency: currency || saved.currency || 'USD',
         updatedAt: now,
         lastActivityAt: now,
         recoverable: true,
-        version,
-  lastClientId: clientId,
-  siteId: siteId || null
+        version: (saved.version || 0) + 1,
+        lastClientId: clientId,
+        siteId: siteId || null
       };
-      tx.set(cartRef, merged, { merge: true });
+      transaction.set(ref, merged, { merge: true });
       return merged;
     });
-
-    return Response.json({ ok:true, cart: result });
-  } catch (e) {
-    console.error('cart sync error', e);
-    return Response.json({ error: e.message || 'Sync failed' }, { status:500 });
+    return Response.json({ ok: true, cart });
+  } catch (error) {
+    console.error('cart sync error', error);
+    return Response.json({ error: 'Sync failed' }, { status: 500 });
   }
 }

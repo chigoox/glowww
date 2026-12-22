@@ -1,4 +1,5 @@
 "use client";
+import { authFetch } from '@/lib/authFetch';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { Drawer, Table, Tag, Space, Select, Input, Button, Tooltip, Typography, Modal, Form, Switch, message, Tabs, Divider, Popconfirm, Alert, Badge } from 'antd';
@@ -78,7 +79,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     if (!site?.id) return;
     setLoading(true);
     try {
-      const res = await fetch(buildQuery());
+      const res = await authFetch(buildQuery());
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Failed');
       setMessages(data.messages || []);
@@ -89,11 +90,32 @@ export default function SiteEmailManager({ site, open, onClose }) {
     } finally { setLoading(false); }
   }, [site?.id, status, template, recipient]);
 
+  // Downloaded here rather than in a new tab, which could not carry the login.
+  const exportMessages = async () => {
+    if (!site?.id) return;
+    const params = new URLSearchParams({ siteId: site.id });
+    if (status) params.set('status', status);
+    if (template) params.set('template', template);
+    if (recipient) params.set('to', recipient.trim());
+    try {
+      const res = await authFetch(`/api/email/messages/export?${params.toString()}`);
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await res.blob());
+      link.download = `messages-${site.id}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (e) {
+      console.error(e);
+      message.error('The messages could not be exported');
+    }
+  };
+
   const loadMore = async () => {
     if (!nextCursor) return;
     setFetchingMore(true);
     try {
-      const res = await fetch(buildQuery(nextCursor));
+      const res = await authFetch(buildQuery(nextCursor));
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Failed');
       setMessages(m => [...m, ...(data.messages || [])]);
@@ -109,7 +131,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     if (!user?.uid) return;
     setQuotaLoading(true);
     try {
-      const res = await fetch(`/api/email/quota?userId=${encodeURIComponent(user.uid)}`);
+      const res = await authFetch(`/api/email/quota?userId=${encodeURIComponent(user.uid)}`);
       const json = await res.json();
       if (json.ok) setQuotaStatus(json);
     } catch { /* silent */ }
@@ -119,7 +141,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
   async function fetchInbound() {
     setInboundLoading(true);
     try {
-      const res = await fetch('/api/email/inbound?limit=50');
+      const res = await authFetch('/api/email/inbound?limit=50');
       const json = await res.json();
       if (json.ok) setInbound(json.items || []);
     } catch { /* silent */ }
@@ -143,7 +165,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     if (!site?.id) return;
     setSuppLoading(true);
     try {
-      const res = await fetch(`/api/email/suppressions?siteId=${site.id}`);
+      const res = await authFetch(`/api/email/suppressions?siteId=${site.id}`);
       const json = await res.json();
       if (json.ok) setSuppressions(json.suppressions || []);
     } catch (e) { /* silent */ }
@@ -154,7 +176,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     try {
       const scope = values.scope || (values.siteScope ? `site:${site.id}` : 'platform-mkt');
       const body = { email: values.email, reason: values.reason || 'manual', scope };
-      const res = await fetch('/api/email/suppressions', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) });
+      const res = await authFetch('/api/email/suppressions', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Add failed');
       message.success('Suppressed');
@@ -166,7 +188,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
 
   async function removeSuppression(row) {
     try {
-      const res = await fetch('/api/email/suppressions', { method:'DELETE', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id: row.id }) });
+      const res = await authFetch('/api/email/suppressions', { method:'DELETE', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id: row.id }) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Delete failed');
       message.success('Removed');
@@ -176,7 +198,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
 
   async function fetchTemplates() {
     try {
-      const res = await fetch('/api/email/templates');
+      const res = await authFetch('/api/email/templates');
       const json = await res.json();
       if (json.ok) setTemplates(json.templates || []);
     } catch (e) { /* silent */ }
@@ -186,7 +208,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     if (!site?.id) return;
     setDraftLoading(true);
     try {
-      const res = await fetch(`/api/email/drafts?siteId=${site.id}`);
+      const res = await authFetch(`/api/email/drafts?siteId=${site.id}`);
       const json = await res.json();
       if (json.ok) setDrafts(json.drafts || []);
     } catch (e) { console.error(e); }
@@ -211,7 +233,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     if (!site?.id) return;
     setWarmupLoading(true);
     try {
-      const res = await fetch(`/api/email/warmup/stats?siteId=${site.id}`);
+      const res = await authFetch(`/api/email/warmup/stats?siteId=${site.id}`);
       const json = await res.json();
       if (json.ok) setWarmup({ count: json.count, cap: json.cap, domain: json.domain });
     } catch { /* silent */ }
@@ -223,7 +245,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
   async function openDetail(id) {
     setDetailOpen(true); setDetailLoading(true); setDetail(null);
     try {
-      const res = await fetch(`/api/email/messages/${id}`);
+      const res = await authFetch(`/api/email/messages/${id}`);
       const json = await res.json();
       if (json.ok) setDetail(json);
       else message.error(json.error || 'Failed to load detail');
@@ -233,7 +255,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
 
   async function handleResend(row) {
     try {
-      const res = await fetch('/api/email/resend', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ messageId: row.id }) });
+      const res = await authFetch('/api/email/resend', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ messageId: row.id }) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Resend failed');
       message.success('Resent');
@@ -246,7 +268,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
   const runAi = async () => {
     try {
       setAiLoading(true);
-      const res = await fetch('/api/email/ai/generate', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ prompt: aiPrompt, kind: aiTarget }) });
+      const res = await authFetch('/api/email/ai/generate', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ prompt: aiPrompt, kind: aiTarget }) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'AI failed');
       if (aiTarget === 'subject') composeForm.setFieldsValue({ subject: json.text });
@@ -268,7 +290,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
         endpoint = '/api/email/custom-send';
         payload = { to: values.to, subject: values.subject, html: values.body || editorRef.current?.getContent?.() || '<p>(No content)</p>', siteId: site.id, marketing };
       }
-      const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-internal-email-key': process.env.NEXT_PUBLIC_DUMMY || '' }, body: JSON.stringify({...payload, userId: user?.uid}) });
+      const res = await authFetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-internal-email-key': process.env.NEXT_PUBLIC_DUMMY || '' }, body: JSON.stringify({...payload, userId: user?.uid}) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Send failed');
       message.success('Email sent');
@@ -284,7 +306,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
     try {
       const values = await composeForm.validateFields();
       const payload = { id: editingDraftId || undefined, siteId: site.id, to: values.to, subject: values.subject, body: values.body || editorRef.current?.getContent?.() || '', mode: values.mode, templateKey: values.templateKey, marketing };
-      const res = await fetch('/api/email/drafts', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+      const res = await authFetch('/api/email/drafts', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Save failed');
       message.success('Draft saved');
@@ -302,7 +324,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
 
   const deleteDraft = async (d) => {
     try {
-      const res = await fetch('/api/email/drafts', { method:'DELETE', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id: d.id }) });
+      const res = await authFetch('/api/email/drafts', { method:'DELETE', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id: d.id }) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Delete failed');
       fetchDrafts();
@@ -312,7 +334,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
 
   const sendDraft = async (d) => {
     try {
-      const res = await fetch('/api/email/drafts/send', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id: d.id }) });
+      const res = await authFetch('/api/email/drafts/send', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ id: d.id }) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Send failed');
       message.success('Draft sent');
@@ -328,7 +350,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
       setTestSending(true);
       const mode = values.mode || 'template';
       const payload = mode === 'template' ? { mode:'template', templateKey: values.templateKey, siteId: site.id, data:{}, subjectOverride: values.subject } : { mode:'custom', siteId: site.id, subject: values.subject, html: values.body || editorRef.current?.getContent?.() || '<p>(No content)</p>' };
-      const res = await fetch('/api/email/test-send', { method:'POST', headers:{ 'Content-Type':'application/json', 'x-test-recipient': testEmail }, body: JSON.stringify(payload) });
+      const res = await authFetch('/api/email/test-send', { method:'POST', headers:{ 'Content-Type':'application/json', 'x-test-recipient': testEmail }, body: JSON.stringify(payload) });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Test send failed');
       message.success('Test email sent to you');
@@ -350,7 +372,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
           <Tooltip title="Compose new email"><Button size="small" type="primary" icon={<EditOutlined />} onClick={()=>{ composeForm.resetFields(); composeForm.setFieldsValue({ mode:'template' }); setEditingDraftId(null); setMarketing(false); setComposeOpen(true); }} /></Tooltip>
           <Tooltip title="Reload messages"><Button icon={<ReloadOutlined />} size="small" onClick={load} loading={loading} /></Tooltip>
           <Tooltip title="Reload suppressions"><Button icon={<ReloadOutlined />} size="small" onClick={loadSuppressions} loading={suppLoading} /></Tooltip>
-          <Tooltip title="Export CSV"><Button size="small" onClick={()=> { if (!site?.id) return; const params = new URLSearchParams({ siteId: site.id }); if (status) params.set('status', status); if (template) params.set('template', template); if (recipient) params.set('to', recipient.trim()); window.open(`/api/email/messages/export?${params.toString()}`,'_blank'); }}>Export</Button></Tooltip>
+          <Tooltip title="Export CSV"><Button size="small" onClick={exportMessages}>Export</Button></Tooltip>
         </Space>
         <Space>
           {warmup && (
@@ -562,7 +584,7 @@ export default function SiteEmailManager({ site, open, onClose }) {
               try {
                 const key = composeForm.getFieldValue('templateKey');
                 if (!key) { message.warning('Select template first'); return; }
-                const res = await fetch('/api/email/templates/preview', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ templateKey: key, siteId: site.id, data:{} }) });
+                const res = await authFetch('/api/email/templates/preview', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ templateKey: key, siteId: site.id, data:{} }) });
                 const json = await res.json();
                 if (!json.ok) throw new Error(json.error || 'Preview failed');
                 Modal.info({ title:`Preview: ${json.subject}`, width:720, content: <div style={{ maxHeight:400, overflow:'auto' }} dangerouslySetInnerHTML={{ __html: json.html }} /> });

@@ -1,4 +1,5 @@
 "use client";
+import { authFetch } from '@/lib/authFetch';
 import React, { useEffect, useState, useCallback } from 'react';
 import { Button, message, Alert, Spin } from 'antd';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
@@ -48,7 +49,7 @@ export default function PaymentProvidersSettings({ userId, siteId, className='',
     let cancelled=false; setAcctChecking(true);
     (async()=>{
       try {
-        const res = await fetch(`/api/connect/stripe/account?userId=${encodeURIComponent(userId)}`);
+        const res = await authFetch(`/api/connect/stripe/account?userId=${encodeURIComponent(userId)}`);
         const json = await res.json();
         if(cancelled) return;
         if(res.ok) setConnectedAcct(json); else setConnectedAcct({ connected:false });

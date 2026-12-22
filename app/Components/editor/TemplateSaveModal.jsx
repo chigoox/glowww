@@ -4,6 +4,7 @@
  */
 
 'use client';
+import { authFetch } from '@/lib/authFetch';
 
 import React, { useState } from 'react';
 import {
@@ -114,7 +115,7 @@ const TemplateSaveModal = ({ visible, onCancel, pageData }) => {
         aiMetadata
       };
 
-      const response = await fetch('/api/templates?action=save', {
+      const response = await authFetch('/api/templates?action=save', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,4 +1,5 @@
 'use client';
+import { authFetch } from '@/lib/authFetch';
 import React, { createContext, useContext, useCallback, useMemo, useRef, useEffect, useState } from 'react';
 import { v4 as uuid } from 'uuid';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -47,8 +48,6 @@ export function CartProvider({ children }) {
   const [announceQueue, setAnnounceQueue] = useState([]); // accessibility messages
   const [allowedProviders, setAllowedProviders] = useState({ stripe:true, paypal:true });
   const [currency, setCurrency] = useState('USD');
-  const [discountCodes, setDiscountCodes] = useState([]); // public codes
-  const [privateCodes, setPrivateCodes] = useState([]);
   // Multiple applied discount codes (stacking handled server-side). Each: { code, type, amount, stackable?, nonStackingGroup? }
   const [appliedCodes, setAppliedCodes] = useState([]);
   const [loadingDiscounts, setLoadingDiscounts] = useState(false);
@@ -215,46 +214,32 @@ export function CartProvider({ children }) {
   enqueueAnnounce('Cart cleared');
   }, [emitEvent]);
 
-  // Discount code fetching (global + site) from Firestore collections used in AdminDiscount
-  const fetchDiscountCodes = useCallback(async ({ scopeSiteId } = {}) => {
-    if (!userId) return; // requires auth user
+  // The shop's server knows its codes; the browser only ever learns about one it asked for.
+  const applyCode = useCallback(async (codeInput) => {
+    const typed = codeInput.trim().toLowerCase();
+    if (appliedCodes.some(ac => ac.code.toLowerCase() === typed)) return { ok: false, reason: 'duplicate' };
     setLoadingDiscounts(true);
     try {
-      const globalRef = doc(db, 'users', userId, 'discounts', 'global');
-      const globalSnap = await getDoc(globalRef).catch(() => null);
-      let gCodes = globalSnap?.exists() ? globalSnap.data().discountCodes || [] : [];
-      let pCodes = globalSnap?.exists() ? globalSnap.data().privateCodes || [] : [];
-
-      if (scopeSiteId) {
-        const siteRef = doc(db, 'users', userId, 'sites', scopeSiteId, 'discounts', 'codes');
-        const siteSnap = await getDoc(siteRef).catch(() => null);
-        if (siteSnap?.exists()) {
-          gCodes = [...gCodes, ...(siteSnap.data().discountCodes || [])];
-          pCodes = [...pCodes, ...(siteSnap.data().privateCodes || [])];
-        }
-      }
-
-      // Deduplicate by code
-      const dedupe = (arr) => Object.values(arr.reduce((acc, c) => { acc[c.code] = c; return acc; }, {}));
-      setDiscountCodes(dedupe(gCodes));
-      setPrivateCodes(dedupe(pCodes));
+      const res = await fetch('/api/cart/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          siteId: siteScope,
+          items: items.map(i => ({ productId: i.productId, variantId: i.variantId, qty: i.qty, price: i.price })),
+          discounts: [...appliedCodes.map(c => ({ code: c.code })), { code: typed }]
+        })
+      });
+      const data = await res.json();
+      const found = data.discounts?.find(c => c.code.toLowerCase() === typed);
+      if (!found) return { ok: false, reason: data.rejected?.find(r => r.code === typed)?.reason || 'unavailable' };
+      setAppliedCodes(data.discounts);
+      emitEvent('cart_apply_promo', { code: found.code, type: found.type });
+      enqueueAnnounce(`Applied code ${found.code}`);
+      return { ok: true, code: found };
+    } catch {
+      return { ok: false, reason: 'unavailable' };
     } finally { setLoadingDiscounts(false); }
-  }, [userId]);
-
-  // Apply discount
-  const applyCode = useCallback((codeInput) => {
-    const all = [...discountCodes, ...privateCodes];
-    const found = all.find(c => c.code.toLowerCase() === codeInput.toLowerCase());
-    if (!found) return { ok: false, reason: 'not_found' };
-    // Avoid duplicates
-    if (appliedCodes.some(ac => ac.code.toLowerCase() === found.code.toLowerCase())) {
-      return { ok: false, reason: 'duplicate' };
-    }
-    setAppliedCodes(prev => [...prev, found]);
-    emitEvent('cart_apply_promo', { code: found.code, type: found.type });
-  enqueueAnnounce(`Applied code ${found.code}`);
-    return { ok: true, code: found };
-  }, [discountCodes, privateCodes, appliedCodes, emitEvent]);
+  }, [items, appliedCodes, siteScope, emitEvent]);
 
   const removeCode = useCallback((code) => {
     setAppliedCodes(prev => prev.filter(c => c.code !== code));
@@ -367,7 +352,7 @@ export function CartProvider({ children }) {
   // Server validation helper
   const validateCart = useCallback(async ()=>{
     try {
-      const payload = { userId, items: items.map(i => ({ productId: i.productId, variantId: i.variantId, qty: i.qty, price: i.price })), discounts: appliedCodes.map(c => ({ code: c.code })) };
+      const payload = { siteId: siteScope, items: items.map(i => ({ productId: i.productId, variantId: i.variantId, qty: i.qty, price: i.price })), discounts: appliedCodes.map(c => ({ code: c.code })) };
       const res = await fetch('/api/cart/validate', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
       const data = await res.json();
       if(!res.ok || !data.ok) return { ok:false };
@@ -376,7 +361,7 @@ export function CartProvider({ children }) {
   if(data.changed) emitEvent('cart_validate_changed', { removed: data.removedItemIds?.length || 0, adjustments: data.adjustments?.length || 0 });
       return data;
     } catch { return { ok:false }; }
-  }, [items, appliedCodes, userId]);
+  }, [items, appliedCodes, siteScope]);
 
   const [pendingNotice, setPendingNotice] = useState(null); // { type:'validation', data }
 
@@ -402,12 +387,13 @@ export function CartProvider({ children }) {
       return;
     }
     try {
-  const orderRes = await fetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code, type: c.type, amount: c.amount })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
       const orderData = await orderRes.json();
       if(!orderRes.ok || !orderData.ok) throw new Error(orderData.error || 'Order creation failed');
       emitEvent('order_created', { provider:'stripe', orderId: orderData.orderId, total: orderData.total });
-      const lineItems = validation.items.map(it => ({ name: it.title, amount: it.price, qty: it.qty }));
-  const res = await fetch('/api/stripe/cart-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currency, items: lineItems, discounts: appliedCodes.map(c => ({ code: c.code, type: c.type, amount: c.amount })), meta: { orderId: orderData.orderId }, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+      const res = await authFetch('/api/stripe/cart-checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta: { orderId: orderData.orderId } })
+      });
       const data = await res.json();
       if (res.ok && data.url) { if (onUrl) onUrl(data.url); else window.location.href = data.url; }
       else throw new Error(data.error || 'Stripe checkout failed');
@@ -437,12 +423,12 @@ export function CartProvider({ children }) {
     }
     try {
       // Create internal order first (transactional stock decrement already done in stripe path)
-  const orderRes = await fetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code, type: c.type, amount: c.amount })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
       const orderData = await orderRes.json();
       if(!orderRes.ok || !orderData.ok) throw new Error(orderData.error || 'Order creation failed');
       emitEvent('order_created', { provider:'paypal', orderId: orderData.orderId, total: orderData.total });
       const src = validation.items; // authoritative
-  const res = await fetch('/api/paypal/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: orderData.orderId, items: src.map(i => ({ name: i.title, unit_amount: i.price, qty: i.qty })), discounts: appliedCodes.map(c => ({ code: c.code, type: c.type, amount: c.amount })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
+  const res = await authFetch('/api/paypal/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: orderData.orderId, items: src.map(i => ({ name: i.title, unit_amount: i.price, qty: i.qty })), discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId: sellerUserId || userId, siteId: siteScope }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'PayPal order failed');
       console.log('PayPal order stub created', data);
@@ -533,7 +519,7 @@ export function CartProvider({ children }) {
           return; // already sent recently this session
         }
         if(isLeader()) {
-          fetch('/api/cart/heartbeat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, siteId: siteScope || null }) }).catch(()=>{});
+          authFetch('/api/cart/heartbeat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, siteId: siteScope || null }) }).catch(()=>{});
           localStorage.setItem(SESSION_SENT_KEY, String(now));
           emitEvent('cart_abandoned_heartbeat', { itemCount: items.length, leader:true, siteId: siteScope });
         } else {
@@ -633,7 +619,7 @@ export function CartProvider({ children }) {
         emitEvent('cart_merged_guest_to_user', { serverCount: serverItems.length, guestCount: items.length, mergedCount: merged.length, siteId: siteScope });
         // Immediate sync push
   const payload = { userId, clientId: clientIdRef.current, siteId: siteScope || null, items: merged.map(i => ({ productId: i.productId, variantId: i.variantId, qty: i.qty, price: i.price, lineUpdatedAt: i.lineUpdatedAt })), removedKeys: [], discounts: appliedCodes.map(c => ({ code: c.code, type: c.type, amount: c.amount })), currency, baseVersion: snap?.data()?.version || 0 };
-        fetch('/api/cart/sync', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) }).catch(()=>{});
+        authFetch('/api/cart/sync', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) }).catch(()=>{});
       } catch (e) { console.error('guest->auth merge failed', e); }
     })();
     return ()=> { cancelled = true; };
@@ -692,7 +678,7 @@ export function CartProvider({ children }) {
         baseVersion: lastServerVersionRef.current
       };
       suppressEchoRef.current = true;
-      fetch('/api/cart/sync', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) })
+      authFetch('/api/cart/sync', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) })
         .then(r=>r.json())
         .then(data => { if(data?.ok && data.cart?.version) { lastServerVersionRef.current = data.cart.version; lastSyncHashRef.current = hash; emitEvent('cart_synced', { itemCount: items.length, version: data.cart.version, siteId: siteScope }); } })
         .catch(()=>{});
@@ -703,7 +689,7 @@ export function CartProvider({ children }) {
   const value = {
     items, addItem, updateQty, removeItem, reAddLineItem, clearCart,
     subtotal, discountAmount, total, formatMoney,
-  discountCodes, appliedCodes, applyCode, removeCode, fetchDiscountCodes, loadingDiscounts,
+  appliedCodes, applyCode, removeCode, loadingDiscounts,
     crossSellItems, crossSellLoading, beginCheckoutStripe, beginCheckoutPaypal, validateCart,
     currency, setCurrency, setSiteScope,
     pendingNotice, acknowledgeNotice: () => setPendingNotice(null),

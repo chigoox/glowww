@@ -1,4 +1,5 @@
 'use client';
+import { authFetch } from '@/lib/authFetch';
 
 import { auth } from '@/lib/firebase';
 import {
@@ -254,7 +255,7 @@ export default function Dashboard() {
         setSellerOrdersLoading(true);
         const params = new URLSearchParams({ sellerUserId: user.uid, limit: '10' });
         if(append && sellerOrdersCursor) params.set('cursor', String(sellerOrdersCursor));
-        const res = await fetch(`/api/seller/orders?${params.toString()}`);
+        const res = await authFetch(`/api/seller/orders?${params.toString()}`);
         const json = await res.json();
         if(cancelled) return;
         if(res.ok && json.ok) {
@@ -278,7 +279,7 @@ export default function Dashboard() {
         setAnalyticsError(null);
         setSiteAnalytics(null);
         const url = `/api/sites/${encodeURIComponent(user.username)}/${encodeURIComponent(selectedAnalyticsSite.name)}/analytics/summary`;
-        const res = await fetch(url);
+        const res = await authFetch(url);
         const data = await res.json();
         if (aborted) return;
         if (!res.ok || data?.ok === false) {
@@ -287,7 +288,7 @@ export default function Dashboard() {
         setSiteAnalytics(data);
         // Fetch email analytics
         try {
-          const eaRes = await fetch(`/api/email/analytics/summary?siteId=${encodeURIComponent(selectedAnalyticsSite.id)}&compareToEnd=true&segments=template,device,location`);
+          const eaRes = await authFetch(`/api/email/analytics/summary?siteId=${encodeURIComponent(selectedAnalyticsSite.id)}&compareToEnd=true&segments=template,device,location`);
           const eaJson = await eaRes.json();
           if (eaJson.ok) setEmailAnalytics(eaJson); else setEmailAnalytics(null);
         } catch { setEmailAnalytics(null); }

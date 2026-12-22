@@ -1,65 +1,47 @@
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+import crypto from 'crypto';
 import { adminDb } from '@/lib/firebaseAdmin';
-import { requireAuth } from '@/lib/apiAuth';
+import { changeOrder } from '@/lib/orders';
+import { readJson, requireAdmin } from '@/lib/routeGuard';
 
-export const runtime='nodejs';
-export const dynamic='force-dynamic';
+function hasInternalKey(request) {
+  const expected = process.env.INTERNAL_ADMIN_KEY;
+  const sent = request.headers.get('x-admin-key');
+  if (!expected || !sent) return false;
+  const digest = (value) => crypto.createHash('sha256').update(value).digest();
+  return crypto.timingSafeEqual(digest(sent), digest(expected));
+}
 
-/*
-POST /api/cart/reap-reservations { ttlMinutes?:number, limit?:number }
-Finds orders in pending_payment older than ttl and releases reservations.
-*/
-export async function POST(req){
+// Frees the stock of orders nobody paid for. Run it on a schedule with the
+// x-admin-key header, or as an admin. Body: { ttlMinutes?: 30, limit?: 50 }
+export async function POST(request) {
+  if (!hasInternalKey(request)) {
+    const { response } = await requireAdmin(request);
+    if (response) return response;
+  }
   try {
-    const authRes = await requireAuth(req);
-    if(authRes.error) return Response.json({ ok:false, ...authRes.error }, { status:401 });
-    const adminKey = req.headers.get('x-admin-key');
-    if(!adminKey || adminKey !== process.env.INTERNAL_ADMIN_KEY) return Response.json({ ok:false, errorCode:'FORBIDDEN', message:'Admin key required' }, { status:403 });
-    const { ttlMinutes = 30, limit = 50 } = await req.json().catch(()=>({}));
-    const cutoff = Date.now() - ttlMinutes*60*1000;
-    const usersSnap = await adminDb.collection('users').get();
+    const { ttlMinutes = 30, limit = 50 } = await readJson(request);
+    const cutoff = Date.now() - ttlMinutes * 60 * 1000;
+    const users = await adminDb.collection('users').get();
     let processed = 0;
-    for(const userDoc of usersSnap.docs){
-      if(processed >= limit) break;
-      const ordersCol = userDoc.ref.collection('orders');
-      const qSnap = await ordersCol.where('lifecycleStatus','==','pending_payment').where('createdAt','<', cutoff).limit(limit-processed).get();
-      for(const ord of qSnap.docs){
-        if(processed >= limit) break;
-        const data = ord.data();
-        const items = Array.isArray(data.items)? data.items: [];
-        await adminDb.runTransaction(async (t)=>{
-          const fresh = await t.get(ord.ref);
-          if(!fresh.exists) return;
-          const cur = fresh.data();
-          if(cur.lifecycleStatus !== 'pending_payment' || cur.createdAt >= cutoff) return;
-          for(const line of items){
-            const prodRef = adminDb.collection('products').doc(line.productId);
-            const prodSnap = await t.get(prodRef);
-            if(!prodSnap.exists) continue;
-            const prod = prodSnap.data();
-            if(line.variantId && Array.isArray(prod.variants)) {
-              const variants = prod.variants.map(v => {
-                if(v.id === line.variantId || v.variantId === line.variantId){
-                  const reserved = typeof v.reserved==='number'? v.reserved:0;
-                  return { ...v, reserved: Math.max(0, reserved - line.qty) };
-                }
-                return v;
-              });
-              t.update(prodRef, { variants });
-            } else {
-              const reserved = typeof prod.reserved==='number'? prod.reserved:0;
-              t.update(prodRef, { reserved: Math.max(0, reserved - line.qty) });
-            }
-          }
-          const history = Array.isArray(cur.statusHistory)? [...cur.statusHistory]:[];
-          history.push({ from: cur.lifecycleStatus, to: 'expired', at: Date.now(), note: 'reservation_reaper' });
-          t.update(ord.ref, { lifecycleStatus:'expired', status:'expired', expiredAt: new Date(), statusHistory: history.slice(-200) });
-        });
-        processed++;
+    for (const { id: buyerId, ref } of users.docs) {
+      if (processed >= limit) break;
+      const stale = await ref.collection('orders')
+        .where('lifecycleStatus', '==', 'pending_payment').where('createdAt', '<', cutoff).limit(limit - processed).get();
+      for (const { id } of stale.docs) {
+        const { result } = await changeOrder(buyerId, id, (order) => (
+          order.lifecycleStatus === 'pending_payment'
+            ? { to: 'expired', stock: 'release', note: 'reservation_reaper', fields: { expiredAt: new Date() }, result: { expired: true } }
+            : { result: {} }
+        ));
+        if (result?.expired) processed += 1;
       }
     }
-  return Response.json({ ok:true, processed, cutoff });
-  } catch(e){
+    return Response.json({ ok: true, processed, cutoff });
+  } catch (e) {
     console.error('reap-reservations error', e);
-  return Response.json({ ok:false, errorCode:'REAPER_FAILED', message:e.message || 'Failed' }, { status:500 });
+    return Response.json({ ok: false, errorCode: 'REAPER_FAILED', message: 'Could not clear abandoned orders' }, { status: 500 });
   }
 }

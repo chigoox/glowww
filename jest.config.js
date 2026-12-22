@@ -8,6 +8,7 @@ const createJestConfig = nextJest({ dir: './' });
 const config = {
   testEnvironment: 'node',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  setupFiles: ['<rootDir>/__tests__/support/noNetwork.js'],
   testMatch: [
     '**/__tests__/**/*.test.js'
   ],

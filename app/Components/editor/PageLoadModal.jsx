@@ -1,4 +1,5 @@
 'use client';
+import { authFetch } from '@/lib/authFetch';
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -60,7 +61,7 @@ const PageLoadModal = ({ visible, onCancel, onLoad, mode = 'load' }) => {
       if (selectedType) params.append('type', selectedType);
       if (searchQuery) params.append('searchQuery', searchQuery);
       
-      const response = await fetch(`/api/templates?${params}`);
+      const response = await authFetch(`/api/templates?${params}`);
       const data = await response.json();
       
       if (data.success) {
@@ -86,7 +87,7 @@ const PageLoadModal = ({ visible, onCancel, onLoad, mode = 'load' }) => {
         limit: '50'
       });
       
-      const response = await fetch(`/api/templates?${params}`);
+      const response = await authFetch(`/api/templates?${params}`);
       const data = await response.json();
       
       if (data.success) {
@@ -101,7 +102,7 @@ const PageLoadModal = ({ visible, onCancel, onLoad, mode = 'load' }) => {
     setLoading(true);
     try {
       // Track usage
-      await fetch('/api/templates?action=track-usage', {
+      await authFetch('/api/templates?action=track-usage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
