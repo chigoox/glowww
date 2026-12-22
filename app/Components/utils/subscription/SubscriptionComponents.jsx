@@ -29,7 +29,7 @@ export const SubscriptionBadge = ({ tier, size = 'default' }) => {
       count={
         <div style={{
           background: isPaid ? 'linear-gradient(45deg, #ffd700, #ffed4a)' : '#fa8c16',
-          color: isPaid ? '#000' : '#fff',
+          color: isPaid ? 'var(--text-primary)' : '#fff',
           padding: '2px 8px',
           borderRadius: '12px',
           fontSize: size === 'small' ? '10px' : '12px',
@@ -37,7 +37,7 @@ export const SubscriptionBadge = ({ tier, size = 'default' }) => {
           display: 'flex',
           alignItems: 'center',
           gap: 4,
-          border: isPaid ? '1px solid #ffd700' : 'none',
+          border: isPaid ? '1px solid var(--warning-color)' : 'none',
           boxShadow: isPaid ? '0 2px 8px rgba(255, 215, 0, 0.3)' : 'none'
         }}>
           {isPaid ? <CrownOutlined /> : null}
@@ -137,7 +137,7 @@ export const StorageUsageCard = ({
         label="Storage"
         used={formatStorageSize(usage.storageUsed)}
         limit={formatStorageSize(limits.maxStorage)}
-        icon={<CloudOutlined style={{ color: '#52c41a' }} />}
+        icon={<CloudOutlined style={{ color: 'var(--success-color)' }} />}
         color="#52c41a"
         showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
@@ -147,7 +147,7 @@ export const StorageUsageCard = ({
         label="Images"
         used={usage.imageCount}
         limit={limits.maxImages}
-        icon={<PictureOutlined style={{ color: '#1890ff' }} />}
+        icon={<PictureOutlined style={{ color: 'var(--link-color)' }} />}
         color="#1890ff"
         showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
@@ -157,7 +157,7 @@ export const StorageUsageCard = ({
         label="Videos"
         used={usage.videoCount}
         limit={limits.maxVideos}
-        icon={<VideoCameraOutlined style={{ color: '#722ed1' }} />}
+        icon={<VideoCameraOutlined style={{ color: 'var(--link-color)' }} />}
         color="#722ed1"
         showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
@@ -167,7 +167,7 @@ export const StorageUsageCard = ({
         label="Websites"
         used={usage.sitesCount}
         limit={limits.maxSites}
-        icon={<GlobalOutlined style={{ color: '#fa8c16' }} />}
+        icon={<GlobalOutlined style={{ color: 'var(--warning-color)' }} />}
         color="#fa8c16"
         showUpgrade={!isPaid}
         onUpgrade={onUpgrade}
@@ -182,8 +182,8 @@ export const StorageUsageCard = ({
             width: '100%', 
             marginTop: 16,
             background: 'linear-gradient(45deg, #ffd700, #ffed4a)',
-            borderColor: '#ffd700',
-            color: '#000',
+            borderColor: 'var(--warning-color)',
+            color: 'var(--text-primary)',
             fontWeight: 'bold'
           }}
         >
@@ -203,10 +203,10 @@ export const UpgradeBenefits = ({ onUpgrade, onCancel }) => {
   return (
     <div style={{ textAlign: 'center' }}>
       <div style={{ fontSize: '48px', marginBottom: 16 }}>
-        <CrownOutlined style={{ color: '#ffd700' }} />
+        <CrownOutlined style={{ color: 'var(--warning-color)' }} />
       </div>
       
-      <Title level={3} style={{ color: '#ffd700', marginBottom: 8 }}>
+      <Title level={3} style={{ color: 'var(--warning-color)', marginBottom: 8 }}>
         Upgrade to Pro
       </Title>
       
@@ -222,11 +222,11 @@ export const UpgradeBenefits = ({ onUpgrade, onCancel }) => {
             gap: 12, 
             marginBottom: 12,
             padding: '8px 16px',
-            background: '#f9f9f9',
+            background: 'var(--bg-secondary)',
             borderRadius: '8px'
           }}>
             <div style={{ 
-              background: '#52c41a', 
+              background: 'var(--success-color)', 
               color: 'white', 
               borderRadius: '50%', 
               width: 20, 
@@ -249,12 +249,12 @@ export const UpgradeBenefits = ({ onUpgrade, onCancel }) => {
         padding: '16px',
         borderRadius: '12px',
         marginBottom: 24,
-        border: '2px solid #ffd700'
+        border: '2px solid var(--warning-color)'
       }}>
-        <Title level={2} style={{ color: '#000', margin: 0 }}>
-          $9.99<Text style={{ fontSize: '16px', color: '#666' }}>/month</Text>
+        <Title level={2} style={{ color: 'var(--text-primary)', margin: 0 }}>
+          $9.99<Text style={{ fontSize: '16px', color: 'var(--text-secondary)' }}>/month</Text>
         </Title>
-        <Text style={{ color: '#000' }}>Everything you need to create amazing websites</Text>
+        <Text style={{ color: 'var(--text-primary)' }}>Everything you need to create amazing websites</Text>
       </div>
       
       <Space style={{ width: '100%' }}>
@@ -269,8 +269,8 @@ export const UpgradeBenefits = ({ onUpgrade, onCancel }) => {
           style={{ 
             flex: 2,
             background: 'linear-gradient(45deg, #ffd700, #ffed4a)',
-            borderColor: '#ffd700',
-            color: '#000',
+            borderColor: 'var(--warning-color)',
+            color: 'var(--text-primary)',
             fontWeight: 'bold',
             fontSize: '16px',
             height: '48px'
@@ -296,7 +296,7 @@ export const LimitationWarning = ({
     <div style={{
       padding: '12px 16px',
       borderRadius: '8px',
-      background: type === 'error' ? '#fff2f0' : '#fffbe6',
+      background: type === 'error' ? 'var(--bg-secondary)' : 'var(--bg-secondary)',
       border: `1px solid ${type === 'error' ? '#ffccc7' : '#ffe58f'}`,
       marginBottom: 16
     }}>
@@ -305,7 +305,7 @@ export const LimitationWarning = ({
         justifyContent: 'space-between', 
         alignItems: 'center' 
       }}>
-        <Text style={{ color: type === 'error' ? '#ff4d4f' : '#d48806' }}>
+        <Text style={{ color: type === 'error' ? 'var(--error-color)' : 'var(--warning-color)' }}>
           {reason}
         </Text>
         {upgradeRequired && (
@@ -316,8 +316,8 @@ export const LimitationWarning = ({
             onClick={onUpgrade}
             style={{
               background: 'linear-gradient(45deg, #ffd700, #ffed4a)',
-              borderColor: '#ffd700',
-              color: '#000'
+              borderColor: 'var(--warning-color)',
+              color: 'var(--text-primary)'
             }}
           >
             Upgrade

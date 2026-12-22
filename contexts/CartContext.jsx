@@ -1,5 +1,5 @@
 'use client';
-import { authFetch } from '@/lib/authFetch';
+import { askServer, authFetch } from '@/lib/authFetch';
 import React, { createContext, useContext, useCallback, useMemo, useRef, useEffect, useState } from 'react';
 import { v4 as uuid } from 'uuid';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -54,9 +54,6 @@ export function CartProvider({ children }) {
   const pendingRemovalsRef = useRef(new Set());
   const [lastValidation, setLastValidation] = useState(null); // stores full validation response
   const [highlightLines, setHighlightLines] = useState(new Set()); // transient highlight keys productId::variantId
-  const [shippingEstimate, setShippingEstimate] = useState(null); // cents
-  const [taxEstimate, setTaxEstimate] = useState(null); // cents
-  const estimateTimerRef = useRef(null);
   const heartbeatTimerRef = useRef(null);
   const [announceQueue, setAnnounceQueue] = useState([]); // accessibility messages
   const [allowedProviders, setAllowedProviders] = useState({ stripe:true, paypal:true });
@@ -379,103 +376,31 @@ export function CartProvider({ children }) {
 
   const [pendingNotice, setPendingNotice] = useState(null); // { type:'validation', data }
 
-  const beginCheckoutStripe = useCallback(async ({ onUrl } = {}) => {
+  // Checks the cart, opens an order and goes to the payment page. Throws with
+  // words for the shopper when it can't.
+  const beginCheckout = useCallback(async () => {
     emitEvent('cart_checkout_clicked', { provider: 'stripe', subtotal, total });
-  const validation = await validateCart();
-    if(!validation.ok) { emitEvent('cart_checkout_blocked', { provider:'stripe', reason:'validation_failed' }); return; }
-  if(!sellerConnected) { emitEvent('cart_checkout_blocked', { provider:'stripe', reason:'seller_not_connected' }); return; }
-    if(validation.changed) {
-      if(Array.isArray(validation.adjustments)) {
-        validation.adjustments.forEach(adj => emitEvent('cart_inventory_adjustment', { provider:'stripe', ...adj }));
-      }
-      setItems(validation.items.map(v => ({ id: uuid(), productId: v.productId, title: v.title, variantId: v.variantId, image: v.image, price: v.price, qty: v.qty, stock: typeof v.stock === 'number' ? v.stock : undefined, meta: {} })));
-  if(Array.isArray(validation.discounts)) setAppliedCodes(validation.discounts);
-  else if(appliedCodes.length) setAppliedCodes([]);
-      setPendingNotice({ type:'validation', data: validation });
-  // highlight changed lines
-  const keys = new Set();
-  validation.items.forEach(v => keys.add(`${v.productId}::${v.variantId||''}`));
-  setHighlightLines(keys);
-  setTimeout(()=> setHighlightLines(new Set()), 5000);
-      emitEvent('cart_checkout_blocked', { provider:'stripe', reason:'validation_changed', removed: validation.removedItemIds, adjustments: validation.adjustments });
+    const validation = await validateCart();
+    if (!validation.ok) throw new Error('We could not check your cart. Try again in a minute.');
+    if (validation.changed) {
+      validation.adjustments.forEach((adjustment) => emitEvent('cart_inventory_adjustment', { provider: 'stripe', ...adjustment }));
+      setItems(validation.items.map((line) => ({ id: uuid(), productId: line.productId, title: line.title, variantId: line.variantId, image: line.image, price: line.price, qty: line.qty, stock: typeof line.stock === 'number' ? line.stock : undefined, meta: {} })));
+      setAppliedCodes(validation.discounts);
+      setPendingNotice({ type: 'validation', data: validation });
+      setHighlightLines(new Set(validation.items.map((line) => `${line.productId}::${line.variantId || ''}`)));
+      setTimeout(() => setHighlightLines(new Set()), 5000);
       return;
     }
     try {
-  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId, siteId: siteScope }) });
-      const orderData = await orderRes.json();
-      if(!orderRes.ok || !orderData.ok) throw new Error(orderData.error || 'Order creation failed');
-      emitEvent('order_created', { provider:'stripe', orderId: orderData.orderId, total: orderData.total });
-      const res = await authFetch('/api/stripe/cart-checkout', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta: { orderId: orderData.orderId } })
-      });
-      const data = await res.json();
-      if (res.ok && data.url) { if (onUrl) onUrl(data.url); else window.location.href = data.url; }
-      else throw new Error(data.error || 'Stripe checkout failed');
-    } catch (e) {
-      console.error(e); emitEvent('cart_checkout_error', { provider: 'stripe', message: e.message });
+      const order = await askServer('POST', '/api/cart/create-order', { userId, sellerUserId, items: validation.items, discounts: appliedCodes.map((applied) => ({ code: applied.code })), currency, siteId: siteScope });
+      emitEvent('order_created', { provider: 'stripe', orderId: order.orderId, total: order.total });
+      const { url } = await askServer('POST', '/api/stripe/cart-checkout', { meta: { orderId: order.orderId } });
+      window.location.href = url;
+    } catch (error) {
+      emitEvent('cart_checkout_error', { provider: 'stripe', message: error.message });
+      throw error;
     }
-  }, [items, currency, appliedCodes, subtotal, total, emitEvent, validateCart, userId, sellerConnected, sellerUserId, siteScope]);
-
-  const beginCheckoutPaypal = useCallback(async () => {
-    emitEvent('cart_checkout_clicked', { provider: 'paypal', subtotal, total });
-  const validation = await validateCart();
-    if(!validation.ok) { emitEvent('cart_checkout_blocked', { provider:'paypal', reason:'validation_failed' }); return; }
-  if(!sellerConnected) { emitEvent('cart_checkout_blocked', { provider:'paypal', reason:'seller_not_connected' }); return; }
-    if(validation.changed) {
-      if(Array.isArray(validation.adjustments)) {
-        validation.adjustments.forEach(adj => emitEvent('cart_inventory_adjustment', { provider:'paypal', ...adj }));
-      }
-      setItems(validation.items.map(v => ({ id: uuid(), productId: v.productId, title: v.title, variantId: v.variantId, image: v.image, price: v.price, qty: v.qty, stock: typeof v.stock === 'number' ? v.stock : undefined, meta: {} })));
-  if(Array.isArray(validation.discounts)) setAppliedCodes(validation.discounts); else if(appliedCodes.length) setAppliedCodes([]);
-      setPendingNotice({ type:'validation', data: validation });
-  const keys = new Set();
-  validation.items.forEach(v => keys.add(`${v.productId}::${v.variantId||''}`));
-  setHighlightLines(keys);
-  setTimeout(()=> setHighlightLines(new Set()), 5000);
-      emitEvent('cart_checkout_blocked', { provider:'paypal', reason:'validation_changed', removed: validation.removedItemIds, adjustments: validation.adjustments });
-      return;
-    }
-    try {
-      // Create internal order first (transactional stock decrement already done in stripe path)
-  const orderRes = await authFetch('/api/cart/create-order', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ userId, items: validation.items, discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId, siteId: siteScope }) });
-      const orderData = await orderRes.json();
-      if(!orderRes.ok || !orderData.ok) throw new Error(orderData.error || 'Order creation failed');
-      emitEvent('order_created', { provider:'paypal', orderId: orderData.orderId, total: orderData.total });
-      const src = validation.items; // authoritative
-  const res = await authFetch('/api/paypal/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: orderData.orderId, items: src.map(i => ({ name: i.title, unit_amount: i.price, qty: i.qty })), discounts: appliedCodes.map(c => ({ code: c.code })), currency, sellerUserId, siteId: siteScope }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'PayPal order failed');
-      console.log('PayPal order stub created', data);
-    } catch (e) {
-      console.error(e); emitEvent('cart_checkout_error', { provider: 'paypal', message: e.message });
-    }
-  }, [items, appliedCodes, currency, subtotal, total, emitEvent, validateCart, sellerConnected, sellerUserId, siteScope]);
-
-  // Shipping & tax estimate (debounced + hashed to prevent duplicate server calls)
-  const lastEstimateHashRef = useRef('');
-  useEffect(()=>{
-    if(estimateTimerRef.current) clearTimeout(estimateTimerRef.current);
-    if(!items.length) { setShippingEstimate(0); setTaxEstimate(0); lastEstimateHashRef.current=''; return; }
-    const totalWeight = items.reduce((w,i)=> w + (typeof i.weight==='number'? (i.weight * i.qty):0), 0);
-    const taxCodes = Array.from(new Set(items.map(i=> i.taxCode).filter(Boolean)));
-    const payload = { subtotal, discountAmount, currency, totalWeight, taxCodes };
-    const hash = (()=>{ try { return btoa(JSON.stringify(payload)).slice(-32); } catch { return JSON.stringify(payload); } })();
-    if(hash === lastEstimateHashRef.current) return; // no change -> skip scheduling
-    const baseDelay = 800; // slightly longer to batch rapid edits
-    estimateTimerRef.current = setTimeout(async ()=>{
-      try {
-        const res = await fetch('/api/cart/estimate', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
-        const data = await res.json();
-        if(res.ok && data.ok) {
-          lastEstimateHashRef.current = hash;
-          setShippingEstimate(data.shipping || 0);
-          setTaxEstimate(data.tax || 0);
-          emitEvent('cart_estimate_updated', { shipping: data.shipping, tax: data.tax });
-        }
-      } catch {}
-    }, baseDelay);
-    return ()=>{ if(estimateTimerRef.current) clearTimeout(estimateTimerRef.current); };
-  }, [items, subtotal, discountAmount, appliedCodes, currency, emitEvent]);
+  }, [currency, appliedCodes, subtotal, total, emitEvent, validateCart, userId, sellerUserId, siteScope]);
 
   // Helper function to check if we're on a published page
   const isOnPublishedPage = () => {
@@ -680,12 +605,11 @@ export function CartProvider({ children }) {
     items, addItem, updateQty, removeItem, reAddLineItem, clearCart,
     subtotal, discountAmount, total, formatMoney,
   appliedCodes, applyCode, removeCode, loadingDiscounts,
-    crossSellItems, crossSellLoading, beginCheckoutStripe, beginCheckoutPaypal, validateCart,
+    crossSellItems, crossSellLoading, beginCheckout, validateCart,
     currency, setCurrency, setSiteScope,
     pendingNotice, acknowledgeNotice: () => setPendingNotice(null),
   config: persistedConfig,
   lastValidation,
-  shippingEstimate, taxEstimate,
   highlightLines,
   liveMessage,
   allowedProviders,

@@ -285,14 +285,14 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
                   key={template.id}
                   style={{
                     backgroundImage: template.thumbnail ? `url(${template.thumbnail})` : 'none',
-                    backgroundColor: template.thumbnail ? 'transparent' : '#f0f0f0',
+                    backgroundColor: template.thumbnail ? 'transparent' : 'var(--bg-tertiary)',
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
                     borderRadius: '4px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#8c8c8c',
+                    color: 'var(--text-muted)',
                     fontSize: '12px'
                   }}
                 >
@@ -383,15 +383,15 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
               <Text strong ellipsis style={{ flex: 1, marginRight: 8 }}>
                 {collection.name}
               </Text>
-              {isTrending && <FireOutlined style={{ color: '#ff4d4f' }} />}
-              {isSeasonal && <GiftOutlined style={{ color: '#faad14' }} />}
+              {isTrending && <FireOutlined style={{ color: 'var(--error-color)' }} />}
+              {isSeasonal && <GiftOutlined style={{ color: 'var(--warning-color)' }} />}
             </div>
           }
           description={
             <div>
               <Paragraph 
                 ellipsis={{ rows: 2 }} 
-                style={{ marginBottom: 8, fontSize: '12px', color: '#666' }}
+                style={{ marginBottom: 8, fontSize: '12px', color: 'var(--text-secondary)' }}
               >
                 {collection.description}
               </Paragraph>
@@ -411,11 +411,11 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
                 {isBundle && (
                   <div style={{ textAlign: 'right' }}>
                     <div>
-                      <Text delete style={{ fontSize: '11px', color: '#999' }}>
+                      <Text delete style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                         ${collection.metadata?.originalPrice?.toFixed(2)}
                       </Text>
                     </div>
-                    <Text strong style={{ color: '#52c41a', fontSize: '14px' }}>
+                    <Text strong style={{ color: 'var(--success-color)', fontSize: '14px' }}>
                       ${collection.metadata?.bundlePrice?.toFixed(2)}
                     </Text>
                   </div>
@@ -452,7 +452,7 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
       <Card 
         title={
           <Space>
-            <StarOutlined style={{ color: '#faad14' }} />
+            <StarOutlined style={{ color: 'var(--warning-color)' }} />
             <span>Featured Collections</span>
           </Space>
         }
@@ -637,7 +637,7 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
                           style={{ 
                             height: 80, 
                             backgroundImage: template.thumbnail ? `url(${template.thumbnail})` : 'none',
-                            backgroundColor: '#f0f0f0',
+                            backgroundColor: 'var(--bg-tertiary)',
                             backgroundSize: 'cover',
                             backgroundPosition: 'center'
                           }} 
@@ -707,7 +707,7 @@ const TemplateCollections = ({ embedded = false, selectedCategory = null }) => {
                           title="You Save" 
                           value={selectedCollection.metadata.discount} 
                           suffix="%" 
-                          valueStyle={{ color: '#3f8600' }}
+                          valueStyle={{ color: 'var(--success-color)' }}
                         />
                       </Col>
                     </Row>

@@ -1,14 +1,25 @@
 import { AUTH } from '@/Firebase'
 import { onAuthStateChanged } from 'firebase/auth'
-import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { db as DATABASE } from '@/lib/firebase'
-import { Select, InputNumber } from 'antd'
+import { Button, InputNumber, Select, Skeleton } from 'antd'
 import { Search, X } from 'lucide-react'
+import { namesOf } from '@/lib/productForm'
+import { available } from '@/lib/selling'
+import { NO_PICTURE } from '@/lib/shopShelf'
 
-function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData }) {
+// What a row says about stock: a number, or null when the shop does not count it.
+const stockOf = (product) => {
+    const variants = product.hasVariants ? product.variants || [] : [];
+    const counts = (variants.length ? variants : [undefined]).map((variant) => available(product, variant));
+    return counts.includes(null) ? null : counts.reduce((sum, left) => sum + left, 0);
+};
+
+// `onOpen` is given the product to edit.
+function ProductsListAdmin({ onOpen, onAdd }) {
     const [products, setProducts] = useState([])
+    const [loaded, setLoaded] = useState(false)
     // Filters & sorting
     const [search, setSearch] = useState('')
     const [status, setStatus] = useState('all') // all | active | draft
@@ -20,7 +31,6 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
     const [sort, setSort] = useState('newest')  // newest | oldest | name-asc | name-desc | stock-desc | stock-asc | price-asc | price-desc
     const [page, setPage] = useState(1)
     const [pageSize, setPageSize] = useState(20)
-    const router = useRouter();
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(AUTH, async (currentUser) => {
@@ -38,6 +48,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                     return ({ id: d.id, ...i, created: ms });
                 });
                 setProducts(rows);
+                setLoaded(true);
 
                 // Deep-link: if a product id was requested, open it once when available
                 try {
@@ -45,8 +56,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                     if (openId) {
                         const found = rows.find(r => r.id === openId);
                         if (found) {
-                            setSelectedProductData(found);
-                            setWidow('openEdit');
+                            onOpen(found);
                             localStorage.removeItem('admin.product.openId');
                         }
                     }
@@ -55,7 +65,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
             return () => off();
         });
         return () => unsubscribe();
-    }, [router])
+    }, [])
 
     const categories = useMemo(() => {
         const set = new Set()
@@ -66,17 +76,10 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
     const allTags = useMemo(() => {
         const set = new Set()
         products.forEach(p => {
-            const t = p?.metadata?.tags
-            if (Array.isArray(t)) t.forEach(x => typeof x === 'string' && set.add(x))
+            namesOf(p?.metadata?.tags).forEach(tag => set.add(tag))
         })
         return Array.from(set)
     }, [products])
-
-    const getStock = (item) => {
-        if (item?.trackQuantity) return Number(item.quantity || 0)
-        const inv = Number(item?.metadata?.inventory)
-        return isNaN(inv) ? 0 : inv
-    }
 
     const getPrice = (item) => {
         const p = item?.price ?? item?.metadata?.price ?? item?.metadata?.amount
@@ -101,14 +104,12 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
         // tags filter (OR match)
         if (Array.isArray(tags) && tags.length > 0) {
             rows = rows.filter(r => {
-                const t = Array.isArray(r?.metadata?.tags) ? r.metadata.tags : []
-                return t.some(x => tags.includes(x))
+                return namesOf(r?.metadata?.tags).some(tag => tags.includes(tag))
             })
         }
         // stock filter
         if (stock !== 'all') rows = rows.filter(r => {
-            const s = getStock(r)
-            return stock === 'in' ? s > 0 : s <= 0
+            return stock === 'in' ? stockOf(r) !== 0 : stockOf(r) === 0
         })
         // price range
         rows = rows.filter(r => {
@@ -132,8 +133,8 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                 case 'oldest': return (a.created || 0) - (b.created || 0)
                 case 'name-asc': return (a.name || '').localeCompare(b.name || '')
                 case 'name-desc': return (b.name || '').localeCompare(a.name || '')
-                case 'stock-asc': return getStock(a) - getStock(b)
-                case 'stock-desc': return getStock(b) - getStock(a)
+                case 'stock-asc': return (stockOf(a) ?? Infinity) - (stockOf(b) ?? Infinity) || 0
+                case 'stock-desc': return (stockOf(b) ?? Infinity) - (stockOf(a) ?? Infinity) || 0
                 case 'price-asc': return getPrice(a) - getPrice(b)
                 case 'price-desc': return getPrice(b) - getPrice(a)
                 case 'newest':
@@ -151,12 +152,22 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
     const end = start + pageSize
     const pageRows = filtered.slice(start, end)
 
+    if (!loaded) return <Skeleton active paragraph={{ rows: 6 }} />
+    if (!products.length) return (
+        <div className='py-12 text-center'>
+            <p className='font-medium'>Nothing in your shop yet</p>
+            <p className='mt-1 mb-4 text-sm text-ink-soft'>Add a product and it shows in the shop on your site.</p>
+            <Button type='primary' onClick={onAdd}>Add product</Button>
+        </div>
+    )
+
     return (
-        <div className='overflow-hidden h-96 sm:left-0 lg:left-0 md:left-2 relative'>
+        <div>
+            <Button type='primary' className='mb-6!' onClick={onAdd}>Add product</Button>
             {/* Toolbar */}
             <div className='mb-2 flex flex-wrap items-center gap-2 justify-between'>
                 <div className='relative w-60 md:w-72'>
-                    <Search size={16} className='absolute left-2 top-1/2 -translate-y-1/2 text-white/60 pointer-events-none' />
+                    <Search size={16} className='absolute left-2 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none' />
                     <input
                         type='text'
                         value={search}
@@ -164,14 +175,14 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                         onKeyDown={(e)=> { if (e.key === 'Escape') setSearch('') }}
                         placeholder='Search products…'
                         aria-label='Search products'
-                        className='w-full h-8 pl-8 pr-8 rounded-md bg-white/5 text-white placeholder-white/50 border border-white/10 hover:border-white/20 focus:outline-none focus:ring-2 focus:ring-blue-400/20 focus:border-blue-400/40 transition'
+                        className='w-full h-8 pl-8 pr-8 rounded-md bg-panel text-ink  border border-line  focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition'
                     />
                     {search && (
                         <button
                             type='button'
                             aria-label='Clear search'
                             onClick={()=> setSearch('')}
-                            className='absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded hover:bg-white/10 text-white/70'
+                            className='absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded hover:bg-sunken text-ink-soft'
                         >
                             <X size={14} />
                         </button>
@@ -183,8 +194,8 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                         value={status}
                         onChange={setStatus}
                         options={[
-                            { label: 'All status', value: 'all' },
-                            { label: 'Active', value: 'active' },
+                            { label: 'Any status', value: 'all' },
+                            { label: 'On sale', value: 'active' },
                             { label: 'Draft', value: 'draft' },
                         ]}
                         className='w-28'
@@ -194,7 +205,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                         value={stock}
                         onChange={setStock}
                         options={[
-                            { label: 'All stock', value: 'all' },
+                            { label: 'Any stock', value: 'all' },
                             { label: 'In stock', value: 'in' },
                             { label: 'Out of stock', value: 'out' },
                         ]}
@@ -216,7 +227,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                         options={allTags.map(t => ({ label: t, value: t }))}
                         className='min-w-[8rem] max-w-[14rem]'
                     />
-                    <div className='flex items-center gap-1 text-white/70'>
+                    <div className='flex items-center gap-1 text-ink-soft'>
                         <span className='text-xs'>Price</span>
                         <InputNumber
                             size='small'
@@ -245,17 +256,17 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                             { label: 'Oldest', value: 'oldest' },
                             { label: 'Name A–Z', value: 'name-asc' },
                             { label: 'Name Z–A', value: 'name-desc' },
-                            { label: 'Stock high→low', value: 'stock-desc' },
-                            { label: 'Stock low→high', value: 'stock-asc' },
-                            { label: 'Price low→high', value: 'price-asc' },
-                            { label: 'Price high→low', value: 'price-desc' },
+                            { label: 'Most stock', value: 'stock-desc' },
+                            { label: 'Least stock', value: 'stock-asc' },
+                            { label: 'Lowest price', value: 'price-asc' },
+                            { label: 'Highest price', value: 'price-desc' },
                         ]}
                         className='w-40'
                     />
                     <button
                         type='button'
                         onClick={() => { setSearch(''); setStatus('all'); setStock('all'); setCategory('all'); setTags([]); setPriceMin(); setPriceMax(); setSort('newest'); setPage(1); }}
-                        className='h-7 px-3 rounded-md text-xs bg-white/5 hover:bg-white/10 text-white/80 border border-white/10'
+                        className='h-7 px-3 rounded-md text-xs bg-panel hover:bg-sunken text-ink-soft border border-line'
                         aria-label='Clear all filters'
                     >
                         Clear
@@ -263,71 +274,57 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                 </div>
             </div>
 
-            <div className='h-[calc(24rem-2.5rem)] overflow-y-auto hidescroll pr-1'>
+            <div>
             {pageRows.map(item => {
-                                const active = item.active
-                                const name = item.name
-                                const inventory = item?.trackQuantity ? (item.quantity || 0) : (item?.metadata?.inventory)
-                                const variantThumb = Array.isArray(item.variants) && item.variants.find(v => v?.image)?.image
-                                const image = variantThumb || item.images?.[0] || 'https://plus.unsplash.com/premium_photo-1677249227771-43a86c13eb76?q=80&w=1287&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D'
-                                const variants = Array.isArray(item.variants) ? item.variants : []
-                                const variantCount = variants.length
-                                const variantPreview = variantCount ? variants.slice(0, 2).map(v => v.title || 'Variant').join(' · ') : null
-                                const price = getPrice(item)
-                                const currency = item?.currency || 'USD'
-                                const priceDisplay = price > 0 ? formatMoney(price, currency) : null
+                const variants = item.hasVariants ? item.variants || [] : []
+                const image = variants.find(v => v?.image)?.image || item.images?.[0] || NO_PICTURE
+                const left = stockOf(item)
+                const price = getPrice(item)
 
                 return (
                     <button
                         key={item.id}
-                        onClick={() => { setWidow('openEdit'); setSelectedProductData(item) }}
-                        className='group grid grid-cols-[1fr_auto_auto] items-center mt-2 w-full text-left bg-white/5 hover:bg-white/10 border border-white/10 rounded px-3 py-2 transition'
+                        type='button'
+                        onClick={() => onOpen(item)}
+                        className='grid grid-cols-[1fr_auto_auto] items-center mt-2 w-full text-left bg-panel hover:bg-sunken border border-line rounded-lg px-3 py-2 transition focus-visible:outline-2 focus-visible:outline-accent'
                     >
-                        <div className='PRODUCT flex items-center gap-3 min-w-0'>
-                            <img className='rounded-full object-cover h-12 w-12 ring-1 ring-white/20' src={image} alt="" />
+                        <div className='flex items-center gap-3 min-w-0'>
+                            <img className='rounded-lg object-cover h-12 w-12 border border-line' src={image} alt='' />
                             <div className='flex flex-col min-w-0'>
-                                <p className='font-medium truncate'>{name}</p>
-                                {variantCount > 0 && (
-                                    <span className='text-xs text-white/70 truncate'>{variantCount} variants{variantPreview ? ` — ${variantPreview}` : ''}</span>
+                                <p className='font-medium truncate'>{item.name}</p>
+                                {variants.length > 0 && (
+                                    <span className='text-xs text-ink-soft truncate'>
+                                        {variants.slice(0, 2).map(v => v.title || 'Variant').join(', ')}
+                                        {variants.length > 2 ? ` and ${variants.length - 2} more` : ''}
+                                    </span>
                                 )}
-                                <div className='flex gap-2 mt-1'>
-                                    {item.trackQuantity && (
-                                        <span className='text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 ring-1 ring-blue-400/30'>Tracked</span>
-                                    )}
-                                    {item.requiresShipping && (
-                                        <span className='text-[10px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-300 ring-1 ring-green-400/30'>Ships</span>
-                                    )}
-                                    {variantCount > 0 && (
-                                        <span className='text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 ring-1 ring-purple-400/30'>Variants</span>
-                                    )}
-                                </div>
                             </div>
                         </div>
-                        <div className='STATUS h-full w-fit pl-3'>
-                            <span className={`inline-flex items-center justify-center rounded-full h-7 px-3 text-xs font-medium ${active ? 'bg-green-500/20 text-green-300 ring-1 ring-green-400/30' : 'bg-white/10 text-white/70 ring-1 ring-white/20'}`}>
-                                {active ? 'Active' : 'Draft'}
+                        <div className='pl-3'>
+                            <span className={`inline-flex items-center justify-center rounded-full h-7 px-3 text-xs font-medium border ${item.active ? 'text-good border-good/40' : 'text-ink-soft border-line'}`}>
+                                {item.active ? 'On sale' : 'Draft'}
                             </span>
                         </div>
-                        <div className='INVENTOR h-full w-32 text-right text-white/80 text-sm'>
-                            <div>{Number(inventory || 0)} in stock</div>
-                            {priceDisplay && <div className='text-xs text-white/60 mt-0.5'>{priceDisplay}</div>}
+                        <div className='w-28 text-right text-sm'>
+                            <div>{price > 0 ? formatMoney(price, item.currency || 'USD') : 'No price'}</div>
+                            <div className={`text-xs mt-0.5 ${left === 0 ? 'text-bad' : 'text-ink-soft'}`}>
+                                {left === null ? 'Stock not counted' : left === 0 ? 'Sold out' : `${left} in stock`}
+                            </div>
                         </div>
                     </button>
                 )
             })}
             {filtered.length === 0 && (
-                <div className='mt-8 text-center text-white/60 text-sm'>No products match your filters.</div>
+                <div className='mt-8 text-center text-ink-soft text-sm'>No products match your filters.</div>
             )}
             </div>
 
             {/* Pagination footer */}
-            <div className='mt-2 flex items-center justify-between text-xs text-white/70'>
+            <div className='mt-2 flex items-center justify-between text-xs text-ink-soft'>
                 <div>
                     {total > 0 ? (
                         <span>Showing {Math.min(total, start + 1)}–{Math.min(total, end)} of {total}</span>
-                    ) : (
-                        <span>Showing 0 of 0</span>
-                    )}
+                    ) : null}
                 </div>
                 <div className='flex items-center gap-2'>
                     <Select
@@ -341,7 +338,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                         type='button'
                         onClick={() => setPage(p => Math.max(1, p - 1))}
                         disabled={currentPage <= 1}
-                        className='h-7 px-3 rounded-md bg-white/5 enabled:hover:bg-white/10 disabled:opacity-40 border border-white/10'
+                        className='h-7 px-3 rounded-md bg-panel enabled:hover:bg-sunken disabled:opacity-40 border border-line'
                     >
                         Prev
                     </button>
@@ -350,7 +347,7 @@ function ProductsListAdmin({ sortBy, window, setWidow, setSelectedProductData })
                         type='button'
                         onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                         disabled={currentPage >= totalPages}
-                        className='h-7 px-3 rounded-md bg-white/5 enabled:hover:bg-white/10 disabled:opacity-40 border border-white/10'
+                        className='h-7 px-3 rounded-md bg-panel enabled:hover:bg-sunken disabled:opacity-40 border border-line'
                     >
                         Next
                     </button>

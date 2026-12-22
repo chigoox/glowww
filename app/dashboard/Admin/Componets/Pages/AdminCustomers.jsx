@@ -85,13 +85,13 @@ export default function AdminCustomers() {
         <div className='flex items-center gap-2'>
           <div className='relative w-64'>
             <input
-              className='w-full h-8 pl-3 pr-8 rounded-md bg-white/5 text-black placeholder-black/50  border-black/10 focus:outline-none focus:ring-2 focus:ring-blue-400/20'
+              className='w-full h-8 pl-3 pr-8 rounded-md border border-line bg-panel text-ink focus:outline-none focus:ring-2 focus:ring-accent'
               placeholder='Search customers…'
               value={search}
               onChange={(e)=> setSearch(e.target.value)}
               onKeyDown={(e)=>{ if (e.key === 'Enter') fetchCustomers({ email: e.currentTarget.value || undefined }); }}
             />
-            <button className='absolute right-1 top-1 text-xs px-2 py-1 rounded hover:bg-white/10' onClick={()=> fetchCustomers({ email: search || undefined })}>
+            <button className='absolute right-1 top-1 text-xs px-2 py-1 rounded hover:bg-sunken' onClick={()=> fetchCustomers({ email: search || undefined })}>
               <ReloadOutlined />
             </button>
           </div>

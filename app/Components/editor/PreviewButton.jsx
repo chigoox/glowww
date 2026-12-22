@@ -136,7 +136,7 @@ const PreviewButton = () => {
         size="small"
         type="text"
         onClick={handlePreviewClick}
-        className="flex items-center space-x-1 hover:bg-green-50 hover:text-green-600 transition-colors"
+        className="flex items-center space-x-1 hover:bg-good/12 hover:text-good transition-colors"
       >
         <span className="text-xs hidden sm:inline ml-1">Preview</span>
       </Button>

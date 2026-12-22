@@ -64,7 +64,6 @@ export const Uploader = ({ setFiles, defualt }) => {
         <div className='rounded border-dotted p-2 border-2'>
             <h1 className='text-center font- text-xs'>Accepts images, videos, or 3D models</h1>
             <Upload
-                action="https://run.mocky.io/v3/435e224c-44fb-4773-9faf-380c5e6a2188"
                 listType="picture-card"
                 fileList={fileList}
                 onPreview={handlePreview}

@@ -228,7 +228,7 @@ const SmartTemplateRecommendations = ({
         <Text type="secondary">{template.downloadCount || 0} downloads</Text>,
         <Button
           type="text"
-          icon={favorites.has(template.id) ? <HeartFilled style={{ color: '#ff4d4f' }} /> : <HeartOutlined />}
+          icon={favorites.has(template.id) ? <HeartFilled style={{ color: 'var(--error-color)' }} /> : <HeartOutlined />}
           onClick={(e) => handleToggleFavorite(template, e)}
         />
       ]}
@@ -500,7 +500,7 @@ const SmartTemplateRecommendations = ({
                 </Text>
               </div>
               <Button
-                icon={favorites.has(previewModal.template.id) ? <HeartFilled style={{ color: '#ff4d4f' }} /> : <HeartOutlined />}
+                icon={favorites.has(previewModal.template.id) ? <HeartFilled style={{ color: 'var(--error-color)' }} /> : <HeartOutlined />}
                 onClick={(e) => handleToggleFavorite(previewModal.template, e)}
               >
                 {favorites.has(previewModal.template.id) ? 'Favorited' : 'Add to Favorites'}

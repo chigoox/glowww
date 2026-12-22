@@ -83,7 +83,7 @@ export default function TopPropsManager({ open, onClose }) {
       children: (
         <div style={{ paddingTop: 8, display: 'grid', gridTemplateColumns: '280px 1fr', gap: 12, minHeight: 420 }}>
           {/* Left: components list */}
-          <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, padding: 8 }}>
+          <div style={{ border: '1px solid var(--border-color)', borderRadius: 6, padding: 8 }}>
             <Input size="small" allowClear placeholder="Search components…" value={filter} onChange={(e)=>setFilter(e.target.value)} style={{ marginBottom: 8 }} />
             <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {filtered.map(it => {
@@ -103,11 +103,11 @@ export default function TopPropsManager({ open, onClose }) {
                   </Button>
                 );
               })}
-              {filtered.length === 0 && <div style={{ color:'#999', fontSize:12, padding: 8 }}>No components with user props</div>}
+              {filtered.length === 0 && <div style={{ color:'var(--text-muted)', fontSize:12, padding: 8 }}>No components with user props</div>}
             </div>
           </div>
           {/* Right: compact tree distinct from style menu manager */}
-          <div style={{ border: '1px solid #e5e5e5', borderRadius: 6, padding: 12, background:'#fff', minHeight: 420 }}>
+          <div style={{ border: '1px solid var(--border-color)', borderRadius: 6, padding: 12, background:'var(--panel-bg)', minHeight: 420 }}>
             <div style={{ marginBottom: 8 }}>
               <Alert
                 type="info"
@@ -126,7 +126,7 @@ export default function TopPropsManager({ open, onClose }) {
             {selectedComponentId ? (
               <CompactPropsTree nodeId={selectedComponentId} viewerNodeId={selectedNodeId} />
             ) : (
-              <div style={{ color:'#999', fontSize:12 }}>Select a component to view its props</div>
+              <div style={{ color:'var(--text-muted)', fontSize:12 }}>Select a component to view its props</div>
             )}
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function TopPropsManager({ open, onClose }) {
       ),
       children: (
         <div style={{ paddingTop: 8, display: 'flex', flexDirection: 'row', gap: 12, minHeight: 420 }}>
-          <div style={{ flex: 1, border: '1px solid #e5e5e5', borderRadius: 6, padding: 12, background:'#fff', minHeight: 420 }}>
+          <div style={{ flex: 1, border: '1px solid var(--border-color)', borderRadius: 6, padding: 12, background:'var(--panel-bg)', minHeight: 420 }}>
             <CompactPropsTree nodeId={'ROOT'} forceLocalRoot />
           </div>
         </div>
@@ -156,7 +156,7 @@ export default function TopPropsManager({ open, onClose }) {
       ),
       children: (
         <div style={{ paddingTop: 8, display: 'flex', flexDirection: 'row', gap: 12, minHeight: 420 }}>
-          <div style={{ flex: 1, border: '1px solid #e5e5e5', borderRadius: 6, padding: 12, background:'#fff', minHeight: 420 }}>
+          <div style={{ flex: 1, border: '1px solid var(--border-color)', borderRadius: 6, padding: 12, background:'var(--panel-bg)', minHeight: 420 }}>
             <CompactPropsTree nodeId={'ROOT'} />
           </div>
         </div>
@@ -446,7 +446,7 @@ function CompactPropsTree({ nodeId, forceLocalRoot = false, viewerNodeId = null 
     return (
       <div style={{ marginBottom: 6 }}>
         <div
-          style={{ display:'flex', alignItems:'center', gap:8, padding:'6px 8px', background: isRoot?'transparent':'#fafafa', border: isRoot?'none':'1px solid #eee', borderRadius:6, marginLeft: depth*16 }}
+          style={{ display:'flex', alignItems:'center', gap:8, padding:'6px 8px', background: isRoot?'transparent':'var(--bg-secondary)', border: isRoot?'none':'1px solid var(--border-color)', borderRadius:6, marginLeft: depth*16 }}
           onDoubleClick={() => { expandToPath(path); openDetails(path); }}
         >
           {isContainer ? <Button size="small" type="text" onClick={()=>toggle(path)} style={{ width: 22 }}>{open?'-':'+'}</Button> : <span style={{ width: 22 }} />}
@@ -458,7 +458,7 @@ function CompactPropsTree({ nodeId, forceLocalRoot = false, viewerNodeId = null 
               <Tag color="geekblue" style={{ margin:0 }}>Alias</Tag>
             </Tooltip>
           )}
-      {hasExpression && <Tooltip title="Computed"><FunctionOutlined style={{ color:'#1677ff' }} /></Tooltip>}
+      {hasExpression && <Tooltip title="Computed"><FunctionOutlined style={{ color:'var(--link-color)' }} /></Tooltip>}
           {!isContainer && (
             <>
               {isAlias ? (

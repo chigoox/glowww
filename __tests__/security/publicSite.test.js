@@ -115,9 +115,17 @@ describe('what a shopper is offered', () => {
     await db.doc('stripe_connect/ann').set({ accountId: 'acct_1' });
     await db.doc('users/ann/sites/both').set(site({ paymentProviders: { stripe: true, paypal: false } }));
     expect(await offered('both')).toEqual({ connected: true, accepts: { stripe: true, paypal: false } });
-    expect(await offered('live')).toEqual({ connected: true, accepts: { stripe: true, paypal: true } });
+    expect(await offered('live')).toEqual({ connected: true, accepts: { stripe: true, paypal: false } });
     expect(await offered('draft')).toEqual({ connected: true, accepts: { stripe: false, paypal: false } });
     expect(await offered('nowhere')).toEqual({ connected: true, accepts: { stripe: false, paypal: false } });
+  });
+
+  it('is card payments for a seller who never touched the switch', async () => {
+    await db.doc('stripe_connect/ann').set({ accountId: 'acct_1' });
+    await db.doc('users/ann/sites/fresh').set(site({}));
+    await db.doc('users/ann/sites/off').set(site({ paymentProviders: { stripe: false } }));
+    expect((await offered('fresh')).accepts.stripe).toBe(true);
+    expect((await offered('off')).accepts.stripe).toBe(false);
   });
 
   it('is nothing until the seller can be paid', async () => {

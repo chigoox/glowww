@@ -3,7 +3,6 @@
 import { Element, useEditor } from "@craftjs/core";
 import { Button as ButtonAD, Typography, Drawer, Space, Tooltip } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { ThemedContainer } from "../theme/ThemedContainer";
 import { Box } from "../user/Layout/Box";
 import { FlexBox } from "../user/Layout/FlexBox";
 import { GridBox } from "../user/Layout/GridBox";
@@ -289,7 +288,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
           >
             <div
               ref={component.ref}
-              className={`w-12 h-12 p-0 rounded-xl transition-all flex items-center justify-center toolbox-component ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${armedComponent===component.name ? 'ring-2 ring-blue-500' : ''}`}
+              className={`w-12 h-12 p-0 rounded-xl transition-all flex items-center justify-center toolbox-component ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${armedComponent===component.name ? 'ring-2 ring-accent' : ''}`}
               style={{ 
                 userSelect: 'none',
                 background: armedComponent===component.name ? 'var(--accent-color)' : 'var(--panel-bg)',
@@ -363,7 +362,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
       {/* Figma-style bottom center toolbar */}
       {!activeDrawer && (
         <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
-          <ThemedContainer data-editor-toolbox-floating variant="panel" className="rounded-2xl shadow-lg p-2">
+          <div data-editor-toolbox-floating className="rounded-2xl border border-line bg-panel p-2 text-ink shadow-lg">
             <div className="flex items-center gap-1">
               {sections.map((section) => (
                 <Tooltip
@@ -403,14 +402,14 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
                 </Tooltip>
               ))}
             </div>
-          </ThemedContainer>
+          </div>
         </div>
       )}
 
        {/* Quick Section Switcher (when drawer is open) */}
         {activeDrawer && (
           <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
-            <ThemedContainer data-editor-toolbox-floating variant="panel" className="rounded-2xl shadow-lg p-2">
+            <div data-editor-toolbox-floating className="rounded-2xl border border-line bg-panel p-2 text-ink shadow-lg">
               <div className="flex items-center gap-1">
                 {sections.map((section) => (
                   <Tooltip
@@ -449,7 +448,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
                   </Tooltip>
                 ))}
               </div>
-            </ThemedContainer>
+            </div>
           </div>
         )}
 

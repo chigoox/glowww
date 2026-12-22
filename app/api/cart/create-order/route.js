@@ -89,6 +89,6 @@ export async function POST(request) {
     return Response.json({ ok: true, ...result });
   } catch (error) {
     console.error('create-order error', error);
-    return Response.json({ ok: false, errorCode: 'CREATE_ORDER_FAILED', message: 'Order creation failed', error: 'Order creation failed' }, { status: 500 });
+    return Response.json({ ok: false, errorCode: 'CREATE_ORDER_FAILED', message: 'We could not start your order. Try again in a minute.', error: 'We could not start your order. Try again in a minute.' }, { status: 500 });
   }
 }

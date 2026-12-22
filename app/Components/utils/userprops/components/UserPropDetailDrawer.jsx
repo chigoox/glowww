@@ -296,7 +296,7 @@ function DiffPreview({ path, getPathDiff }) {
   const diff = getPathDiff(path);
   if (!diff.length) return <Typography.Text type="secondary">No previous snapshot</Typography.Text>;
   return (
-    <pre className="text-xs overflow-auto max-h-64 p-2 rounded border" style={{background:'#1e1e1e',color:'#ddd'}}>
+    <pre className="text-xs overflow-auto max-h-64 p-2 rounded border" style={{background:'var(--bg-secondary)',color:'#ddd'}}>
       {diff.map((d,i)=>{
         const color = d.type==='added'? '#4caf50' : d.type==='removed'? '#f44336' : '#888';
         const prefix = d.type==='added'? '+ ' : d.type==='removed'? '- ' : '  ';

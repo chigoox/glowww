@@ -7,11 +7,11 @@ import { isUserAdmin } from '../../lib/subscriptions';
 import { Toolbox } from '../Components/editor/ToolBox';
 import { TopBar } from '../Components/editor/TopBar';
 import EditorSettingsModal from '../Components/ui/EditorSettingsModal';
-import { EditorSettingsProvider } from '../Components/utils/context/EditorSettingsContext';
 
 import { Editor, Element, Frame, useEditor } from "@craftjs/core";
 import { Box } from '../Components/user/Layout/Box';
 import { StyleMenu } from '../Components/editor/StyleMenu';
+import SiteCanvas from '../Components/theme/SiteCanvas';
 import { FlexBox } from '../Components/user/Layout/FlexBox';
 import { Text } from '../Components/user/Text/Text';
 import { GridBox } from '../Components/user/Layout/GridBox';
@@ -121,7 +121,7 @@ useEffect(() => {
 }, []);
 
   return (
-    <div className="h-screen overflow-hidden bg-gray-50">
+    <div className="h-screen overflow-hidden bg-soft">
       {/* Top Bar */}
       <div className="fixed top-0 left-0 right-0 z-50">
         <TopBar />
@@ -132,7 +132,7 @@ useEffect(() => {
         
         {/* Left Sidebar - Toolbox */}
         {enabled && (
-          <div className={`${activeDrawer? 'w-64' : 'w-64'} bg-white border-r border-gray-200 shadow-sm flex-shrink-0 h-full flex flex-col`}>
+          <div className={`${activeDrawer? 'w-64' : 'w-64'} bg-panel border-r border-line shadow-sm flex-shrink-0 h-full flex flex-col`}>
               <Toolbox 
                 activeDrawer={activeDrawer}
                 setActiveDrawer={setActiveDrawer}
@@ -148,10 +148,11 @@ useEffect(() => {
         {/* Main Editor Area */}
         <div className="flex-1 flex">
         {/* Canvas Area */}
-          <div className="flex-1 p-4 overflow-auto bg-gray-100">
+          <div className="flex-1 p-4 overflow-auto bg-soft">
             <div className="w-full max-w-none">
               {/* Apply forced viewport width when a breakpoint is selected */}
               <EditorViewportFrame>
+                <SiteCanvas>
                 <Frame className="w-full min-h-[900px] pb-8">
                 <Element 
                   is={Root} 
@@ -167,18 +168,19 @@ useEffect(() => {
                   {/* Canvas content goes here */}
                 </Element>
                 </Frame>
+                </SiteCanvas>
               </EditorViewportFrame>
             </div>
           </div>
 
           {/* Right Sidebar - Style Menu */}
           {enabled && (
-            <div className="w-80 bg-white border-l border-gray-200 shadow-sm min-w-48 flex-shrink-0">
+            <div className="w-80 bg-panel border-l border-line shadow-sm min-w-48 flex-shrink-0">
               {/* Style Menu Toggle */}
-              <div className="p-2 border-b border-gray-200 bg-gray-50">
+              <div className="p-2 border-b border-line bg-soft">
                 <button
                   onClick={() => setUseFigmaStyle(!useFigmaStyle)}
-                  className="w-full px-3 py-1 text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 rounded transition-colors"
+                  className="w-full px-3 py-1 text-xs bg-accent-soft hover:bg-accent-soft text-link rounded transition-colors"
                   title="Toggle between Classic and Figma-style menu"
                 >
                   {useFigmaStyle ? '🎨 Figma Style' : '📋 Classic Style'}
@@ -251,10 +253,10 @@ export default function App() {
   // Show loading state while checking authentication and admin status
   if (loading || checkingAdmin) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-50">
+      <div className="h-screen flex items-center justify-center bg-soft">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-gray-600">Verifying admin access...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent mx-auto mb-4"></div>
+          <p className="text-ink-soft">Verifying admin access...</p>
         </div>
       </div>
     );
@@ -263,14 +265,14 @@ export default function App() {
   // Don't render the editor if user is not admin
   if (!user || !isAdmin) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-50">
+      <div className="h-screen flex items-center justify-center bg-soft">
         <div className="text-center">
-          <div className="text-red-500 text-6xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">Access Denied</h1>
-          <p className="text-gray-600 mb-4">This area is restricted to administrators only.</p>
+          <div className="text-bad text-6xl mb-4">🔒</div>
+          <h1 className="text-2xl font-bold text-ink mb-2">Access Denied</h1>
+          <p className="text-ink-soft mb-4">This area is restricted to administrators only.</p>
           <button 
             onClick={() => router.push('/dashboard')}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+            className="px-4 py-2 bg-accent text-white rounded hover:brightness-110 transition-colors"
           >
             Return to Dashboard
           </button>
@@ -284,14 +286,12 @@ export default function App() {
       Box, FlexBox, GridBox, Text, Image, Button, Link, FormInputDropArea,Root,
       Paragraph, Video, ShopFlexBox, ShopText, ShopImage, FormInput, Form, Carousel, NavBar, NavItem
     }}> 
-      <EditorSettingsProvider>
         <MultiSelectProvider>
           <SelectDropProvider>
             <EditorLayout />
             <SelectDropToggle />
           </SelectDropProvider>
         </MultiSelectProvider>
-      </EditorSettingsProvider>
     </Editor>
   );
 }
@@ -341,7 +341,7 @@ function SelectDropToggle() {
         onClick={() => setSelectDropMode(!selectDropMode)}
         aria-label={selectDropMode ? 'Disable tap to place mode' : 'Enable tap to place mode'}
         style={commonStyle}
-        className={`shadow-lg flex items-center justify-center border transition-all text-[11px] font-medium ${selectDropMode ? 'bg-blue-600 text-white border-blue-500' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}`}
+        className={`shadow-lg flex items-center justify-center border transition-all text-[11px] font-medium ${selectDropMode ? 'bg-accent text-white border-accent' : 'bg-panel text-ink-soft border-line hover:bg-sunken'}`}
         title="Toggle Select & Drop Mode"
       >
         {selectDropMode ? <SelectOutlined className="text-base" /> : <DragOutlined className="text-base" />}

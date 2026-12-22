@@ -1,85 +1,43 @@
 import { NextResponse } from 'next/server';
+import { adminDb } from '@/lib/firebaseAdmin';
 import { requireAdmin } from '@/lib/routeGuard';
 
+// Each service, the settings it cannot work without, and what stops when they are missing.
+const SERVICES = [
+  ['Email', ['POSTMARK_TOKEN_PLATFORM_TRANS', 'POSTMARK_TOKEN_SITES_TRANS'], 'No email can be sent'],
+  ['Email delivery reports', ['POSTMARK_WEBHOOK_SECRET'], 'Bounces and opens are not recorded'],
+  ['Payments', ['STRIPE_SECRET_KEY'], 'Nobody can pay'],
+  ['Payment updates', ['STRIPE_WEBHOOK_SECRET'], 'Orders and plans do not update after payment'],
+  ['Visitor numbers', ['GA_SA_CLIENT_EMAIL', 'GA_SA_PRIVATE_KEY', 'GA_PROPERTY_ID'], 'Visits are not shown'],
+  ['AI writing', ['OPENAI_API_KEY'], 'Pages cannot be written by AI']
+];
+
 export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+  return NextResponse.json({
+    ok: true,
+    health: {
+      timestamp: new Date().toISOString(),
+      services: [await database(), ...SERVICES.map(configured)]
+    }
+  });
+}
+
+async function database() {
+  const start = Date.now();
   try {
-    const { response } = await requireAdmin(request);
-    if (response) return response;
-
-    // Get system health metrics
-    const health = await getSystemHealth();
-
-    return NextResponse.json({
-      ok: true,
-      health
-    });
-
+    await adminDb.collection('health').limit(1).get();
+    return { name: 'Database', status: 'ready', detail: `Answered in ${Date.now() - start} ms` };
   } catch (error) {
-    console.error('Error fetching system health:', error);
-    return NextResponse.json({ 
-      error: 'Failed to fetch system health',
-      details: error.message 
-    }, { status: 500 });
+    console.error('The database did not answer:', error);
+    return { name: 'Database', status: 'down', detail: 'Did not answer' };
   }
 }
 
-async function getSystemHealth() {
-  try {
-    const health = {
-      timestamp: new Date().toISOString(),
-      serverPerformance: 0,
-      databaseHealth: 0,
-      emailService: 0,
-      cpuUsage: 0,
-      memoryUsage: 0,
-      storageUsage: 0,
-      bandwidthUsage: 0
-    };
-
-    // Test server performance (response time)
-    const startTime = Date.now();
-    await new Promise(resolve => setTimeout(resolve, 1)); // Minimal delay
-    const responseTime = Date.now() - startTime;
-    health.serverPerformance = Math.max(90, 100 - Math.floor(responseTime / 10));
-
-    // Test database connectivity
-    try {
-      // Simple database ping - you could implement actual Firebase connection test
-      health.databaseHealth = 98; // Mock healthy status
-    } catch (dbError) {
-      health.databaseHealth = 50;
-    }
-
-    // Test email service
-    try {
-      // You could implement actual email service health check here
-      health.emailService = 97; // Mock healthy status
-    } catch (emailError) {
-      health.emailService = 60;
-    }
-
-    // Mock system resource usage (in production, you'd get actual metrics)
-    health.cpuUsage = Math.floor(Math.random() * 30) + 30; // 30-60%
-    health.memoryUsage = Math.floor(Math.random() * 40) + 50; // 50-90%
-    health.storageUsage = Math.floor(Math.random() * 20) + 20; // 20-40%
-    health.bandwidthUsage = Math.floor(Math.random() * 25) + 25; // 25-50%
-
-    return health;
-
-  } catch (error) {
-    console.error('Error calculating system health:', error);
-    
-    // Return basic health data if there's an error
-    return {
-      timestamp: new Date().toISOString(),
-      serverPerformance: 85,
-      databaseHealth: 90,
-      emailService: 88,
-      cpuUsage: 45,
-      memoryUsage: 67,
-      storageUsage: 23,
-      bandwidthUsage: 34,
-      error: error.message
-    };
-  }
+function configured([name, settings, without]) {
+  const missing = settings.filter((setting) => !process.env[setting]);
+  return missing.length
+    ? { name, status: 'not set up', detail: `${without}. Missing: ${missing.join(', ')}` }
+    : { name, status: 'ready', detail: 'Set up' };
 }

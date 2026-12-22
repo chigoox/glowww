@@ -13,7 +13,6 @@ import {
   Tag,
   Statistic,
   Divider,
-  ConfigProvider,
   theme
 } from 'antd';
 import {
@@ -34,43 +33,19 @@ const { Title, Text, Paragraph } = Typography;
 
 export default function TemplatePage() {
   const { user } = useAuth();
-  const [isDark, setIsDark] = useState(false);
   const { token } = theme.useToken();
 
-  // Sync with global theme classes
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const root = document.documentElement;
-    const update = () => setIsDark(root.classList.contains('dark-theme'));
-    update();
-    const obs = new MutationObserver(update);
-    obs.observe(root, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
-    return () => obs.disconnect();
-  }, []);
-
   return (
-    <ConfigProvider
-      theme={{
-        algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-        token: {
-          colorText: 'var(--text-primary)',
-          colorTextSecondary: 'var(--text-secondary)',
-          colorBgLayout: 'var(--bg-primary)',
-          colorBgContainer: 'var(--panel-bg)',
-          colorBorder: 'var(--border-color)',
-          borderRadius: 12
-        }
-      }}
-    >
+    <>
       <Layout style={{ minHeight: '100vh', background: 'var(--bg-primary)' }}>
         {/* Header */}
         <Header style={{ 
-          background: 'white', 
+          background: 'var(--panel-bg)', 
           padding: '0 24px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid #f0f0f0',
+          borderBottom: '1px solid var(--border-color)',
           boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
           position: 'sticky',
           top: 0,
@@ -170,7 +145,7 @@ export default function TemplatePage() {
           </div>
 
           {/* Features Section */}
-          <div style={{ padding: '80px 24px', background: 'white' }}>
+          <div style={{ padding: '80px 24px', background: 'var(--panel-bg)' }}>
             <div style={{ maxWidth: 1200, margin: '0 auto' }}>
               <div style={{ textAlign: 'center', marginBottom: 60 }}>
                 <Title level={2}>Why Choose Our Templates?</Title>
@@ -270,7 +245,7 @@ export default function TemplatePage() {
 
           {/* Smart Recommendations Section */}
           {user && (
-            <div style={{ padding: '60px 24px', background: '#fafafa' }}>
+            <div style={{ padding: '60px 24px', background: 'var(--bg-secondary)' }}>
               <div style={{ maxWidth: 1200, margin: '0 auto' }}>
                 <div style={{ textAlign: 'center', marginBottom: 40 }}>
                   <Title level={2}>Recommended for You</Title>
@@ -338,9 +313,9 @@ export default function TemplatePage() {
                   type="primary"
                   size="large"
                   style={{
-                    background: 'white',
+                    background: 'var(--panel-bg)',
                     borderColor: 'white',
-                    color: '#667eea'
+                    color: 'var(--link-color)'
                   }}
                   onClick={() => window.location.href = user ? '/dashboard' : '/login'}
                 >
@@ -361,6 +336,6 @@ export default function TemplatePage() {
           </Text>
         </Footer>
       </Layout>
-    </ConfigProvider>
+    </>
   );
 }

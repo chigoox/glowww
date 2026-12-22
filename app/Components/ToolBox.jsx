@@ -286,7 +286,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
           >
             <div
               ref={component.ref}
-              className={`w-12 h-12 p-0 border rounded-xl transition-all group flex items-center justify-center toolbox-component ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${armedComponent===component.name ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'}`}
+              className={`w-12 h-12 p-0 border rounded-xl transition-all group flex items-center justify-center toolbox-component ${selectMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${armedComponent===component.name ? 'border-accent bg-accent text-white' : 'border-line bg-panel hover:border-line hover:bg-sunken'}`}
               style={{ userSelect: 'none' }}
               data-component={component.name}
               onClick={() => {
@@ -295,7 +295,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
                 }
               }}
             >
-              <div className="text-lg text-gray-600 group-hover:text-gray-800 transition-colors">
+              <div className="text-lg text-ink-soft group-hover:text-ink transition-colors">
                 {component.icon}
               </div>
             </div>
@@ -303,13 +303,13 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
         ))}
         
         {/* Close button */}
-        <div className="ml-2 pl-2 border-l border-gray-200">
+        <div className="ml-2 pl-2 border-l border-line">
           <ButtonAD
             type="text"
             size="small"
             icon={<CloseOutlined />}
             onClick={closeDrawer}
-            className="text-gray-400 hover:text-gray-600 !p-0 !min-w-0 !w-8 !h-8 flex items-center justify-center rounded-lg hover:bg-gray-100"
+            className="text-ink-faint hover:text-ink-soft !p-0 !min-w-0 !w-8 !h-8 flex items-center justify-center rounded-lg hover:bg-sunken"
             style={{ fontSize: '12px' }}
           />
         </div>
@@ -322,7 +322,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
       {/* Figma-style bottom center toolbar */}
       {!activeDrawer && (
         <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
-          <div data-editor-toolbox-floating className="bg-white border border-gray-200 rounded-2xl shadow-lg p-2">
+          <div data-editor-toolbox-floating className="bg-panel border border-line rounded-2xl shadow-lg p-2">
             <div className="flex items-center gap-1">
               {sections.map((section) => (
                 <Tooltip
@@ -335,13 +335,13 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
                     type={activeDrawer === section.id ? "primary" : "text"}
                     className={`w-12 h-12 p-0 flex items-center justify-center transition-all rounded-xl border ${
                       activeDrawer === section.id 
-                        ? 'border-blue-500 bg-blue-500 shadow-sm' 
-                        : 'border-transparent hover:border-gray-300 hover:bg-gray-50'
+                        ? 'border-accent bg-accent shadow-sm' 
+                        : 'border-transparent hover:border-line hover:bg-sunken'
                     }`} 
                     onClick={() => activeDrawer === section.id ? closeDrawer() : openDrawer(section.id)}
                   >
                     <div className={`text-lg ${
-                      activeDrawer === section.id ? 'text-white' : 'text-gray-600'
+                      activeDrawer === section.id ? 'text-white' : 'text-ink-soft'
                     }`}>
                       {section.icon}
                     </div>
@@ -356,7 +356,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
        {/* Quick Section Switcher (when drawer is open) */}
         {activeDrawer && (
           <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
-            <div data-editor-toolbox-floating className="bg-white border border-gray-200 rounded-2xl shadow-lg p-2">
+            <div data-editor-toolbox-floating className="bg-panel border border-line rounded-2xl shadow-lg p-2">
               <div className="flex items-center gap-1">
                 {sections.map((section) => (
                   <Tooltip
@@ -370,13 +370,13 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
                       size="small"
                       className={`w-10 h-10 p-0 flex items-center justify-center !min-w-0 rounded-xl transition-all ${
                         activeDrawer === section.id 
-                          ? 'bg-blue-500 border-blue-500' 
-                          : 'hover:bg-gray-50'
+                          ? 'bg-accent border-accent' 
+                          : 'hover:bg-sunken'
                       }`}
                       onClick={() => switchDrawer(section.id)}
                     >
                       <div className={`text-sm ${
-                        activeDrawer === section.id ? 'text-white' : 'text-gray-600'
+                        activeDrawer === section.id ? 'text-white' : 'text-ink-soft'
                       }`}>
                         {section.icon}
                       </div>
@@ -411,9 +411,9 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
           body: {
             height: '64px',
             padding: '8px 16px',
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--panel-bg)',
             borderRadius: '32px',
-            border: '1px solid #e5e7eb',
+            border: '1px solid var(--border-color)',
             display: 'flex',
             alignItems: 'center'
           },

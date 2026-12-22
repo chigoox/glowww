@@ -3,16 +3,21 @@ export const dynamic = 'force-dynamic';
 
 import { adminDb } from '@/lib/firebaseAdmin';
 import Stripe from 'stripe';
+import { namesOf, plainText, unpriced } from '@/lib/productForm';
 import { isDocId, readJson, refuse, requireUser } from '@/lib/routeGuard';
+import { productNotSaved } from '@/lib/stripeFailure';
 
 export async function POST(request) {
   try {
     const body = await readJson(request);
     const { user, response } = await requireUser(request);
     if (response) return response;
-    // Who sells it, when it was added and what it is in Stripe are not up for editing.
-    const { id, userId: _seller, created: _created, stripeProductId: _stripeId, stripeDefaultPriceId: _priceId, ...productData } = body.productData || {};
+    // Who sells it, when it was added, what it is in Stripe and the stock held
+    // for unpaid orders are not up for editing.
+    const { id, userId: _seller, created: _created, reserved: _reserved, stripeProductId: _stripeId, stripeDefaultPriceId: _priceId, ...productData } = body.productData || {};
     if (!isDocId(id)) return refuse('BAD_REQUEST', 'Missing productData.id');
+    const priceless = unpriced(productData);
+    if (priceless) return refuse('BAD_REQUEST', `Set a price for "${priceless.title}"`);
 
     const stripeKey = process.env.STRIPE_SECRET_KEY;
     if (!stripeKey) {
@@ -28,6 +33,12 @@ export async function POST(request) {
     const existing = docSnap.data() || {};
     if (existing.userId !== user.uid) return refuse('FORBIDDEN_PRODUCT', 'This product belongs to another shop');
     const stripeProductId = existing.stripeProductId;
+    if (Array.isArray(productData.variants)) {
+      const held = new Map((existing.variants || []).map((variant) => [variant.id, variant.reserved]));
+      productData.variants = productData.variants.map(({ reserved: _held, ...variant }) => (
+        held.get(variant.id) === undefined ? variant : { ...variant, reserved: held.get(variant.id) }
+      ));
+    }
 
     // Upsert Stripe product
     let stripeProduct = null;
@@ -38,7 +49,7 @@ export async function POST(request) {
     const metadata = {
       userId: user.uid,
       category: productData?.metadata?.category || '',
-      tags: productData?.metadata?.tags || '',
+      tags: namesOf(productData?.metadata?.tags).join(', ').slice(0, 500),
       hasVariants: String(!!productData?.hasVariants),
       sku: productData?.sku || '',
       barcode: productData?.barcode || '',
@@ -47,7 +58,7 @@ export async function POST(request) {
       stripeProduct = await stripe.products.update(stripeProductId, {
         name: productData.name || 'Untitled product',
         active: !!productData.active,
-        description: productData.description || '',
+        description: plainText(productData.description),
         images,
         metadata,
       });
@@ -55,7 +66,7 @@ export async function POST(request) {
       stripeProduct = await stripe.products.create({
         name: productData.name || 'Untitled product',
         active: !!productData.active,
-        description: productData.description || '',
+        description: plainText(productData.description) || undefined,
         images,
         metadata,
       });
@@ -155,6 +166,6 @@ export async function POST(request) {
 
     return new Response(JSON.stringify({ success: true, id, stripeProductId: stripeProduct.id, stripeDefaultPriceId }), { status: 200 });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message || 'Update failed' }), { status: 500 });
+    return productNotSaved(e);
   }
 }

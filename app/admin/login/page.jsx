@@ -161,7 +161,7 @@ export default function AdminLoginPage() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <LockOutlined style={{ fontSize: '48px', color: '#1677ff', marginBottom: '16px' }} />
+          <LockOutlined style={{ fontSize: '48px', color: 'var(--link-color)', marginBottom: '16px' }} />
           <Title level={2} style={{ margin: 0 }}>Platform Admin</Title>
           <Text type="secondary">Sign in to access admin dashboard</Text>
         </div>

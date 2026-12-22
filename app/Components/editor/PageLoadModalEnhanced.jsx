@@ -267,8 +267,8 @@ const PageLoadModalEnhanced = ({ visible, onCancel, onLoad, mode = 'load' }) => 
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: '#f5f5f5',
-              color: '#999'
+              backgroundColor: 'var(--bg-secondary)',
+              color: 'var(--text-muted)'
             }}>
               <FileTextOutlined style={{ fontSize: 48 }} />
             </div>

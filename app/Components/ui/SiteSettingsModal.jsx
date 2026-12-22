@@ -425,7 +425,6 @@ const SiteSettingsModal = ({
                     <PaymentProvidersSettings
                       userId={user?.uid}
                       siteId={site?.id}
-                      onSaved={() => message.success('Payment providers updated')}
                     />
                   </Card>
 

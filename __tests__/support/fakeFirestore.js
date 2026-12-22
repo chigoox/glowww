@@ -92,6 +92,7 @@ export function createFakeFirestore(seed = {}) {
       records.set(path, options?.merge ? mergeInto(clone(records.get(path) || {}), next) : next);
     },
     update: async (data) => {
+      if (!Object.keys(data).length) throw new Error('At least one field must be updated.');
       if (!records.has(path)) throw new Error(`No document to update: ${path}`);
       const next = clone(records.get(path));
       for (const [field, value] of Object.entries(clone(data))) {

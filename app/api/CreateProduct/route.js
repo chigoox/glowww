@@ -4,7 +4,9 @@ export const dynamic = 'force-dynamic';
 import admin from 'firebase-admin';
 import { adminDb } from '@/lib/firebaseAdmin';
 import Stripe from 'stripe';
-import { readJson, requireUser } from '@/lib/routeGuard';
+import { namesOf, plainText, unpriced } from '@/lib/productForm';
+import { readJson, refuse, requireUser } from '@/lib/routeGuard';
+import { productNotSaved } from '@/lib/stripeFailure';
 
 export async function POST(request) {
   try {
@@ -14,6 +16,8 @@ export async function POST(request) {
     if (!productData) {
       return new Response(JSON.stringify({ error: 'Missing productData' }), { status: 400 });
     }
+    const priceless = unpriced(productData);
+    if (priceless) return refuse('BAD_REQUEST', `Set a price for "${priceless.title}"`);
     const UID = user.uid;
 
     const stripeKey = process.env.STRIPE_SECRET_KEY;
@@ -30,7 +34,7 @@ export async function POST(request) {
     const metadata = {
       userId: UID,
       category: productData?.metadata?.category || '',
-      tags: productData?.metadata?.tags || '',
+      tags: namesOf(productData?.metadata?.tags).join(', ').slice(0, 500),
       hasVariants: String(!!productData?.hasVariants),
       sku: productData?.sku || '',
       barcode: productData?.barcode || '',
@@ -39,7 +43,7 @@ export async function POST(request) {
     const stripeProduct = await stripe.products.create({
       name: productData.name || 'Untitled product',
       active: !!productData.active,
-      description: productData.description || '',
+      description: plainText(productData.description) || undefined,
       images,
       metadata,
     });
@@ -99,6 +103,6 @@ export async function POST(request) {
     const docRef = await adminDb.collection('products').add(data);
     return new Response(JSON.stringify({ success: true, id: docRef.id, stripeProductId: stripeProduct.id, stripeDefaultPriceId }), { status: 200 });
   } catch (e) {
-    return new Response(JSON.stringify({ error: e.message || 'Create failed' }), { status: 500 });
+    return productNotSaved(e);
   }
 }

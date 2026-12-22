@@ -188,7 +188,7 @@ const URLInputForm = ({ onSelect, onClose, onAddToLibrary }) => {
           style={{
             width: '100%',
             padding: '8px 12px',
-            border: '1px solid #d9d9d9',
+            border: '1px solid var(--border-color)',
             borderRadius: '6px',
             fontSize: '14px',
             userSelect: 'text',
@@ -212,7 +212,7 @@ const URLInputForm = ({ onSelect, onClose, onAddToLibrary }) => {
           style={{
             width: '100%',
             padding: '8px 12px',
-            border: '1px solid #d9d9d9',
+            border: '1px solid var(--border-color)',
             borderRadius: '6px',
             fontSize: '14px',
             userSelect: 'text',
@@ -234,7 +234,7 @@ const URLInputForm = ({ onSelect, onClose, onAddToLibrary }) => {
           />
           <span style={{ fontWeight: 500, userSelect: 'text' }}>Save to Library</span>
         </label>
-        <div style={{ fontSize: '12px', color: '#666', marginLeft: 20, marginTop: 4, userSelect: 'text' }}>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginLeft: 20, marginTop: 4, userSelect: 'text' }}>
           When enabled, this media will be saved to your uploads for reuse in future projects
         </div>
       </div>
@@ -707,7 +707,7 @@ const MediaLibrary = ({
       title={
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ userSelect: 'text' }}>{title}</span>
-          <div style={{ fontSize: '12px', color: '#666', textAlign: 'right', userSelect: 'text' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'right', userSelect: 'text' }}>
             {loadingSubscription ? (
               <div>Loading subscription...</div>
             ) : subscription ? (
@@ -736,7 +736,7 @@ const MediaLibrary = ({
                 <div style={{ 
                   width: 120, 
                   height: 4, 
-                  backgroundColor: '#f0f0f0', 
+                  backgroundColor: 'var(--bg-tertiary)', 
                   borderRadius: 2, 
                   marginTop: 2,
                   overflow: 'hidden'
@@ -744,7 +744,7 @@ const MediaLibrary = ({
                   <div style={{ 
                     width: `${storageInfo.percentage}%`, 
                     height: '100%', 
-                    backgroundColor: storageInfo.isNearLimit ? '#ff4d4f' : '#52c41a',
+                    backgroundColor: storageInfo.isNearLimit ? 'var(--error-color)' : 'var(--success-color)',
                     transition: 'width 0.3s'
                   }} />
                 </div>
@@ -752,7 +752,7 @@ const MediaLibrary = ({
                   Images: {subscription.usage.imageCount}/{subscription.limits.maxImages === -1 ? '∞' : subscription.limits.maxImages} • 
                   Videos: {subscription.usage.videoCount}/{subscription.limits.maxVideos === -1 ? '∞' : subscription.limits.maxVideos}
                   {subscription.tier === SUBSCRIPTION_TIERS.ADMIN && (
-                    <div style={{ color: '#722ed1', marginTop: 2, userSelect: 'text' }}>
+                    <div style={{ color: 'var(--link-color)', marginTop: 2, userSelect: 'text' }}>
                       👑 Admin - Unlimited Access
                     </div>
                   )}
@@ -858,10 +858,10 @@ const MediaLibrary = ({
                 <div style={{ 
                   marginBottom: 24, 
                   padding: 16, 
-                  border: '2px dashed #d9d9d9', 
+                  border: '2px dashed var(--border-color)', 
                   borderRadius: 8,
                   textAlign: 'center',
-                  backgroundColor: '#fafafa'
+                  backgroundColor: 'var(--bg-secondary)'
                 }}>
                   <Upload {...uploadProps} disabled={uploading}>
                     <AntButton 
@@ -872,18 +872,18 @@ const MediaLibrary = ({
                       {uploading ? 'Uploading...' : 'Upload Images'}
                     </AntButton>
                   </Upload>
-                  <div style={{ marginTop: 8, color: '#666', fontSize: '12px', userSelect: 'text' }}>
+                  <div style={{ marginTop: 8, color: 'var(--text-secondary)', fontSize: '12px', userSelect: 'text' }}>
                     Supports: JPG, PNG, GIF, WebP • 
                     {subscription ? `Max size: ${formatStorageSize(subscription.limits.maxImageSize)}` : 'Max size: 2MB'} • 
                     Multiple files allowed • Images will be compressed for optimal storage
                     {subscription && subscription.tier === SUBSCRIPTION_TIERS.FREE && (
-                      <div style={{ color: '#1890ff', marginTop: 4, userSelect: 'text' }}>
+                      <div style={{ color: 'var(--link-color)', marginTop: 4, userSelect: 'text' }}>
                         ⭐ Upgrade to Pro for larger files and unlimited uploads!
                       </div>
                     )}
                   </div>
                   {uploading && (
-                    <div style={{ marginTop: 8, color: '#1890ff', fontSize: '12px', userSelect: 'text' }}>
+                    <div style={{ marginTop: 8, color: 'var(--link-color)', fontSize: '12px', userSelect: 'text' }}>
                       Processing file... Please wait.
                     </div>
                   )}
@@ -923,7 +923,7 @@ const MediaLibrary = ({
                           }}>
                             {image.isFromURL && (
                               <div style={{
-                                backgroundColor: '#1890ff',
+                                backgroundColor: 'var(--accent-color)',
                                 color: 'white',
                                 fontSize: '10px',
                                 padding: '2px 6px',
@@ -950,7 +950,7 @@ const MediaLibrary = ({
                           <div style={{ padding: 8, fontSize: 12, textAlign: 'center', userSelect: 'text' }}>
                             <div style={{ userSelect: 'text' }}>{image.name.length > 20 ? image.name.substring(0, 20) + '...' : image.name}</div>
                             {image.isFromURL && (
-                              <div style={{ color: '#1890ff', fontSize: '10px', marginTop: 2, userSelect: 'text' }}>
+                              <div style={{ color: 'var(--link-color)', fontSize: '10px', marginTop: 2, userSelect: 'text' }}>
                                 From URL
                               </div>
                             )}
@@ -1008,10 +1008,10 @@ const MediaLibrary = ({
                 <div style={{ 
                   marginBottom: 24, 
                   padding: 16, 
-                  border: '2px dashed #d9d9d9', 
+                  border: '2px dashed var(--border-color)', 
                   borderRadius: 8,
                   textAlign: 'center',
-                  backgroundColor: '#fafafa'
+                  backgroundColor: 'var(--bg-secondary)'
                 }}>
                   <Upload {...uploadProps} disabled={uploading}>
                     <AntButton 
@@ -1022,18 +1022,18 @@ const MediaLibrary = ({
                       {uploading ? 'Uploading...' : 'Upload Videos'}
                     </AntButton>
                   </Upload>
-                  <div style={{ marginTop: 8, color: '#666', fontSize: '12px', userSelect: 'text' }}>
+                  <div style={{ marginTop: 8, color: 'var(--text-secondary)', fontSize: '12px', userSelect: 'text' }}>
                     Supports: MP4, WebM, MOV, AVI • 
                     {subscription ? `Max size: ${formatStorageSize(subscription.limits.maxVideoSize)}` : 'Max size: 10MB'} • 
                     Multiple files allowed
                     {subscription && subscription.tier === SUBSCRIPTION_TIERS.FREE && (
-                      <div style={{ color: '#1890ff', marginTop: 4, userSelect: 'text' }}>
+                      <div style={{ color: 'var(--link-color)', marginTop: 4, userSelect: 'text' }}>
                         ⭐ Upgrade to Pro for larger files and unlimited uploads!
                       </div>
                     )}
                   </div>
                   {uploading && (
-                    <div style={{ marginTop: 8, color: '#1890ff', fontSize: '12px', userSelect: 'text' }}>
+                    <div style={{ marginTop: 8, color: 'var(--link-color)', fontSize: '12px', userSelect: 'text' }}>
                       Processing video... This may take a moment for larger files.
                     </div>
                   )}
@@ -1070,12 +1070,12 @@ const MediaLibrary = ({
                               <div style={{
                                 width: '100%',
                                 height: 120,
-                                background: '#f0f0f0',
+                                background: 'var(--bg-tertiary)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center'
                               }}>
-                                <VideoCameraOutlined style={{ fontSize: 30, color: '#999' }} />
+                                <VideoCameraOutlined style={{ fontSize: 30, color: 'var(--text-muted)' }} />
                               </div>
                             )}
                             <PlayCircleOutlined 
@@ -1099,7 +1099,7 @@ const MediaLibrary = ({
                           }}>
                             {video.isFromURL && (
                               <div style={{
-                                backgroundColor: '#1890ff',
+                                backgroundColor: 'var(--accent-color)',
                                 color: 'white',
                                 fontSize: '10px',
                                 padding: '2px 6px',
@@ -1125,7 +1125,7 @@ const MediaLibrary = ({
                           </div>
                           <div style={{ padding: 8, fontSize: 12, textAlign: 'center', userSelect: 'text' }}>
                             <div style={{ userSelect: 'text' }}>{video.name.length > 25 ? video.name.substring(0, 25) + '...' : video.name}</div>
-                            <div style={{ color: '#999', fontSize: '10px', userSelect: 'text' }}>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '10px', userSelect: 'text' }}>
                               {video.isFromURL ? 'From URL' : `${(video.size / 1024 / 1024).toFixed(1)} MB`}
                             </div>
                           </div>
@@ -1201,9 +1201,9 @@ const MediaLibrary = ({
                 <div style={{ 
                   marginTop: 24, 
                   padding: 16, 
-                  backgroundColor: '#f6f8fa', 
+                  backgroundColor: 'var(--bg-secondary)', 
                   borderRadius: 6,
-                  borderLeft: '4px solid #1890ff'
+                  borderLeft: '4px solid var(--accent-color)'
                 }}>
                   <div style={{ fontWeight: 500, marginBottom: 8, userSelect: 'text' }}>Quick Test:</div>
                   <div style={{ display: 'flex', gap: 8 }}>

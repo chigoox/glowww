@@ -93,7 +93,7 @@ const TemplatePreview = ({
 
   const getViewportStyles = () => {
     const baseStyles = {
-      border: '1px solid #d9d9d9',
+      border: '1px solid var(--border-color)',
       borderRadius: '6px',
       overflow: 'hidden',
       transition: 'all 0.3s ease'
@@ -118,7 +118,7 @@ const TemplatePreview = ({
         display: 'flex', 
         justifyContent: 'center', 
         padding: '20px',
-        background: '#f5f5f5',
+        background: 'var(--bg-secondary)',
         borderRadius: '8px'
       }}>
         <div style={frameStyles}>
@@ -156,7 +156,7 @@ const TemplatePreview = ({
               margin: 5px 0; 
               border: 1px dashed #ccc; 
               border-radius: 4px;
-              background: #fafafa;
+              background: var(--bg-secondary);
             }
           </style>
         </head>
@@ -211,7 +211,7 @@ const TemplatePreview = ({
           <Col span={12}>
             <div>
               <Text strong>Components: </Text>
-              <Badge count={componentCount} style={{ backgroundColor: '#52c41a' }} />
+              <Badge count={componentCount} style={{ backgroundColor: 'var(--success-color)' }} />
             </div>
           </Col>
           <Col span={12}>
@@ -229,7 +229,7 @@ const TemplatePreview = ({
           <Col span={12}>
             <div>
               <Text strong>Responsive: </Text>
-              <CheckCircleOutlined style={{ color: '#52c41a' }} />
+              <CheckCircleOutlined style={{ color: 'var(--success-color)' }} />
             </div>
           </Col>
         </Row>
@@ -362,13 +362,13 @@ const TemplatePreview = ({
         <Card title="Component Changes" className="mt-4">
           <Row gutter={[16, 16]}>
             <Col span={8}>
-              <Title level={5} style={{ color: '#52c41a' }}>Added</Title>
+              <Title level={5} style={{ color: 'var(--success-color)' }}>Added</Title>
               {comparison.componentsDiff.added.map(component => (
                 <Tag key={component} color="green">{component}</Tag>
               ))}
             </Col>
             <Col span={8}>
-              <Title level={5} style={{ color: '#f5222d' }}>Removed</Title>
+              <Title level={5} style={{ color: 'var(--error-color)' }}>Removed</Title>
               {comparison.componentsDiff.removed.map(component => (
                 <Tag key={component} color="red">{component}</Tag>
               ))}

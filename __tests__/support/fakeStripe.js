@@ -6,7 +6,7 @@ export const stripeState = {};
 
 export function resetStripe(over = {}) {
   Object.assign(stripeState, {
-    calls: [], customers: {}, subscriptions: {}, accounts: {}, prices: {}, sessions: [], oauth: {}, nextId: 1
+    calls: [], customers: {}, subscriptions: {}, accounts: {}, prices: {}, sessions: [], oauth: {}, nextId: 1, down: false, failure: null, movements: []
   }, over);
 }
 resetStripe();
@@ -80,7 +80,13 @@ export default class FakeStripe {
       record('balance.retrieve', options);
       return { available: [{ amount: 1000, currency: 'usd' }], pending: [{ amount: 200, currency: 'usd' }] };
     } };
-    this.balanceTransactions = { list: async () => ({ data: [] }) };
+    this.balanceTransactions = { list: (params, options) => {
+      record('balanceTransactions.list', { ...params, ...options });
+      if (stripeState.down) throw new Error('Stripe is down');
+      if (params.limit > 100) throw Object.assign(new Error('Invalid integer: limit must be 100 or less'), { statusCode: 400 });
+      const data = stripeState.movements.filter(({ created }) => created >= (params.created?.gte || 0));
+      return { autoPagingToArray: async ({ limit }) => data.slice(0, limit) };
+    } };
     this.charges = { list: async () => ({ data: [] }) };
     this.oauth = {
       token: async (params) => { record('oauth.token', params); return stripeState.oauth[params.code]; },
@@ -112,9 +118,10 @@ export default class FakeStripe {
       if (signature !== 'signed-by-stripe') throw new Error('Invalid signature');
       return JSON.parse(body);
     } };
+    const working = () => { if (stripeState.failure) throw stripeState.failure; };
     this.products = {
-      create: async (params) => { record('products.create', params); return { id: id('prod') }; },
-      update: async (key2, params) => { record('products.update', { id: key2, ...params }); return { id: key2 }; }
+      create: async (params) => { working(); record('products.create', params); return { id: id('prod') }; },
+      update: async (key2, params) => { working(); record('products.update', { id: key2, ...params }); return { id: key2 }; }
     };
     this.prices = {
       create: async (params) => { record('prices.create', params); return { id: id('price') }; },

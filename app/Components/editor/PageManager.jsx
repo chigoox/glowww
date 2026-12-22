@@ -692,15 +692,15 @@ const PageManager = () => {
         <div className="flex items-center space-x-2">
           {page.isHome ? <HomeOutlined /> : <FileTextOutlined />}
           <div className="flex flex-col">
-            <span className={page.key === currentPageKey ? 'font-bold text-blue-600' : ''}>
+            <span className={page.key === currentPageKey ? 'font-bold text-link' : ''}>
               {page.title}
             </span>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-ink-faint">
               {page.folderPath ? `app/${page.folderPath}/` : 'app/'}
             </span>
           </div>
           {page.key === currentPageKey && unsavedChanges && (
-            <span className="text-orange-500 text-xs">●</span>
+            <span className="text-warn text-xs">●</span>
           )}
         </div>
         <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1243,7 +1243,7 @@ const PageManager = () => {
                     max={300}
                     className="w-full mt-1"
                   />
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="text-xs text-ink-faint mt-1">
                     Range: 5 seconds to 300 seconds (5 minutes)
                   </div>
                 </div>
@@ -1260,7 +1260,7 @@ const PageManager = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <Text>Add navbar to all pages</Text>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-ink-faint">
                     Automatically adds a navbar as the first component on every page
                   </div>
                 </div>
@@ -1286,7 +1286,7 @@ const PageManager = () => {
                       { label: 'Custom Navbar (Manual Save)', value: 'custom' }
                     ]}
                   />
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="text-xs text-ink-faint mt-1">
                     {globalNavbarSettings.navbarType === 'default' 
                       ? 'Uses a simple default navbar design'
                       : globalNavbarSettings.navbarType === 'auto-sync'
@@ -1396,7 +1396,7 @@ const PageManager = () => {
               type="file"
               accept=".glow,.txt"
               onChange={handlePageFileUpload}
-              className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100"
+              className="block w-full text-sm text-ink-faint file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-good/12 file:text-good hover:file:bg-good/12"
             />
           </div>
           

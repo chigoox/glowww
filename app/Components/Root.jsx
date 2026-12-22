@@ -699,7 +699,7 @@ placeContent,
 
   return (
     <div
-      className={`${false ? 'ring-2 ring-blue-500' : ''} ${false ? 'ring-1 ring-gray-300' : ''} ${className || ''}`}
+      className={`${false ? 'ring-2 ring-accent' : ''} ${false ? 'ring-1 ring-line' : ''} ${className || ''}`}
       ref={(el) => {
         RootRef.current = el;
         setCanvasRef(el); // Initialize snap grid system
@@ -754,11 +754,11 @@ placeContent,
             margin: '10px'
           }}
         >
-          <div className="text-center text-gray-600 p-8">
+          <div className="text-center text-ink-soft p-8">
             <div className="text-8xl mb-6">🎨</div>
-            <div className="text-2xl font-bold mb-3 text-gray-800">Ready to Build!</div>
-            <div className="text-lg mb-4 text-gray-700">Drag components from the toolbox to start creating your page</div>
-            <div className="text-sm text-gray-500 bg-white/80 rounded-lg px-4 py-2 inline-block">
+            <div className="text-2xl font-bold mb-3 text-ink">Ready to Build!</div>
+            <div className="text-lg mb-4 text-ink-soft">Drag components from the toolbox to start creating your page</div>
+            <div className="text-sm text-ink-faint bg-panel rounded-lg px-4 py-2 inline-block">
               This empty canvas is ready for your first component
             </div>
           </div>

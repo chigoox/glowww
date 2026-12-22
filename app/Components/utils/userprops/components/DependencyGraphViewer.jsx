@@ -64,7 +64,7 @@ export default function DependencyGraphViewer({ rootTree, onSelectPath }) {
   const onWheel = (e)=> { e.preventDefault(); const delta = e.deltaY>0? -0.1:0.1; setScale(s=> Math.min(2, Math.max(0.4, +(s+delta).toFixed(2)))); };
 
   return (
-    <div style={{border:'1px solid #eee', borderRadius:6, maxHeight:400, position:'relative'}}
+    <div style={{border:'1px solid var(--border-color)', borderRadius:6, maxHeight:400, position:'relative'}}
          onWheel={onWheel}
          onMouseMove={onMouseMove}
          onMouseLeave={endDrag}
@@ -101,7 +101,7 @@ export default function DependencyGraphViewer({ rootTree, onSelectPath }) {
           );
         })}
       </svg>
-      {graph.hasCycle && <div style={{position:'absolute', bottom:4, left:8, background:'#fff1f0', color:'#d4380d', padding:'2px 6px', borderRadius:4, fontSize:11}}>{t('userprops.graph.cycle')}</div>}
+      {graph.hasCycle && <div style={{position:'absolute', bottom:4, left:8, background:'var(--bg-secondary)', color:'var(--error-color)', padding:'2px 6px', borderRadius:4, fontSize:11}}>{t('userprops.graph.cycle')}</div>}
     </div>
   );
 }

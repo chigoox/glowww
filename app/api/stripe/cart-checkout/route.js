@@ -76,6 +76,6 @@ export async function POST(request) {
     return Response.json({ url: session.url });
   } catch (error) {
     console.error('cart-checkout error', error);
-    return Response.json({ error: 'Checkout failed' }, { status: 500 });
+    return Response.json({ error: 'We could not open the payment page. Try again in a minute.' }, { status: 500 });
   }
 }

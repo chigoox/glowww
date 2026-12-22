@@ -39,6 +39,9 @@ function setUserProperties(ctx) {
   }
 }
 
+// The dashboard's visitor report looks these up on each event.
+const siteDetails = (ctx) => ({ site_id: ctx?.siteId, user_id: ctx?.userUid, site_name: ctx?.siteName });
+
 export function init(ctx) {
   if (initialized) return;
   const w = safeWindow();
@@ -89,7 +92,7 @@ export async function pageView(params = {}, ctx) {
   const title = params.page_title || (w?.document?.title ?? undefined);
   const location = params.page_location || (w?.location?.href ?? undefined);
   const referrer = params.page_referrer || (w?.document?.referrer ?? undefined);
-  const payload = { page_title: title, page_location: location, page_referrer: referrer };
+  const payload = { page_title: title, page_location: location, page_referrer: referrer, ...siteDetails(ctx) };
 
   if (w && w.gtag && GA_ID) {
     setUserProperties(ctx);
@@ -104,6 +107,7 @@ export async function pageView(params = {}, ctx) {
 export async function viewItem(params = {}, ctx) {
   const w = safeWindow();
   const payload = {
+    ...siteDetails(ctx),
     currency: params.currency || 'USD',
     value: params.value || undefined,
     items: [
@@ -126,7 +130,8 @@ export async function viewItem(params = {}, ctx) {
   await fallback('view_item', payload, ctx);
 }
 
-export async function track(eventName, params = {}, ctx) {
+export async function track(eventName, details = {}, ctx) {
+  const params = { ...details, ...siteDetails(ctx) };
   const w = safeWindow();
   if (w && w.gtag && GA_ID) {
     setUserProperties(ctx);

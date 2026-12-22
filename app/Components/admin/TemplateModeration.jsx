@@ -526,7 +526,7 @@ const TemplateModeration = () => {
                     type="text" 
                     icon={<CheckOutlined />} 
                     size="small"
-                    style={{ color: '#52c41a' }}
+                    style={{ color: 'var(--success-color)' }}
                     onClick={() => handleApproveTemplate(record.id)}
                   />
                 </Tooltip>
@@ -535,7 +535,7 @@ const TemplateModeration = () => {
                     type="text" 
                     icon={<CloseOutlined />} 
                     size="small"
-                    style={{ color: '#ff4d4f' }}
+                    style={{ color: 'var(--error-color)' }}
                     onClick={() => Modal.confirm({
                       title: 'Reject Template',
                       content: 'Why are you rejecting this template?',
@@ -552,7 +552,7 @@ const TemplateModeration = () => {
                 type="text" 
                 icon={<StarOutlined />} 
                 size="small"
-                style={{ color: record.featured ? '#faad14' : '#8c8c8c' }}
+                style={{ color: record.featured ? 'var(--warning-color)' : 'var(--text-muted)' }}
                 onClick={() => handleToggleFeatured(record.id, !record.featured)}
               />
             </Tooltip>
@@ -598,7 +598,7 @@ const TemplateModeration = () => {
               title="Pending Review"
               value={marketplaceStats.pendingReview}
               prefix={<ClockCircleOutlined />}
-              valueStyle={{ color: '#faad14' }}
+              valueStyle={{ color: 'var(--warning-color)' }}
             />
           </Card>
         </Col>
@@ -627,7 +627,7 @@ const TemplateModeration = () => {
               title="Featured"
               value={marketplaceStats.featured}
               prefix={<StarOutlined />}
-              valueStyle={{ color: '#722ed1' }}
+              valueStyle={{ color: 'var(--link-color)' }}
             />
           </Card>
         </Col>
@@ -767,7 +767,7 @@ const TemplateModeration = () => {
                 ]}
               >
                 <List.Item.Meta
-                  avatar={<Avatar icon={<FlagOutlined />} style={{ backgroundColor: '#ff4d4f' }} />}
+                  avatar={<Avatar icon={<FlagOutlined />} style={{ backgroundColor: 'var(--error-color)' }} />}
                   title={
                     <Space>
                       <Text strong>{report.reason}</Text>
@@ -808,10 +808,10 @@ const TemplateModeration = () => {
               <Col span={12}>
                 <div 
                   style={{ 
-                    border: '1px solid #d9d9d9', 
+                    border: '1px solid var(--border-color)', 
                     borderRadius: '8px',
                     height: '400px',
-                    background: '#f5f5f5',
+                    background: 'var(--bg-secondary)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'

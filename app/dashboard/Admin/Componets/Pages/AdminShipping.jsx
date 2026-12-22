@@ -55,14 +55,14 @@ export default function AdminShipping({ ownerData }) {
 
   return (
     <div className='p-4 space-y-4'>
-      <div className='text-sm text-gray-700'>
+      <div className='text-sm text-ink-soft'>
         Connect your own Shippo account to use your carriers (FedEx, UPS, USPS, etc.). If no token is set, the platform account is used and a $1 fee applies per label.
       </div>
       {status && (
         <Alert type={status.type} message={status.msg} showIcon />
       )}
       <div className='max-w-xl space-y-2'>
-        <label className='block text-sm font-medium text-gray-700'>Shippo API Token</label>
+        <label className='block text-sm font-medium text-ink-soft'>Shippo API Token</label>
         <Input.Password value={token} onChange={e=>setToken(e.target.value)} placeholder='shippo_live_xxx or shippo_test_xxx' visibilityToggle />
         <div className='flex gap-2'>
           <Button type='primary' onClick={save} loading={loading}>Save</Button>

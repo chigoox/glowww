@@ -1702,7 +1702,7 @@ export const FigmaStyleMenu = ({
               </Row>
             </>
           ) : (
-            <div style={{ padding: '12px 0', color: '#999', fontSize: 11, textAlign: 'center' }}>
+            <div style={{ padding: '12px 0', color: 'var(--text-muted)', fontSize: 11, textAlign: 'center' }}>
               Set display to 'flex' or 'inline-flex' to access flexbox properties
             </div>
           )}
@@ -1763,9 +1763,9 @@ export const FigmaStyleMenu = ({
           <div style={{ 
             marginBottom: 16,
             padding: 12,
-            backgroundColor: '#fafafa',
+            backgroundColor: 'var(--bg-secondary)',
             borderRadius: 6,
-            border: '1px solid #f0f0f0'
+            border: '1px solid var(--border-color)'
           }}>
             <div style={{ 
               display: 'flex', 
@@ -2098,7 +2098,7 @@ export const FigmaStyleMenu = ({
               </Row>
             </>
           ) : (
-            <div style={{ padding: '12px 0', color: '#999', fontSize: 11, textAlign: 'center' }}>
+            <div style={{ padding: '12px 0', color: 'var(--text-muted)', fontSize: 11, textAlign: 'center' }}>
               Set display to 'grid' to access grid properties
             </div>
           )}
@@ -2412,11 +2412,11 @@ export const FigmaStyleMenu = ({
         </div>
         <div style={{ 
           padding: '12px 16px',
-          backgroundColor: '#f8f9fa',
+          backgroundColor: 'var(--bg-secondary)',
           borderRadius: 6,
-          border: '1px solid #e9ecef',
+          border: '1px solid var(--border-color)',
           fontSize: 11,
-          color: '#666'
+          color: 'var(--text-secondary)'
         }}>
           <strong>Tips:</strong>
           <ul style={{ margin: '4px 0 0 16px', paddingLeft: 0 }}>

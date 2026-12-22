@@ -25,16 +25,15 @@ import {
   SettingOutlined,
   AimOutlined,
   EyeOutlined,
-  BgColorsOutlined,
   ThunderboltOutlined,
   BorderOutlined,
   HistoryOutlined,
   ReloadOutlined,
   ExclamationCircleOutlined,
   BulbOutlined,
-  FormatPainterOutlined
 } from '@ant-design/icons';
 import { useEditorSettings } from '../utils/context/EditorSettingsContext';
+import AppearanceSettings from './AppearanceSettings';
 import { snapGridSystem } from '../utils/grid/SnapGridSystem';
 
 const { Text, Title } = Typography;
@@ -98,19 +97,12 @@ const EditorSettingsModal = ({ visible, onClose }) => {
     }
   }, [visible, updateSetting]);
 
-  // Apply selection color to CSS variables when modal opens
-  useEffect(() => {
-    if (visible && settings.visual.selectionColor) {
-      document.documentElement.style.setProperty('--selection-color', settings.visual.selectionColor);
-    }
-  }, [visible, settings.visual.selectionColor]);
-
   const handleReset = () => {
     Modal.confirm({
-      title: 'Reset All Settings',
+      title: 'Reset all settings?',
       icon: <ExclamationCircleOutlined />,
-      content: 'Are you sure you want to reset all editor settings to their default values? This action cannot be undone.',
-      okText: 'Reset',
+      content: 'Every editor setting goes back to how it started. You can’t undo this.',
+      okText: 'Reset all settings',
       okType: 'danger',
       cancelText: 'Cancel',
       onOk: () => {
@@ -125,7 +117,7 @@ const EditorSettingsModal = ({ visible, onClose }) => {
       <Card 
         title={
           <Space>
-            <AimOutlined style={{ color: '#1890ff' }} />
+            <AimOutlined />
             <span>Drop Position Behavior</span>
           </Space>
         }
@@ -181,7 +173,7 @@ const EditorSettingsModal = ({ visible, onClose }) => {
       <Card 
         title={
           <Space>
-            <EyeOutlined style={{ color: '#52c41a' }} />
+            <EyeOutlined />
             <span>Visual Guides & Feedback</span>
           </Space>
         }
@@ -326,7 +318,7 @@ const EditorSettingsModal = ({ visible, onClose }) => {
       <Card 
         title={
           <Space>
-            <BorderOutlined style={{ color: '#722ed1' }} />
+            <BorderOutlined />
             <span>Snap & Alignment</span>
           </Space>
         }
@@ -415,7 +407,7 @@ const EditorSettingsModal = ({ visible, onClose }) => {
       <Card 
         title={
           <Space>
-            <ThunderboltOutlined style={{ color: '#faad14' }} />
+            <ThunderboltOutlined />
             <span>Animations & Transitions</span>
           </Space>
         }
@@ -467,608 +459,13 @@ const EditorSettingsModal = ({ visible, onClose }) => {
     </div>
   );
 
-  // Theme Settings Tab
-  const ThemeTab = () => (
-    <div style={{ padding: '16px 0' }}>
-      <Card 
-        title={
-          <Space>
-            <BulbOutlined style={{ color: '#faad14' }} />
-            <span>Theme & Appearance</span>
-          </Space>
-        }
-        size="small"
-        style={{ marginBottom: 16 }}
-      >
-        <Row gutter={[16, 16]}>
-          <Col span={24}>
-            <Form.Item label="Theme Mode">
-              <Radio.Group
-                value={settings.theme.mode}
-                onChange={(e) => {
-                  const mode = e.target.value;
-                  updateSetting('theme.mode', mode);
-                  // Apply theme immediately and reset custom colors to match theme
-                  applyTheme(mode, true);
-                }}
-                style={{ width: '100%' }}
-              >
-                <Space direction="vertical">
-                  <Radio value="light">
-                    <Space>
-                      <span>☀️ Light Mode</span>
-                      <span style={{ color: '#666', fontSize: '12px' }}>Default bright theme</span>
-                    </Space>
-                  </Radio>
-                  <Radio value="dark">
-                    <Space>
-                      <span>🌙 Dark Mode</span>
-                      <span style={{ color: '#666', fontSize: '12px' }}>Easy on the eyes</span>
-                    </Space>
-                  </Radio>
-                  <Radio value="auto">
-                    <Space>
-                      <span>🔄 Auto</span>
-                      <span style={{ color: '#666', fontSize: '12px' }}>Follow system preference</span>
-                    </Space>
-                  </Radio>
-                </Space>
-              </Radio.Group>
-            </Form.Item>
-          </Col>
-          
-          <Col span={24}>
-            <Divider style={{ margin: '12px 0' }} />
-            <Alert
-              message="Theme Preview"
-              description="Theme changes apply immediately. Dark mode affects the entire editor interface including panels, toolbars, and canvas."
-              type="info"
-              showIcon
-            />
-          </Col>
-        </Row>
-      </Card>
-    </div>
-  );
-
-  // Apply theme function with option to preserve custom colors
-  const applyTheme = (mode, resetCustomColors = false) => {
-    const root = document.documentElement;
-    const body = document.body;
-    
-    if (mode === 'auto') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      mode = prefersDark ? 'dark' : 'light';
-    }
-    
-    if (mode === 'dark') {
-      root.classList.add('dark-theme');
-      root.classList.remove('light-theme');
-      body.classList.add('dark-theme');
-      body.classList.remove('light-theme');
-      
-      // Apply dark mode CSS variables
-      root.style.setProperty('--bg-primary', '#141414');
-      root.style.setProperty('--bg-secondary', '#1f1f1f');
-      root.style.setProperty('--bg-tertiary', '#262626');
-      root.style.setProperty('--text-primary', '#ffffff');
-      root.style.setProperty('--text-secondary', '#bfbfbf');
-      root.style.setProperty('--text-disabled', '#595959');
-      root.style.setProperty('--border-color', '#2a2a2a');
-      root.style.setProperty('--panel-bg', '#1f1f1f');
-      root.style.setProperty('--panel-background', '#1f1f1f');
-      root.style.setProperty('--canvas-bg', '#0f0f0f');
-      root.style.setProperty('--canvas-background', '#0f0f0f');
-      
-      // Only apply color presets if user wants to reset custom colors
-      if (resetCustomColors) {
-        const darkPresets = {
-          canvas: {
-            background: '#0f0f0f',
-            gridLines: '#2a2a2a',
-            rulers: '#262626'
-          },
-          panels: {
-            background: '#1f1f1f',
-            border: '#2a2a2a',
-            text: '#ffffff',
-            accent: '#1890ff'
-          },
-          components: {
-            selection: '#40a9ff',
-            hover: '#69c0ff',
-            guides: '#1890ff',
-            distance: '#ff7a45'
-          },
-          interface: {
-            primary: '#ffffff',
-            secondary: '#bfbfbf',
-            disabled: '#595959',
-            success: '#73d13d',
-            warning: '#ffc53d',
-            error: '#ff7875'
-          }
-        };
-        
-        // Apply dark presets to settings
-        Object.entries(darkPresets).forEach(([category, colors]) => {
-          Object.entries(colors).forEach(([colorKey, colorValue]) => {
-            updateSetting(`colors.${category}.${colorKey}`, colorValue);
-            // Also apply to CSS variables immediately
-            root.style.setProperty(`--${category.replace('s', '')}-${colorKey.replace(/([A-Z])/g, '-$1').toLowerCase()}`, colorValue);
-          });
-        });
-      }
-      
-    } else {
-      root.classList.add('light-theme');
-      root.classList.remove('dark-theme');
-      body.classList.add('light-theme');
-      body.classList.remove('dark-theme');
-      
-      // Apply light mode CSS variables
-      root.style.setProperty('--bg-primary', '#ffffff');
-      root.style.setProperty('--bg-secondary', '#fafafa');
-      root.style.setProperty('--bg-tertiary', '#f5f5f5');
-      root.style.setProperty('--text-primary', '#000000');
-      root.style.setProperty('--text-secondary', '#666666');
-      root.style.setProperty('--text-disabled', '#bfbfbf');
-      root.style.setProperty('--border-color', '#d9d9d9');
-      root.style.setProperty('--panel-bg', '#fafafa');
-      root.style.setProperty('--panel-background', '#fafafa');
-      root.style.setProperty('--canvas-bg', '#ffffff');
-      root.style.setProperty('--canvas-background', '#ffffff');
-      
-      // Only apply color presets if user wants to reset custom colors
-      if (resetCustomColors) {
-        const lightPresets = {
-          canvas: {
-            background: '#ffffff',
-            gridLines: '#e0e0e0',
-            rulers: '#f5f5f5'
-          },
-          panels: {
-            background: '#fafafa',
-            border: '#d9d9d9',
-            text: '#000000',
-            accent: '#1890ff'
-          },
-          components: {
-            selection: '#0088ff',
-            hover: '#40a9ff',
-            guides: '#0066ff',
-            distance: '#ff6600'
-          },
-          interface: {
-            primary: '#000000',
-            secondary: '#666666',
-            disabled: '#bfbfbf',
-            success: '#52c41a',
-            warning: '#faad14',
-            error: '#ff4d4f'
-          }
-        };
-        
-        // Apply light presets to settings
-        Object.entries(lightPresets).forEach(([category, colors]) => {
-          Object.entries(colors).forEach(([colorKey, colorValue]) => {
-            updateSetting(`colors.${category}.${colorKey}`, colorValue);
-            // Also apply to CSS variables immediately
-            root.style.setProperty(`--${category.replace('s', '')}-${colorKey.replace(/([A-Z])/g, '-$1').toLowerCase()}`, colorValue);
-          });
-        });
-      }
-    }
-    
-    // Force re-render of Ant Design components
-    setTimeout(() => {
-      const event = new Event('themechange');
-      window.dispatchEvent(event);
-    }, 100);
-  };
-
-  // Colors Tab
-  const ColorsTab = () => (
-    <div style={{ padding: '16px 0' }}>
-      <Card 
-        title={
-          <Space>
-            <FormatPainterOutlined style={{ color: '#722ed1' }} />
-            <span>Canvas & Background</span>
-          </Space>
-        }
-        size="small"
-        style={{ marginBottom: 16 }}
-      >
-        <Row gutter={[16, 16]}>
-          <Col span={8}>
-            <Form.Item label="Canvas Background">
-              <ColorPicker
-                value={settings.colors?.canvas?.background || '#ffffff'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.canvas.background', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--canvas-background', colorString);
-                  document.documentElement.style.setProperty('--canvas-bg', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Grid Lines">
-              <ColorPicker
-                value={settings.colors?.canvas?.gridLines || '#e0e0e0'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.canvas.gridLines', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--grid-lines', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Rulers">
-              <ColorPicker
-                value={settings.colors?.canvas?.rulers || '#f5f5f5'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.canvas.rulers', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--rulers-bg', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Card>
-
-      <Card 
-        title={
-          <Space>
-            <BgColorsOutlined style={{ color: '#1890ff' }} />
-            <span>UI Panels</span>
-          </Space>
-        }
-        size="small"
-        style={{ marginBottom: 16 }}
-      >
-        <Row gutter={[16, 16]}>
-          <Col span={6}>
-            <Form.Item label="Panel Background">
-              <ColorPicker
-                value={settings.colors?.panels?.background || '#fafafa'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.panels.background', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--panel-background', colorString);
-                  document.documentElement.style.setProperty('--panel-bg', colorString);
-                  document.documentElement.style.setProperty('--bg-secondary', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item label="Panel Border">
-              <ColorPicker
-                value={settings.colors?.panels?.border || '#d9d9d9'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.panels.border', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--panel-border', colorString);
-                  document.documentElement.style.setProperty('--border-color', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item label="Panel Text">
-              <ColorPicker
-                value={settings.colors?.panels?.text || '#000000'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.panels.text', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--panel-text', colorString);
-                  document.documentElement.style.setProperty('--text-primary', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item label="Accent Color">
-              <ColorPicker
-                value={settings.colors?.panels?.accent || '#1890ff'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.panels.accent', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--panel-accent', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Card>
-
-      <Card 
-        title={
-          <Space>
-            <BorderOutlined style={{ color: '#52c41a' }} />
-            <span>Components</span>
-          </Space>
-        }
-        size="small"
-        style={{ marginBottom: 16 }}
-      >
-        <Row gutter={[16, 16]}>
-          <Col span={6}>
-            <Form.Item label="Selection">
-              <ColorPicker
-                value={settings.colors?.components?.selection || '#0088ff'}
-                onChange={(color) => updateSetting('colors.components.selection', color.toHexString())}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item label="Hover">
-              <ColorPicker
-                value={settings.colors?.components?.hover || '#40a9ff'}
-                onChange={(color) => updateSetting('colors.components.hover', color.toHexString())}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item label="Guides">
-              <ColorPicker
-                value={settings.colors?.components?.guides || '#0066ff'}
-                onChange={(color) => updateSetting('colors.components.guides', color.toHexString())}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={6}>
-            <Form.Item label="Distance">
-              <ColorPicker
-                value={settings.colors?.components?.distance || '#ff6600'}
-                onChange={(color) => updateSetting('colors.components.distance', color.toHexString())}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Card>
-
-      <Card 
-        title={
-          <Space>
-            <EyeOutlined style={{ color: '#faad14' }} />
-            <span>Text & Interface</span>
-          </Space>
-        }
-        size="small"
-      >
-        <Row gutter={[16, 16]}>
-          <Col span={8}>
-            <Form.Item label="Primary Text">
-              <ColorPicker
-                value={settings.colors?.interface?.primary || '#000000'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.interface.primary', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--text-primary', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Secondary Text">
-              <ColorPicker
-                value={settings.colors?.interface?.secondary || '#666666'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.interface.secondary', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--text-secondary', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Disabled Text">
-              <ColorPicker
-                value={settings.colors?.interface?.disabled || '#bfbfbf'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.interface.disabled', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--text-disabled', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Success">
-              <ColorPicker
-                value={settings.colors?.interface?.success || '#52c41a'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.interface.success', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--success-color', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Warning">
-              <ColorPicker
-                value={settings.colors?.interface?.warning || '#faad14'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.interface.warning', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--warning-color', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-          <Col span={8}>
-            <Form.Item label="Error">
-              <ColorPicker
-                value={settings.colors?.interface?.error || '#ff4d4f'}
-                onChange={(color) => {
-                  const colorString = color.toHexString();
-                  updateSetting('colors.interface.error', colorString);
-                  // Apply immediately to CSS variables
-                  document.documentElement.style.setProperty('--error-color', colorString);
-                }}
-                showText
-                size="small"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-      </Card>
-      
-      <Alert
-        message="Color Presets"
-        description="Colors automatically update when switching between light and dark themes. You can still customize individual colors after theme changes."
-        type="info"
-        showIcon
-        style={{ marginTop: 16 }}
-      />
-    </div>
-  );
-
-  // Apply initial theme only on first mount, not when modal opens
-  useEffect(() => {
-    if (!loading && settings.theme && !visible) {
-      // Only apply theme when modal is not visible (initial app load)
-      // Don't reset custom colors on initial load
-      applyTheme(settings.theme.mode, false);
-    }
-  }, [loading, settings.theme?.mode]);
-
-  // Apply theme only when theme mode actually changes (user interaction)
-  const [previousThemeMode, setPreviousThemeMode] = useState(null);
-  useEffect(() => {
-    if (!loading && settings.theme?.mode && settings.theme.mode !== previousThemeMode) {
-      // Only apply theme when user actively changes it
-      if (previousThemeMode !== null) {
-        // Don't reset custom colors unless it's from the Theme tab
-        applyTheme(settings.theme.mode, false);
-      }
-      setPreviousThemeMode(settings.theme.mode);
-    }
-  }, [settings.theme?.mode, loading, previousThemeMode]);
-
-  // Listen for system theme changes
-  useEffect(() => {
-    if (settings.theme.mode === 'auto') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      const handleChange = () => applyTheme('auto', false); // Don't reset custom colors on system change
-      
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
-    }
-  }, [settings.theme.mode]);
-
-  // Apply color customizations to CSS variables only when colors actually change
-  const [previousColors, setPreviousColors] = useState(null);
-  useEffect(() => {
-    if (!loading && settings.colors && JSON.stringify(settings.colors) !== JSON.stringify(previousColors)) {
-      const root = document.documentElement;
-      
-      // Apply canvas colors
-      if (settings.colors.canvas) {
-        root.style.setProperty('--canvas-background', settings.colors.canvas.background);
-        root.style.setProperty('--grid-lines', settings.colors.canvas.gridLines);
-        root.style.setProperty('--rulers-bg', settings.colors.canvas.rulers);
-        root.style.setProperty('--canvas-bg', settings.colors.canvas.background);
-      }
-      
-      // Apply panel colors
-      if (settings.colors.panels) {
-        root.style.setProperty('--panel-background', settings.colors.panels.background);
-        root.style.setProperty('--panel-border', settings.colors.panels.border);
-        root.style.setProperty('--panel-text', settings.colors.panels.text);
-        root.style.setProperty('--panel-accent', settings.colors.panels.accent);
-        root.style.setProperty('--panel-bg', settings.colors.panels.background);
-        root.style.setProperty('--border-color', settings.colors.panels.border);
-        root.style.setProperty('--text-primary', settings.colors.panels.text);
-      }
-      
-      // Apply component colors
-      if (settings.colors.components) {
-        root.style.setProperty('--selection-color', settings.colors.components.selection);
-        root.style.setProperty('--hover-color', settings.colors.components.hover);
-        root.style.setProperty('--guides-color', settings.colors.components.guides);
-        root.style.setProperty('--distance-color', settings.colors.components.distance);
-      }
-      
-      // Apply interface colors
-      if (settings.colors.interface) {
-        root.style.setProperty('--text-primary', settings.colors.interface.primary);
-        root.style.setProperty('--text-secondary', settings.colors.interface.secondary);
-        root.style.setProperty('--text-disabled', settings.colors.interface.disabled);
-        root.style.setProperty('--success-color', settings.colors.interface.success);
-        root.style.setProperty('--warning-color', settings.colors.interface.warning);
-        root.style.setProperty('--error-color', settings.colors.interface.error);
-      }
-      
-      // Update previous colors to prevent re-application
-      setPreviousColors(settings.colors);
-      
-      // Force repaint of components
-      setTimeout(() => {
-        const event = new Event('colorchange');
-        window.dispatchEvent(event);
-      }, 50);
-    }
-  }, [settings.colors, loading, previousColors]);
-
   // Performance Settings Tab
   const PerformanceTab = () => (
     <div style={{ padding: '16px 0' }}>
       <Card 
         title={
           <Space>
-            <HistoryOutlined style={{ color: '#f5222d' }} />
+            <HistoryOutlined />
             <span>Performance & History</span>
           </Space>
         }
@@ -1125,7 +522,7 @@ const EditorSettingsModal = ({ visible, onClose }) => {
     <Modal
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <SettingOutlined style={{ color: '#1890ff' }} />
+          <SettingOutlined />
           <span>Editor Settings</span>
         </div>
       }
@@ -1160,14 +557,11 @@ const EditorSettingsModal = ({ visible, onClose }) => {
               onClick={handleReset}
               danger
             >
-              Reset to Defaults
+              Reset all settings
             </Button>
-            <span style={{ marginLeft: 16, fontSize: '12px', color: '#666' }}>
-              {isAuthenticated ? 
-                '✅ Settings saved to cloud' : 
-                '💾 Settings saved locally'
-              }
-            </span>
+            <Text type="secondary" style={{ marginLeft: 16 }}>
+              {isAuthenticated ? 'Saved to your account' : 'Saved on this device'}
+            </Text>
           </div>
           <Button type="primary" onClick={onClose}>
             Close
@@ -1245,24 +639,12 @@ const EditorSettingsModal = ({ visible, onClose }) => {
               tab={
                 <Space>
                   <BulbOutlined />
-                  <span>Theme</span>
+                  <span>Appearance</span>
                 </Space>
               } 
-              key="theme"
+              key="appearance"
             >
-              <ThemeTab />
-            </TabPane>
-
-            <TabPane 
-              tab={
-                <Space>
-                  <FormatPainterOutlined />
-                  <span>Colors</span>
-                </Space>
-              } 
-              key="colors"
-            >
-              <ColorsTab />
+              <AppearanceSettings />
             </TabPane>
           </Tabs>
         </>

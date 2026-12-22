@@ -1,19 +1,6 @@
-import React from "react"
-import { Admin } from "./Admin"
+import { redirect } from 'next/navigation';
 
-async function Page() {
-
-    return (
-        <div className="bg-black min-h-screen   overflow-hidden relative">
-            <Admin />
-        </div>
-
-
-
-
-
-    )
+// The shop lives in the dashboard now. Old links and bookmarks still arrive here.
+export default function Page() {
+  redirect('/dashboard?tab=ecommerce');
 }
-
-export default Page
-

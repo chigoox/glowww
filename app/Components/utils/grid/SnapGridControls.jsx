@@ -117,7 +117,7 @@ const SnapGridControls = ({ className = '' }) => {
     label: (
       <div className="flex items-center justify-between min-w-[120px]">
         <span>{preset.label}</span>
-        <span className="text-gray-400 text-xs">{preset.size}px</span>
+        <span className="text-ink-faint text-xs">{preset.size}px</span>
       </div>
     ),
     onClick: () => updateSetting('gridSize', preset.size)

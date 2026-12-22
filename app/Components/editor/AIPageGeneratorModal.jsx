@@ -272,7 +272,7 @@ const AIPageGeneratorModal = ({ visible, onCancel, onPageGenerated }) => {
       >
         <Card>
           <div style={{ textAlign: 'center', padding: '20px 0' }}>
-            <CrownOutlined style={{ fontSize: 48, color: '#faad14', marginBottom: 16 }} />
+            <CrownOutlined style={{ fontSize: 48, color: 'var(--warning-color)', marginBottom: 16 }} />
             <Title level={3}>Upgrade to Pro</Title>
             <Paragraph>
               AI Page Generation is an exclusive feature for Pro subscribers and above.
@@ -314,7 +314,7 @@ const AIPageGeneratorModal = ({ visible, onCancel, onPageGenerated }) => {
         <Space>
           <RobotOutlined />
           AI Page Generator
-          <Badge count="PRO" style={{ backgroundColor: '#faad14' }} />
+          <Badge count="PRO" style={{ backgroundColor: 'var(--warning-color)' }} />
         </Space>
       }
       open={visible}
@@ -363,7 +363,7 @@ const AIPageGeneratorModal = ({ visible, onCancel, onPageGenerated }) => {
           <Alert
             message={
               <Space>
-                <LightningChargeFilled style={{ color: '#faad14' }} />
+                <LightningChargeFilled style={{ color: 'var(--warning-color)' }} />
                 AI-Powered Page Generation
               </Space>
             }

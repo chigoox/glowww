@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { Input, Button, Empty, Divider, Space, Typography, Spin, Card } from 'antd';
+import { whatChanged } from '@/lib/cartWords';
 
 const { Text } = Typography;
 
@@ -20,12 +21,25 @@ export default function CartDrawer({ open, onClose, config }) {
     items, updateQty, removeItem, reAddLineItem, subtotal, discountAmount, total, formatMoney,
   appliedCodes, applyCode, removeCode, loadingDiscounts,
   crossSellItems, crossSellLoading, addItem, pendingNotice, acknowledgeNotice,
-  lastValidation, shippingEstimate, taxEstimate, highlightLines, liveMessage, allowedProviders
+  lastValidation, highlightLines, liveMessage, allowedProviders, beginCheckout
   } = useCart();
 
   const [promoError, setPromoError] = useState(null);
   const [undoState, setUndoState] = useState(null); // { line, timeoutId }
+  const [paying, setPaying] = useState(false);
+  const [checkoutProblem, setCheckoutProblem] = useState(null); // { message, signIn }
   const codeRef = useRef();
+  const checkOut = async () => {
+    setPaying(true);
+    setCheckoutProblem(null);
+    try {
+      await beginCheckout();
+    } catch (error) {
+      const signIn = error.code === 'AUTH_REQUIRED' || error.code === 'AUTH_INVALID';
+      setCheckoutProblem({ message: signIn ? 'Sign in to check out. Your cart will still be here.' : error.message, signIn });
+    }
+    setPaying(false);
+  };
   const side = config?.drawer?.side === 'left' ? 'left' : 'right';
   const widthDesktop = config?.drawer?.widthDesktop || 420;
   const showPromo = config?.content?.showPromo !== false;
@@ -140,7 +154,7 @@ export default function CartDrawer({ open, onClose, config }) {
             </div>
           )}
           {pendingNotice && (
-            <div style={{ margin: '12px 16px 0', background:'#fffbe6', border:'1px solid #ffe58f', borderRadius:6, padding:'8px 10px', fontSize:11, color:'#8b5d00' }}>
+            <div style={{ margin: '12px 16px 0', background:'#fffbe6', border:'1px solid #ffe58f', borderRadius:6, padding:'8px 10px', fontSize:13, color:'#7a5200' }}>
               {pendingNotice.type === 'validation' && (
                 <ValidationNotice data={pendingNotice.data} onClose={acknowledgeNotice} />
               )}
@@ -158,7 +172,6 @@ export default function CartDrawer({ open, onClose, config }) {
                   </div>
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>{it.title}</div>
-                    {it.variantId && <div style={{ fontSize: 11, color: '#888' }}>Variant: {it.variantId}</div>}
                     {typeof it.stock === 'number' && (
                       <div style={{ fontSize: 10, color: it.stock === 0 ? '#f5222d' : '#888', marginTop:4 }}>
                         {it.stock === 0 ? 'Out of stock (remove to continue)' : it.qty >= it.stock ? `Max available: ${it.stock}` : `${it.stock} left`}
@@ -185,16 +198,13 @@ export default function CartDrawer({ open, onClose, config }) {
           )}
         </div>
   <footer style={{ padding: '16px 18px', borderTop: `1px solid ${config?.style?.border || '#f0f0f0'}`, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {config?.content?.crossSell !== false && (
+          {config?.content?.crossSell !== false && crossSellItems.length > 0 && (
             <div>
               <div style={{ display:'flex', alignItems:'center', gap:8 }}>
                 <Text strong style={{ fontSize: 13 }}>You may also like</Text>
                 {crossSellLoading && <Spin size="small" />}
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 8, overflowX: 'auto' }}>
-                {crossSellItems.length === 0 && !crossSellLoading && (
-                  <div style={{ fontSize:11, color:'#888' }}>No suggestions</div>
-                )}
                 {crossSellItems.map(cs => (
                   <Card key={cs.id} size="small" style={{ minWidth: 140 }} bodyStyle={{ padding: 8 }}>
                     <div style={{ width: '100%', aspectRatio: '1/1', background: '#fafafa', borderRadius: 6, marginBottom: 6, overflow: 'hidden' }}>
@@ -267,17 +277,17 @@ export default function CartDrawer({ open, onClose, config }) {
             <span>Subtotal</span><strong>{formatMoney(subtotal)}</strong>
           </div>
           {discountAmount > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#52c41a' }}><span>Discount</span><span>-{formatMoney(discountAmount)}</span></div>}
-          {typeof shippingEstimate === 'number' && <div style={{ display:'flex', justifyContent:'space-between', fontSize:12 }}><span>Shipping</span><span>{shippingEstimate ? formatMoney(shippingEstimate) : 'Free'}</span></div>}
-          {typeof taxEstimate === 'number' && <div style={{ display:'flex', justifyContent:'space-between', fontSize:12 }}><span>Est. Tax</span><span>{formatMoney(taxEstimate)}</span></div>}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
             <span>Total</span><strong>{formatMoney(total)}</strong>
           </div>
-          <div style={{ fontSize: 10, color: '#888' }}>Taxes & shipping calculated at checkout.</div>
-          {allowedProviders.stripe && <Button type="primary" block disabled={!items.length} onClick={config?.onCheckoutStripe}>Checkout (Stripe)</Button>}
-          {allowedProviders.paypal && <Button block disabled={!items.length} onClick={config?.onCheckoutPaypal}>PayPal</Button>}
-          {!allowedProviders.stripe && !allowedProviders.paypal && (
-            <div style={{ fontSize:11, color:'#fa541c', textAlign:'center', marginBottom:4 }}>No payment method configured</div>
+          {checkoutProblem && (
+            <div role="alert" style={{ fontSize: 13, color: '#cf1322' }}>
+              {checkoutProblem.message} {checkoutProblem.signIn && <a href="/Login" style={{ color: 'inherit', textDecoration: 'underline' }}>Sign in</a>}
+            </div>
           )}
+          {allowedProviders.stripe
+            ? <Button type="primary" size="large" block disabled={!items.length} loading={paying} onClick={checkOut}>Check out</Button>
+            : <div style={{ fontSize: 13, color: '#666', textAlign: 'center' }}>This shop isn't taking payments yet.</div>}
           <Button block onClick={onClose}>Continue shopping</Button>
         </footer>
         {undoState && (
@@ -299,21 +309,10 @@ const linkBtn = { background: 'transparent', border: 'none', color: '#f5222d', c
 
 function ValidationNotice({ data, onClose }) {
   if(!data) return null;
-  const removed = data.removedItemIds || [];
-  const adjustments = data.adjustments || [];
-  const stockClamps = adjustments.filter(a => a.reason==='stock_clamped');
-  const outOfStock = adjustments.filter(a => a.reason==='out_of_stock');
-  const variantMissing = adjustments.filter(a => a.reason==='variant_not_found');
-  const lines = [];
-  if(removed.length) lines.push(`${removed.length} item${removed.length>1?'s':''} removed`);
-  if(stockClamps.length) lines.push(`${stockClamps.length} item${stockClamps.length>1?'s':''} qty reduced`);
-  if(outOfStock.length) lines.push(`${outOfStock.length} out of stock`);
-  if(variantMissing.length) lines.push(`${variantMissing.length} variant missing`);
-  if(!lines.length) lines.push('Cart updated to current availability');
   return (
     <div style={{ display:'flex', alignItems:'flex-start', gap:8 }}>
-      <span style={{ lineHeight:1.4 }}>{lines.join(' • ')}</span>
-      <button onClick={onClose} aria-label='Dismiss inventory notice' style={{ background:'transparent', border:'none', cursor:'pointer', fontSize:12, marginLeft:'auto' }}>×</button>
+      <span style={{ lineHeight:1.4 }}>{whatChanged(data)}</span>
+      <button onClick={onClose} aria-label='Close this message' style={{ background:'transparent', border:'none', cursor:'pointer', fontSize:12, marginLeft:'auto' }}>×</button>
     </div>
   );
 }

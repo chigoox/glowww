@@ -72,7 +72,7 @@ export default function ExpressionEditor({ path, disabled, nodeMeta, setExpressi
                 <strong>Examples</strong><br/>
                 <code>get('price') * 1.2</code><br/>
                 <code>get('firstName') + ' ' + get('lastName')</code><br/>
-                <pre style={{background:'#111',color:'#eee',padding:8,borderRadius:4,fontSize:11,whiteSpace:'pre-wrap'}}>{`// Multi-line must return
+                <pre style={{background:'var(--bg-primary)',color:'#eee',padding:8,borderRadius:4,fontSize:11,whiteSpace:'pre-wrap'}}>{`// Multi-line must return
 const a = get('aaa') ?? 0;
 const b = get('test') ?? 0;
 return a + b + 5;`}</pre>

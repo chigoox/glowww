@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Card, Slider, ColorPicker, Button, Tooltip, Divider, ConfigProvider, theme } from 'antd';
+import { Card, Slider, ColorPicker, Button, Tooltip, Divider } from 'antd';
 import { 
   BorderOutlined, 
   RadiusUprightOutlined, 
@@ -23,7 +23,6 @@ import {
 } from '@ant-design/icons';
 import { useEditor, useNode } from '@craftjs/core';
 import { useMultiSelect } from './MultiSelectContext';
-import { useTheme } from '../../theme/ThemeProvider';
 import { Box } from '../../user/Layout/Box';
 import { Text } from '../../user/Text/Text';
 import { Button as CustomButton } from '../../user/Interactive/Button';
@@ -48,71 +47,10 @@ const ContextMenu = ({
   const { actions, query } = useEditor();
   const { selectedNodes, isMultiSelecting } = useMultiSelect();
   const { recentComponents, addToRecent, clearRecent } = useRecentComponents();
-  const { effectiveTheme } = useTheme();
   const menuRef = useRef(null);
   const drawerRef = useRef(null);
   const [hasTextSelection, setHasTextSelection] = useState(false);
   
-  // Theme-aware styles
-  const isDark = effectiveTheme === 'dark';
-  const themeStyles = {
-    background: isDark 
-      ? 'rgba(26, 26, 26, 0.95)' 
-      : 'rgba(255, 255, 255, 0.95)',
-    border: isDark 
-      ? '1px solid #525252' 
-      : '1px solid #e2e8f0',
-    textColor: isDark ? '#f5f5f5' : '#1e293b',
-    textColorSecondary: isDark ? '#d4d4d4' : '#64748b',
-    cardBackground: isDark ? '#1f1f1f' : '#ffffff',
-    shadowColor: isDark 
-      ? 'rgba(0, 0, 0, 0.8)' 
-      : 'rgba(0, 0, 0, 0.15)',
-    backdropFilter: 'blur(20px) saturate(180%)',
-    hoverBackground: isDark ? '#404040' : '#f5f5f5'
-  };
-  
-  // Apply global CSS for tooltips to follow theme
-  useEffect(() => {
-    if (visible) {
-      const style = document.createElement('style');
-      style.id = 'context-menu-tooltip-override';
-      style.textContent = `
-        .ant-tooltip {
-          z-index: 99999999 !important;
-        }
-        .ant-tooltip-inner {
-          background: ${isDark ? '#1f1f1f' : '#ffffff'} !important;
-          color: ${themeStyles.textColor} !important;
-          border: 1px solid ${isDark ? '#525252' : '#e2e8f0'} !important;
-        }
-        .ant-tooltip-arrow::before {
-          background: ${isDark ? '#1f1f1f' : '#ffffff'} !important;
-          border: 1px solid ${isDark ? '#525252' : '#e2e8f0'} !important;
-        }
-        /* Force better contrast for Ant Design icons in context menu */
-        .ant-btn .anticon {
-          color: ${themeStyles.textColor} !important;
-        }
-        .ant-btn:hover .anticon {
-          color: ${themeStyles.textColor} !important;
-        }
-        /* Ensure all spans within buttons inherit text color */
-        .ant-btn span {
-          color: inherit !important;
-        }
-      `;
-      document.head.appendChild(style);
-      
-      return () => {
-        const existingStyle = document.getElementById('context-menu-tooltip-override');
-        if (existingStyle) {
-          document.head.removeChild(existingStyle);
-        }
-      };
-    }
-  }, [visible, isDark, themeStyles]);
-
   // Determine which nodes to operate on (memoized to prevent infinite re-renders)
   const operationNodes = useMemo(() => {
     return isMultiSelecting && selectedNodes.size > 0 
@@ -174,7 +112,7 @@ const ContextMenu = ({
     rotation: 0,
     stroke: 0,
     strokeColor: '#000000',
-    backgroundColor: '#ffffff'
+    backgroundColor: 'var(--panel-bg)'
   });
 
 
@@ -238,7 +176,7 @@ const ContextMenu = ({
               rotation: 0, // We'll add this as a new feature
               stroke: parseInt(props.stroke) || 0,
               strokeColor: props.strokeColor || '#000000',
-              backgroundColor: props.backgroundColor || '#ffffff'
+              backgroundColor: props.backgroundColor || 'var(--panel-bg)'
             };
           }
           return null;
@@ -757,9 +695,9 @@ const ContextMenu = ({
         position: fixed;
         top: 20px;
         right: 20px;
-        background: ${isDark ? '#52c41a' : '#f6ffed'};
-        color: ${isDark ? '#fff' : '#52c41a'};
-        border: 1px solid ${isDark ? 'rgba(255,255,255,0.2)' : '#b7eb8f'};
+        background: var(--panel-bg);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
         padding: 8px 16px;
         border-radius: 8px;
         z-index: 999999;
@@ -887,27 +825,6 @@ const ContextMenu = ({
   if (!visible) return null;
 
   return createPortal(
-    <ConfigProvider
-      theme={{
-        algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-        token: {
-          colorText: themeStyles.textColor,
-          colorTextSecondary: themeStyles.textColorSecondary,
-          colorBgElevated: themeStyles.cardBackground,
-          colorBorder: isDark ? '#525252' : '#e2e8f0',
-          colorBgContainer: themeStyles.cardBackground,
-        },
-        components: {
-          Tooltip: {
-            colorBgSpotlight: isDark ? '#1f1f1f' : '#ffffff',
-            colorTextLightSolid: themeStyles.textColor,
-          },
-          Slider: {
-            colorText: themeStyles.textColor,
-          },
-        }
-      }}
-    >
       <div
         style={{
           position: 'fixed',
@@ -927,12 +844,12 @@ const ContextMenu = ({
           left: position.x,
           width: 260,
           pointerEvents: 'auto',
-          boxShadow: `0 20px 40px ${themeStyles.shadowColor}`,
+          boxShadow: `0 20px 40px rgb(0 0 0 / 0.25)`,
           borderRadius: 16,
           overflow: 'hidden',
-          border: themeStyles.border,
-          background: themeStyles.background,
-          backdropFilter: themeStyles.backdropFilter,
+          border: '1px solid var(--border-color)',
+          background: 'var(--panel-bg)',
+          
           zIndex: 999,
           // Prevent text selection on the menu itself, but allow on inputs
           userSelect: 'none'
@@ -940,7 +857,7 @@ const ContextMenu = ({
         bodyStyle={{ 
           padding: 16,
           background: 'transparent',
-          color: themeStyles.textColor
+          color: 'var(--text-primary)'
         }}
         // Allow text selection on the card content for copying
         onMouseDown={(e) => {
@@ -981,8 +898,8 @@ const ContextMenu = ({
                 width: 28,
                 height: 28,
                 borderRadius: 8,
-                border: `2px solid ${themeStyles.border}`,
-                boxShadow: `0 2px 8px ${themeStyles.shadowColor}`,
+                border: '2px solid var(--border-color)',
+                boxShadow: `0 2px 8px rgb(0 0 0 / 0.25)`,
                 zIndex: 99999999999,
               }}
             />
@@ -993,7 +910,7 @@ const ContextMenu = ({
         <div style={{ marginBottom: 16, marginRight: 48 }}>
           <div style={{ 
             fontSize: 11, 
-            color: themeStyles.textColorSecondary, 
+            color: 'var(--text-secondary)', 
             marginBottom: 8,
             fontWeight: 600,
             textTransform: 'uppercase',
@@ -1002,7 +919,7 @@ const ContextMenu = ({
             justifyContent: 'space-between',
             alignItems: 'center'
           }}>
-            <span className="selectable-text" style={{ color: themeStyles.textColorSecondary }}>Quick Add ({isRecentLocked ? 'Manual' : 'Recent'})</span>
+            <span className="selectable-text" style={{ color: 'var(--text-secondary)' }}>Quick Add ({isRecentLocked ? 'Manual' : 'Recent'})</span>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               {/* Lock/Unlock button for recent components */}
               <Button 
@@ -1012,7 +929,7 @@ const ContextMenu = ({
                   fontSize: 10, 
                   padding: '2px 6px', 
                   height: 18,
-                  color: isRecentLocked ? '#1890ff' : themeStyles.textColorSecondary,
+                  color: isRecentLocked ? '#1890ff' : 'var(--text-secondary)',
                   fontWeight: 'bold',
                   background: isRecentLocked ? 'rgba(24, 144, 255, 0.1)' : 'transparent',
                   borderRadius: 4
@@ -1034,7 +951,7 @@ const ContextMenu = ({
                   fontSize: 10, 
                   padding: '2px 6px', 
                   height: 18,
-                  color: showComponentDrawer ? '#1890ff' : themeStyles.textColorSecondary,
+                  color: showComponentDrawer ? '#1890ff' : 'var(--text-secondary)',
                   background: showComponentDrawer ? 'rgba(24, 144, 255, 0.1)' : 'transparent',
                   borderRadius: 4
                 }}
@@ -1056,7 +973,7 @@ const ContextMenu = ({
                     fontSize: 8, 
                     padding: '0 6px', 
                     height: 18,
-                    color: themeStyles.textColorSecondary,
+                    color: 'var(--text-secondary)',
                     borderRadius: 4
                   }}
                   onClick={(e) => {
@@ -1086,18 +1003,18 @@ const ContextMenu = ({
                     fontSize: 16,
                     fontWeight: 'bold',
                     background: recentComponents.length > 0 && index < recentComponents.length 
-                      ? (isDark ? 'rgba(24, 144, 255, 0.2)' : '#e6f7ff')
-                      : (isDark ? 'rgba(255, 255, 255, 0.08)' : '#f5f5f5'),
+                      ? 'var(--accent-bg)'
+                      : 'var(--bg-secondary)',
                     border: recentComponents.length > 0 && index < recentComponents.length 
-                      ? (isDark ? '1px solid rgba(24, 144, 255, 0.5)' : '1px solid #91d5ff')
-                      : `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
-                    color: themeStyles.textColor,
+                      ? '1px solid var(--accent-color)'
+                      : '1px solid var(--border-color)',
+                    color: 'var(--text-primary)',
                     transition: 'all 0.2s ease',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'scale(1.05)';
-                    e.currentTarget.style.boxShadow = `0 4px 12px ${themeStyles.shadowColor}`;
+                    e.currentTarget.style.boxShadow = `0 4px 12px rgb(0 0 0 / 0.25)`;
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.transform = 'scale(1)';
@@ -1124,13 +1041,13 @@ const ContextMenu = ({
         <div style={{ marginBottom: 16 }}>
           <div style={{ 
             fontSize: 11, 
-            color: themeStyles.textColorPrimary, 
+            color: 'var(--text-primary)', 
             marginBottom: 8,
             fontWeight: 600,
             textTransform: 'uppercase',
             letterSpacing: 0.8
           }}>
-            <span className="selectable-text" style={{ color: themeStyles.textColorSecondary }}>Actions</span>
+            <span className="selectable-text" style={{ color: 'var(--text-secondary)' }}>Actions</span>
           </div>
           <div style={{ 
             display: 'flex', 
@@ -1155,9 +1072,9 @@ const ContextMenu = ({
                 style={{ 
                   width: 32, 
                   height: 32,
-                  background: isDark ? 'rgba(24, 144, 255, 0.15)' : '#e6f7ff',
-                  border: isDark ? '1px solid rgba(24, 144, 255, 0.4)' : '1px solid #91d5ff',
-                  color: isDark ? '#69c0ff' : '#1890ff',
+                  background: 'var(--accent-bg)',
+                  border: '1px solid var(--accent-color)',
+                  color: 'var(--link-color)',
                   borderRadius: 8,
                   transition: 'all 0.2s ease'
                 }} 
@@ -1171,9 +1088,9 @@ const ContextMenu = ({
                 style={{ 
                   width: 32, 
                   height: 32,
-                  background: isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa',
-                  border: `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
-                  color: themeStyles.textColor,
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
                   borderRadius: 8,
                   transition: 'all 0.2s ease'
                 }} 
@@ -1187,9 +1104,9 @@ const ContextMenu = ({
                 style={{ 
                   width: 32, 
                   height: 32,
-                  background: isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa',
-                  border: `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
-                  color: themeStyles.textColor,
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
                   borderRadius: 8,
                   transition: 'all 0.2s ease'
                 }} 
@@ -1203,9 +1120,9 @@ const ContextMenu = ({
                   style={{ 
                     width: 32, 
                     height: 32,
-                    background: isDark ? 'rgba(82, 196, 26, 0.2)' : '#f6ffed',
-                    border: isDark ? '1px solid rgba(82, 196, 26, 0.5)' : '1px solid #b7eb8f',
-                    color: isDark ? '#73d13d' : '#52c41a',
+                    background: 'var(--bg-secondary)',
+                    border: '1px solid var(--success-color)',
+                    color: 'var(--success-color)',
                     borderRadius: 8,
                     fontSize: 12,
                     fontWeight: 'bold',
@@ -1224,9 +1141,9 @@ const ContextMenu = ({
                 style={{ 
                   width: 32, 
                   height: 32,
-                  background: isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa',
-                  border: `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
-                  color: themeStyles.textColor,
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
                   borderRadius: 8,
                   transition: 'all 0.2s ease'
                 }} 
@@ -1240,9 +1157,9 @@ const ContextMenu = ({
                 style={{ 
                   width: 32, 
                   height: 32,
-                  background: isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa',
-                  border: `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
-                  color: themeStyles.textColor,
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
                   borderRadius: 8,
                   transition: 'all 0.2s ease'
                 }} 
@@ -1256,9 +1173,9 @@ const ContextMenu = ({
                 style={{ 
                   width: 32, 
                   height: 32,
-                  background: isDark ? 'rgba(255, 77, 79, 0.2)' : '#fff2f0',
-                  border: isDark ? '1px solid rgba(255, 77, 79, 0.5)' : '1px solid #ffccc7',
-                  color: '#ff4d4f',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--error-color)',
+                  color: 'var(--error-color)',
                   borderRadius: 8,
                   transition: 'all 0.2s ease'
                 }} 
@@ -1271,13 +1188,13 @@ const ContextMenu = ({
         <div>
           <div style={{ 
             fontSize: 11, 
-            color: themeStyles.textColorSecondary, 
+            color: 'var(--text-secondary)', 
             marginBottom: 8,
             fontWeight: 600,
             textTransform: 'uppercase',
             letterSpacing: 0.8
           }}>
-            <span className="selectable-text" style={{ color: themeStyles.textColorSecondary }}>Style Controls</span>
+            <span className="selectable-text" style={{ color: 'var(--text-secondary)' }}>Style Controls</span>
           </div>
           
           {/* Control Buttons - Single Row */}
@@ -1304,13 +1221,13 @@ const ContextMenu = ({
                       opacity: lockedControls.has(control.key) ? 0.6 : 1,
                       background: activeControl === control.key 
                         ? '#1890ff'
-                        : (isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa'),
+                        : ('var(--bg-secondary)'),
                       border: activeControl === control.key 
                         ? '1px solid #1890ff'
-                        : `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
+                        : '1px solid var(--border-color)',
                       color: activeControl === control.key 
                         ? '#fff'
-                        : themeStyles.textColor,
+                        : 'var(--text-primary)',
                       borderRadius: 8,
                       transition: 'all 0.2s ease'
                     }}
@@ -1334,12 +1251,12 @@ const ContextMenu = ({
                     width: 14,
                     height: 14,
                     fontSize: 9,
-                    color: lockedControls.has(control.key) ? '#ff4d4f' : '#52c41a',
+                    color: lockedControls.has(control.key) ? 'var(--error-color)' : 'var(--success-color)',
                     padding: 0,
                     lineHeight: 1,
-                    background: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.9)',
+                    background: 'var(--panel-bg)',
                     borderRadius: '50%',
-                    border: `1px solid ${lockedControls.has(control.key) ? '#ff4d4f' : '#52c41a'}`
+                    border: `1px solid ${lockedControls.has(control.key) ? 'var(--error-color)' : 'var(--success-color)'}`
                   }}
                 />
               </div>
@@ -1349,21 +1266,21 @@ const ContextMenu = ({
           {/* Active Control Slider */}
           {activeControl && (
             <div style={{ 
-              background: isDark ? 'rgba(255, 255, 255, 0.05)' : '#f8f8f8', 
+              background: 'var(--bg-secondary)', 
               padding: 12, 
               borderRadius: 8,
-              border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #e8e8e8'
+              border: '1px solid var(--border-color)'
             }}>
               <div style={{ 
                 fontSize: 11, 
-                color: themeStyles.textColor, 
+                color: 'var(--text-primary)', 
                 marginBottom: 6,
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 fontWeight: 500
               }}>
-                <span className="selectable-text" style={{ color: themeStyles.textColor }}>
+                <span className="selectable-text" style={{ color: 'var(--text-primary)' }}>
                   {controlButtons.find(c => c.key === activeControl)?.label}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1383,9 +1300,9 @@ const ContextMenu = ({
                         style={{
                           width: 20,
                           height: 20,
-                          border: `2px solid ${themeStyles.textColor}`,
+                          border: `2px solid ${'var(--text-primary)'}`,
                           borderRadius: '50%',
-                          boxShadow: `0 2px 6px ${themeStyles.shadowColor}`
+                          boxShadow: `0 2px 6px rgb(0 0 0 / 0.25)`
                         }}
                       />
                     </Tooltip>
@@ -1393,8 +1310,8 @@ const ContextMenu = ({
                   <span style={{ 
                     fontWeight: 600,
                     fontSize: 12,
-                    color: '#1890ff',
-                    background: isDark ? 'rgba(24, 144, 255, 0.1)' : 'rgba(24, 144, 255, 0.08)',
+                    color: 'var(--link-color)',
+                    background: 'var(--accent-bg)',
                     padding: '2px 6px',
                     borderRadius: 4
                   }} className="selectable-text">
@@ -1416,10 +1333,10 @@ const ContextMenu = ({
                 size="small"
                 styles={{
                   track: {
-                    background: isDark ? 'rgba(255, 255, 255, 0.2)' : '#f0f0f0'
+                    background: 'var(--bg-secondary)'
                   },
                   rail: {
-                    background: isDark ? 'rgba(255, 255, 255, 0.1)' : '#e8e8e8'
+                    background: 'var(--bg-secondary)'
                   }
                 }}
               />
@@ -1440,17 +1357,17 @@ const ContextMenu = ({
             maxHeight: 420,
             overflowY: 'auto',
             pointerEvents: 'auto',
-            boxShadow: `0 20px 40px ${themeStyles.shadowColor}`,
+            boxShadow: `0 20px 40px rgb(0 0 0 / 0.25)`,
             borderRadius: 16,
-            border: themeStyles.border,
-            background: themeStyles.background,
-            backdropFilter: themeStyles.backdropFilter,
+            border: '1px solid var(--border-color)',
+            background: 'var(--panel-bg)',
+            
             zIndex: 99999999999999
           }}
           bodyStyle={{ 
             padding: 16,
             background: 'transparent',
-            color: themeStyles.textColor
+            color: 'var(--text-primary)'
           }}
           onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
           onMouseLeave={() => {
@@ -1463,11 +1380,11 @@ const ContextMenu = ({
             fontSize: 13, 
             fontWeight: 600, 
             marginBottom: 16,
-            color: themeStyles.textColor,
-            borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #f0f0f0',
+            color: 'var(--text-primary)',
+            borderBottom: '1px solid var(--border-color)',
             paddingBottom: 8
           }}>
-            <span className="selectable-text" style={{ color: themeStyles.textColor }}>Component Slot Assignment</span>
+            <span className="selectable-text" style={{ color: 'var(--text-primary)' }}>Component Slot Assignment</span>
           </div>
           
           {/* Slot indicators */}
@@ -1476,9 +1393,9 @@ const ContextMenu = ({
             gap: 8, 
             marginBottom: 16,
             padding: 12,
-            background: isDark ? 'rgba(255, 255, 255, 0.05)' : '#f8f8f8',
+            background: 'var(--bg-secondary)',
             borderRadius: 8,
-            border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #e8e8e8'
+            border: '1px solid var(--border-color)'
           }}>
             {[1, 2, 3].map(slotNum => {
               const assignedComponent = manualSlots[slotNum];
@@ -1491,11 +1408,11 @@ const ContextMenu = ({
                     height: 64,
                     padding: 8,
                     background: selectedComponentForSlot && !assignedComponent 
-                      ? (isDark ? 'rgba(255, 165, 64, 0.2)' : '#fff7e6')
-                      : (isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa'),
+                      ? 'var(--bg-tertiary)'
+                      : ('var(--bg-secondary)'),
                     border: selectedComponentForSlot && !assignedComponent 
-                      ? (isDark ? '2px dashed rgba(255, 165, 64, 0.6)' : '2px dashed #ffa940')
-                      : (isDark ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid #e8e8e8'),
+                      ? '2px dashed var(--warning-color)'
+                      : '1px solid var(--border-color)',
                     borderRadius: 8,
                     display: 'flex',
                     flexDirection: 'column',
@@ -1503,7 +1420,7 @@ const ContextMenu = ({
                     justifyContent: 'center',
                     fontSize: 10,
                     cursor: selectedComponentForSlot ? 'pointer' : 'default',
-                    color: themeStyles.textColor,
+                    color: 'var(--text-primary)',
                     transition: 'all 0.2s ease'
                   }}
                   onMouseEnter={(e) => {
@@ -1521,11 +1438,11 @@ const ContextMenu = ({
                     }
                   }}
                 >
-                  <div style={{ fontWeight: 600, marginBottom: 4, color: themeStyles.textColor }} className="selectable-text">Slot {slotNum}</div>
+                  <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text-primary)' }} className="selectable-text">Slot {slotNum}</div>
                   <div style={{ fontSize: 18, marginBottom: 2 }}>
                     {component?.icon || (selectedComponentForSlot ? '📍' : '❓')}
                   </div>
-                  <div style={{ fontSize: 9, color: themeStyles.textColorSecondary }} className="selectable-text">
+                  <div style={{ fontSize: 9, color: 'var(--text-secondary)' }} className="selectable-text">
                     {assignedComponent || (selectedComponentForSlot ? 'Click here' : 'Empty')}
                   </div>
                 </Button>
@@ -1536,11 +1453,11 @@ const ContextMenu = ({
           {/* Component selection */}
           <div style={{ 
             fontSize: 11, 
-            color: themeStyles.textColorSecondary, 
+            color: 'var(--text-secondary)', 
             marginBottom: 12,
             fontWeight: 500
           }}>
-            <span className="selectable-text" style={{ color: themeStyles.textColorSecondary }}>
+            <span className="selectable-text" style={{ color: 'var(--text-secondary)' }}>
               {selectedComponentForSlot 
                 ? `Selected: ${selectedComponentForSlot} - Click a slot to assign` 
                 : 'Click a component to select it:'
@@ -1565,19 +1482,19 @@ const ContextMenu = ({
                   justifyContent: 'center',
                   gap: 3,
                   background: selectedComponentForSlot === comp.name 
-                    ? (isDark ? 'rgba(24, 144, 255, 0.2)' : '#e6f7ff')
-                    : (isDark ? 'rgba(255, 255, 255, 0.05)' : '#fafafa'),
+                    ? 'var(--accent-bg)'
+                    : 'var(--bg-secondary)',
                   border: selectedComponentForSlot === comp.name 
-                    ? (isDark ? '2px solid rgba(24, 144, 255, 0.8)' : '2px solid #1890ff')
-                    : (isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #d9d9d9'),
+                    ? '2px solid var(--accent-color)'
+                    : '1px solid var(--border-color)',
                   borderRadius: 6,
                   fontSize: 9,
                   transition: 'all 0.2s ease',
-                  color: themeStyles.textColor
+                  color: 'var(--text-primary)'
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'scale(1.05)';
-                  e.currentTarget.style.boxShadow = `0 4px 12px ${themeStyles.shadowColor}`;
+                  e.currentTarget.style.boxShadow = `0 4px 12px rgb(0 0 0 / 0.25)`;
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = 'scale(1)';
@@ -1589,7 +1506,7 @@ const ContextMenu = ({
                 }}
               >
                 <span style={{ fontSize: 16 }}>{comp.icon}</span>
-                <span className="selectable-text" style={{ color: themeStyles.textColor }}>{comp.name}</span>
+                <span className="selectable-text" style={{ color: 'var(--text-primary)' }}>{comp.name}</span>
               </Button>
             ))}
           </div>
@@ -1597,7 +1514,7 @@ const ContextMenu = ({
           <div style={{ 
             marginTop: 16, 
             paddingTop: 12, 
-            borderTop: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #f0f0f0',
+            borderTop: '1px solid var(--border-color)',
             display: 'flex',
             gap: 8
           }}>
@@ -1609,19 +1526,18 @@ const ContextMenu = ({
               }}
               style={{ 
                 flex: 1,
-                background: isDark ? 'rgba(255, 255, 255, 0.08)' : '#fafafa',
-                border: `1px solid ${isDark ? '#525252' : '#d9d9d9'}`,
-                color: themeStyles.textColor,
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
                 borderRadius: 6
               }}
             >
-              <span className="selectable-text" style={{ color: themeStyles.textColor }}>Clear All Slots</span>
+              <span className="selectable-text" style={{ color: 'var(--text-primary)' }}>Clear All Slots</span>
             </Button>
           </div>
         </Card>
       )}
-      </div>
-    </ConfigProvider>,
+      </div>,
     document.body
   );
 };

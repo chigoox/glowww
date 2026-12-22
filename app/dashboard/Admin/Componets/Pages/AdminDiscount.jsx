@@ -30,8 +30,8 @@ export function SearchDiscountCodes({ codes, onSelect }) {
   };
 
   return (
-    <div className="bg-[color:var(--BGColorL)] shadow-md md:w-1/3 p-6 rounded-lg mb-10">
-      <h2 className="font-bold mb-4 text-[color:var(--TextColorM)]">Search Discount Codes</h2>
+    <div className="bg-panel shadow-md md:w-1/3 p-6 rounded-lg mb-10">
+      <h2 className="font-bold mb-4 text-ink">Search Discount Codes</h2>
       <Input
         placeholder="Discount Code"
         value={searchCode}
@@ -43,7 +43,7 @@ export function SearchDiscountCodes({ codes, onSelect }) {
           {matchingCodes.map((item) => (
             <div
               key={item.id}
-              className="bg-[color:var(--BGColor)] p-2 rounded-lg cursor-pointer trans hover:bg-[color:var(--AccentColor)]"
+              className="bg-soft p-2 rounded-lg cursor-pointer trans hover:bg-accent-soft"
               onClick={() => onSelect(item)}
             >
               {item.code} - {item.type} {item.amount}
@@ -222,9 +222,9 @@ export default function AdminDiscount({ SITEINFO, OWNER }) {
   }, [scope, sites]);
 
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto rounded-xl bg-gray-50 p-3 md:p-4">
+    <div className="flex flex-col gap-6 overflow-y-auto rounded-xl bg-soft p-3 md:p-4">
       <motion.div
-        className="bg-white shadow-md p-6 rounded-lg"
+        className="bg-panel shadow-md p-6 rounded-lg"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
@@ -232,7 +232,7 @@ export default function AdminDiscount({ SITEINFO, OWNER }) {
         <div className="flex items-center justify-between gap-4 flex-wrap mb-3">
           <h1 className="text-2xl font-bold">Discount Codes</h1>
           <Space align="center" className="flex-wrap">
-            <span className="text-gray-600">Scope</span>
+            <span className="text-ink-soft">Scope</span>
             <Select
               value={scope.type === 'global' ? 'global' : scope.siteId}
               style={{ minWidth: 180 }}
@@ -249,7 +249,7 @@ export default function AdminDiscount({ SITEINFO, OWNER }) {
         </div>
         <Divider className="my-4" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-start">
-          <div className="flex items-center gap-3 flex-wrap bg-gray-50 p-3 rounded-md border">
+          <div className="flex items-center gap-3 flex-wrap bg-soft p-3 rounded-md border">
           <Input
             placeholder="Enter code"
             value={code}
@@ -290,7 +290,7 @@ export default function AdminDiscount({ SITEINFO, OWNER }) {
 
 
       <motion.div
-        className="bg-white shadow-md w-full overflow-x-auto p-6 rounded-lg"
+        className="bg-panel shadow-md w-full overflow-x-auto p-6 rounded-lg"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}

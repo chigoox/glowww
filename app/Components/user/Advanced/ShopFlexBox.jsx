@@ -16,197 +16,9 @@ import ContextMenu from "../../utils/context/ContextMenu";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
 import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import PortalControls from "../support/PortalControls";
+import { onShelf, shelf } from "@/lib/shopShelf";
 
 
-// Mock Stripe Products Data (kept as fallback when no Firestore products are available)
-const mockStripeProducts = {
-    products: [
-        {
-            id: 'prod_brabus_1',
-            name: 'BRABUS 900 Rocket Edition',
-            price: 65000000,
-            originalPrice: 70000000,
-            images: [
-                'https://www.brabus.com/_Resources/Persistent/b/c/f/7/bcf7015a266b18cecb12301757b7810b34c43773/BRABUS%20900%20Rocket%20Edition%20%20%2830%29-1170x780.jpg',
-                'https://www.brabus.com/_Resources/Persistent/8/c/0/f/8c0fe66b6b89ee5d6ac52cc8197a1d10d59b963b/20210909_untitled%20shoot6327-1170x780.jpg',
-                'https://www.brabus.com/_Resources/Persistent/4/3/f/0/43f066fb4f6397e3e8778cb47595cd76ac776f63/BRABUS%20900%20Rocket%20Edition%20%20%2831%29-1170x780.jpg'
-            ],
-            category: 'supercars',
-            collection: '6x6',
-            variants: [
-                { id: 'var_brabus_1_standard', size: 'Standard', price: 65000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_2',
-            name: 'BRABUS 900 PEETCH',
-            price: 64000000,
-            originalPrice: 67000000,
-            images: [
-                'https://www.brabus.com/_Resources/Persistent/7/9/2/4/7924bce6ed7a4463b7173059f37f793e1a8d92a2/BRABUS%20900%20PEETCH_klein%20%20%2823%29-1170x780.jpg',
-                'https://www.brabus.com/_Resources/Persistent/f/8/0/b/f80bada696c97e974d2f2736a0010a06bacb3fcf/BRABUS%20900%20PEETCH_klein%20%20%2837%29-520x780.jpg',
-                'https://www.brabus.com/_Resources/Persistent/7/6/3/8/7638c685bc5ef3de3c55f8242981855d15926293/BRABUS%20900%20PEETCH_klein%20%20%2868%29-520x780.jpg'
-            ],
-            category: 'supercars',
-            collection: '6x6',
-            variants: [
-                { id: 'var_brabus_2_standard', size: 'Standard', price: 64000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_3',
-            name: 'BRABUS 900 Crawler',
-            price: 72000000,
-            originalPrice: 75000000,
-            images: [
-                'https://www.brabus.com/_Resources/Persistent/c/7/4/3/c7437c5099d5bd7df86a8c79c5baa0c766859df2/BRABUS%20900%20Crawler_outdoor%20%2873%29-1170x780.jpg',
-                'https://www.brabus.com/_Resources/Persistent/2/e/1/4/2e146b24e3d44015a0dc837031f593e6e3f3f32d/BRABUS%20900%20Crawler_outdoor%20%2853%29-1170x780.jpg',
-                'https://www.brabus.com/_Resources/Persistent/1/2/0/f/120f9dbf23474cb5050c59c4a2a3e629312f6822/BRABUS%20900%20Crawler_outdoor%20%2839%29-1170x780.jpg'
-            ],
-            category: 'supercars',
-            collection: 'rocket-edition',
-            variants: [
-                { id: 'var_brabus_3_standard', size: 'Standard', price: 72000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_4',
-            name: 'BRABUS Crawler Supercar',
-            price: 80000000,
-            originalPrice: 85000000,
-            images: [
-                'https://www.brabus.com/f/b/19fb6a6a716ea45750c28cfa57856b2a6ad359/Crawler_Supercar-1920x1279-730x486.jpg'
-            ],
-            category: 'supercars',
-            collection: 'crawler',
-            variants: [
-                { id: 'var_brabus_4_standard', size: 'Standard', price: 80000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_5',
-            name: 'BRABUS Taycan',
-            price: 90000000,
-            originalPrice: 95000000,
-            images: [
-                'https://www.brabus.com/_Resources/Persistent/9/4/9/b/949b3366c639eaffe739dc71d850384c9140087b/Brabus_Taycan_004-1170x780.jpg'
-            ],
-            category: 'supercars',
-            collection: 'supercar',
-            variants: [
-                { id: 'var_brabus_5_standard', size: 'Standard', price: 90000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_6',
-            name: 'Mercedes-AMG GTR',
-            price: 88000000,
-            originalPrice: 90000000,
-            images: [
-                'https://www.mercedes-benz.com.au/content/dam/hq/passengercars/cars/landing-pages/amg-brand-area/amg/performance/09-2024/images/mercedes-amg-brand-area-performance-characteristics-formfunction-2176x1224-09-2024.jpg/1744718057949.jpg?im=Crop,rect=(0,0,2176,1224);Resize=(1280,720)',
-                'https://www.mercedes-benz.com.au/content/dam/hq/passengercars/cars/landing-pages/amg-brand-area/amg/performance/09-2024/images/mercedes-amg-brand-area-performance-characteristics-inside-2176x1224-09-2024.jpg/1744718058451.jpg?im=Crop,rect=(0,0,2176,1224);Resize=(1280,720)',
-                'https://www.mercedes-benz.com.au/content/dam/hq/passengercars/cars/landing-pages/amg-brand-area/amg/icons/09-2024/images/mercedes-amg-brand-area-icons-amg-gtr-2176x1224-09-2024.jpg/1744718060735.jpg?im=Crop,rect=(0,0,2176,1224);Resize=(1280,720)'
-            ],
-            category: 'supercars',
-            collection: 'rocket-gts',
-            variants: [
-                { id: 'var_brabus_6_standard', size: 'Standard', price: 88000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_7',
-            name: 'BMW M8 Coupe Fire Red',
-            price: 60000000,
-            originalPrice: 65000000,
-            images: [
-                'https://www.topgear.com/sites/default/files/cars-car/carousel/2019/10/bmw_m8_coupe_fire_red_033.jpg?w=892&h=502'
-            ],
-            category: 'studio',
-            collection: 'dsc',
-            variants: [
-                { id: 'var_brabus_7_standard', size: 'Standard', price: 60000000 }
-            ]
-        },
-        {
-            id: 'prod_brabus_8',
-            name: 'Fotos Website',
-            price: 55000000,
-            originalPrice: 57000000,
-            images: [
-                'https://www.brabus.com/f/8/f2f818f8086192a3d8d95a849b6e60767fae/fotos_website_16122023-24-520x780.jpg'
-            ],
-            category: 'website',
-            collection: 'fotos',
-            variants: [
-                { id: 'var_brabus_8_standard', size: 'Standard', price: 55000000 }
-            ]
-        },
-         {
-            id: 'prod_Dreams_1',
-            name: 'Tropical Dreams Crochet Mini Skirt Set',
-            price: 650000,
-            originalPrice: 700000,
-            images: [
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/05-20-25_S6_14_25GWY1328_YellowCombo_RK_PC_09-50-16_87875_MH-Totie_BH.jpg?v=1751324952&width=600&height=900&crop=center',
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/05-20-25_S6_14_25GWY1328_YellowCombo_RK_PC_09-51-31_87878_MH-Totie_BH_MH.jpg?v=1749669207&width=600&height=900&crop=center',
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/05-20-25_S6_14_25GWY1328_YellowCombo_RK_PC_09-50-00_87867_MH-Totie_BH_MH.jpg?v=1751324952&width=600&height=900&crop=center'
-            ],
-            category: 'clothes',
-            collection: '6x6',
-            variants: [
-                { id: 'var_brabus_1_standard', size: 'Standard', price: 65000000 }
-            ]
-        },
-        {
-            id: 'prod_Drems_1',
-            name: 'Island Bloom Crochet Maxi Skirt Set - Yellow/combo',
-            price: 65000,
-            originalPrice: 70000,
-            images: [
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/06-04-25_S3_66_KOLM5020601_Yellowcombo_TK_IM_14-09-42_1036_ES.jpg?v=1749231846&width=600&height=900&crop=center',
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/06-04-25_S3_66_KOLM5020601_Yellowcombo_TK_IM_14-10-33_1049_ES.jpg?v=1749231846&width=600&height=900&crop=center',
-            ],
-            category: 'clothes',
-            collection: 'clothes',
-            variants: [
-                { id: 'var_brabus_6_standard', size: 'Standard', price: 65000000 }
-            ]
-        },
-        {
-            id: 'prod_Drs_1',
-            name: 'Adira Hooded Sweater Top',
-            price: 45000,
-            originalPrice: 49000,
-            images: [
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/03-04-25_S2_37_KLQT4111301_Olive_ZSR_KS_JS_12-52-48_51787_PXF_SG.jpg?v=1741305337&width=600&height=900&crop=center',
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/03-04-25_S2_37_KLQT4111301_Olive_ZSR_KS_JS_12-52-48_51790_PXF.jpg?v=1741305337&width=600&height=900&crop=center',
-                'https://cdn.shopify.com/s/files/1/0293/9277/files/03-04-25_S2_37_KLQT4111301_Olive_ZSR_KS_JS_12-52-48_51805_PXF.jpg?v=1741305337&width=600&height=900&crop=center',
-            ],
-            category: 'clothes',
-            collection: 'clothes',
-            variants: [
-                { id: 'var_bras_3_standard', size: 'Standard', price: 65000000 }
-            ]
-        },
-    ],
-    categories: [
-        { id: 'supercars', name: 'Supercars', count: 6 },
-        { id: 'studio', name: 'Studio', count: 1 },
-        { id: 'website', name: 'Website', count: 1 },
-        { id: 'clothes', name: 'Clothes', count: 1 }
-
-    ],
-    collections: [
-        { id: '6x6', name: '6x6', count: 2 },
-        { id: 'rocket-edition', name: 'Rocket Edition', count: 1 },
-        { id: 'crawler', name: 'Crawler', count: 1 },
-        { id: 'supercar', name: 'Supercar', count: 1 },
-        { id: 'rocket-gts', name: 'Rocket GTS', count: 1 },
-        { id: 'dsc', name: 'DSC', count: 1 },
-        { id: 'fotos', name: 'Fotos', count: 1 },
-        { id: 'clothes', name: 'clothes', count: 3 },
-    ]
-};
 
 // Custom Image component that doesn't allow src editing
 export const ShopImage = ({
@@ -462,7 +274,6 @@ export const ShopFlexBox = ({
     const [fsProducts, setFsProducts] = useState([]);
     const [loadingProducts, setLoadingProducts] = useState(true);
     const [productsError, setProductsError] = useState(null);
-    const [usingMock, setUsingMock] = useState(false);
 
     // On a published site the products are its owner's; in the editor, your own.
     const { sellerUserId } = useCart();
@@ -490,35 +301,12 @@ export const ShopFlexBox = ({
         );
     }, [ownerId]);
 
-    // Map Firestore products into display shape (prices converted to cents to match existing formatPrice logic)
-    const mappedFsProducts = useMemo(() => fsProducts.map(p => {
-        const priceDollars = p?.metadata?.price ?? p?.price ?? 0;
-        const compareAtDollars = p?.metadata?.compareAtPrice ?? p?.metadata?.compareAt ?? undefined;
-        const collections = Array.isArray(p?.metadata?.collections) ? p.metadata.collections.filter(Boolean) : [];
-        return {
-            id: p.id,
-            name: p.name || 'Untitled Product',
-            price: Math.round(Number(priceDollars || 0) * 100),
-            originalPrice: compareAtDollars !== undefined ? Math.round(Number(compareAtDollars) * 100) : undefined,
-            images: Array.isArray(p.images) && p.images.length ? p.images : ['https://via.placeholder.com/400x300?text=No+Image'],
-            category: p?.metadata?.category || '',
-            collections,
-            variants: Array.isArray(p.variants) ? p.variants : []
-        };
-    }), [fsProducts]);
+    const mappedFsProducts = useMemo(() => fsProducts.map(onShelf).filter(Boolean), [fsProducts]);
 
-    const availableProducts = useMemo(() => {
-        if (mappedFsProducts.length) {
-            setUsingMock(false);
-            return mappedFsProducts;
-        }
-        if (disableMockFallback) {
-            setUsingMock(false);
-            return [];
-        }
-        setUsingMock(true);
-        return mockStripeProducts.products;
-    }, [mappedFsProducts, disableMockFallback]);
+    const availableProducts = useMemo(
+        () => shelf(mappedFsProducts, { editing: !hideEditorUI, hideSamples: disableMockFallback || loadingProducts }),
+        [mappedFsProducts, hideEditorUI, disableMockFallback, loadingProducts]
+    );
 
     const availableCategories = useMemo(() => {
         const counts = new Map();
@@ -548,7 +336,7 @@ export const ShopFlexBox = ({
         return `$${(price / 100).toFixed(2)}`;
     };
 
-    // Helper function to get products to display (from Firestore if available, fallback to mock)
+    // Helper function to get products to display 
     const getDisplayProducts = () => {
         const source = availableProducts;
         if (!source.length) return [];
@@ -596,36 +384,25 @@ export const ShopFlexBox = ({
     let addItem = () => {};
     try { ({ addItem } = useCart()); } catch {/* outside provider */}
 
+    const add = (product, variant) => addItem({
+        id: product.id,
+        name: variant ? `${product.name} - ${variant.name}` : product.name,
+        price: (variant || product).price,
+        images: variant?.image ? [variant.image] : product.images,
+    }, variant ? { variantId: variant.id } : undefined);
+
     const handleQuickAdd = (product) => {
-        if(!product) return;
-        if (Array.isArray(product.variants) && product.variants.length > 1) {
+        if (product.sample || product.soldOut) return;
+        if (product.variants.length > 1) {
             setCurrentProduct(product);
             setIsVariantModalOpen(true);
             return;
         }
-        try {
-            const price = typeof product.price === 'number' ? product.price : Math.round(Number(product.metadata?.price || 0) * 100);
-            addItem({
-                id: product.id,
-                name: product.name || product.title || 'Item',
-                price,
-                images: product.images || [],
-            });
-        } catch(e) { console.warn('[ShopFlexBox] quick add failed', e); }
+        add(product, product.variants[0]);
     };
 
     const handleVariantSelect = (variant) => {
-        if(!currentProduct || !variant) { setIsVariantModalOpen(false); return; }
-        try {
-            const base = currentProduct;
-            const price = typeof variant.price === 'number' ? variant.price : (typeof base.price === 'number' ? base.price : 0);
-            addItem({
-                id: base.id,
-                name: `${base.name || base.title || 'Item'} - ${variant.size || variant.name || variant.id}`,
-                price,
-                images: base.images || [],
-            }, { variantId: variant.id || variant.size || variant.name });
-        } catch(e) { console.warn('[ShopFlexBox] variant add failed', e); }
+        add(currentProduct, variant);
         setIsVariantModalOpen(false);
         setCurrentProduct(null);
     };
@@ -1023,15 +800,17 @@ export const ShopFlexBox = ({
                                 fontWeight: buttonFontWeight,
                                 width: '100%',
                                 border: buttonBorder,
-                                cursor: 'pointer',
+                                cursor: product.soldOut ? 'not-allowed' : 'pointer',
+                                opacity: product.soldOut ? 0.5 : 1,
                                 marginTop: buttonMarginTop
                             }}
+                            disabled={product.soldOut}
                             onClick={(e) => {
                                 e.preventDefault();
                                 handleQuickAdd(product);
                             }}
                         >
-                            🛒 Quick Add
+                            {product.soldOut ? 'Sold out' : product.variants.length > 1 ? 'Choose an option' : 'Add to cart'}
                         </button>
                     )}
                 </div>
@@ -1117,10 +896,11 @@ export const ShopFlexBox = ({
                             {!loadingProducts && !productsError && !showAllWhenNoSelection && 'No products selected'}
                             {!loadingProducts && !productsError && showAllWhenNoSelection && 'No products available'}
                         </div>
-                        <div style={{ fontSize: '14px', color: '#ccc', textAlign:'center' }}>
-                            Click edit to configure your shop
-                            {/* debug panel removed */}
-                        </div>
+                        {!hideEditorUI && (
+                            <div style={{ fontSize: '14px', color: '#767676', textAlign:'center' }}>
+                                Click edit to configure your shop
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -1210,38 +990,29 @@ export const ShopFlexBox = ({
                 />
             </Modal>
 
-            {/* Variant Selection Modal */}
             <Modal
-                title="Select Size"
+                title={currentProduct?.name}
                 open={isVariantModalOpen}
                 onCancel={() => setIsVariantModalOpen(false)}
                 footer={null}
                 width={400}
             >
-                {currentProduct && (
-                    <div>
-                        <div style={{ marginBottom: 16, textAlign: 'center' }}>
-                            <div style={{ fontSize: '16px', fontWeight: 600 }}>{currentProduct.name}</div>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                            {currentProduct.variants.map(variant => (
-                                <Button
-                                    key={variant.id}
-                                    style={{
-                                        height: 40,
-                                        border: '1px solid #d9d9d9',
-                                        borderRadius: 4
-                                    }}
-                                    onClick={() => handleVariantSelect(variant)}
-                                >
-                                    {variant.size}
-                                </Button>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                <div style={{ display: 'grid', gap: 8 }}>
+                    {currentProduct?.variants.map(variant => (
+                        <Button
+                            key={variant.id}
+                            size="large"
+                            disabled={variant.soldOut}
+                            onClick={() => handleVariantSelect(variant)}
+                            style={{ height: 'auto', minHeight: 44, display: 'flex', justifyContent: 'space-between', whiteSpace: 'normal', textAlign: 'left' }}
+                        >
+                            <span>{variant.name}</span>
+                            <span>{variant.soldOut ? 'Sold out' : formatPrice(variant.price)}</span>
+                        </Button>
+                    ))}
+                </div>
             </Modal>
-            
+
             {/* Context Menu */}
             {!hideEditorUI && (
                 <ContextMenu
@@ -1599,7 +1370,7 @@ const StyleEditorModal = ({
                                 onChange={(val) => setProp(p => p.disableMockFallback = val)}
                                 size="small"
                             />
-                            <span style={{ fontSize:12, color:'#555' }}>Disable mock fallback</span>
+                            <span style={{ fontSize:12, color:'#555' }}>Hide the sample products shown while my shop is empty</span>
                         </div>
                         {/* debug logging toggle removed */}
                     </div>

@@ -1,169 +1,33 @@
-import { NextResponse } from 'next/server';
-import { db, collection, getDocs, query } from '@/lib/serverFirestore';
-import { requireAdmin } from '@/lib/routeGuard';
+import { requireAdmin, refuse } from '@/lib/routeGuard';
+import { everySite, everyUser, emailsSince, toCsv } from '@/lib/platformNumbers';
+import { platformFailure } from '@/lib/platformFailure';
 
+const FILES = {
+  sites: async () => toCsv(
+    ['Site ID', 'Name', 'Username', 'Status', 'Web address', 'Custom domain', 'Created', 'Updated'],
+    (await everySite(await everyUser())).map((s) => [s.id, s.name, s.username, s.status, s.subdomain, s.customDomain, s.createdAt, s.updatedAt])
+  ),
+  users: async () => toCsv(
+    ['User ID', 'Username', 'Name', 'Email', 'Plan', 'Joined'],
+    (await everyUser()).map((u) => [u.uid, u.username, u.displayName, u.email, u.tier || u.subscriptionTier || 'free', u.createdAt])
+  ),
+  emails: async () => toCsv(
+    ['Email ID', 'To', 'Subject', 'Status', 'Sent', 'Opens', 'Clicks'],
+    (await emailsSince(new Date(0))).map((m) => [m.id, m.to, m.subject, m.status, m.createdAt, m.opensCount || 0, m.clicksCount || 0])
+  )
+};
+
+// GET /api/admin/platform/export?type=sites|users|emails
 export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+  const type = new URL(request.url).searchParams.get('type') || 'sites';
+  if (!Object.hasOwn(FILES, type)) return refuse('BAD_REQUEST', 'Choose sites, users or emails');
   try {
-    const { searchParams } = new URL(request.url);
-    const type = searchParams.get('type') || 'sites';
-    const range = searchParams.get('range') || '30d';
-    
-    const { response } = await requireAdmin(request);
-    if (response) return response;
-
-    // Generate CSV data based on type
-    let csvData = '';
-    
-    switch (type) {
-      case 'sites':
-        csvData = await exportSitesData();
-        break;
-      case 'users':
-        csvData = await exportUsersData();
-        break;
-      case 'analytics':
-        csvData = await exportAnalyticsData();
-        break;
-      case 'emails':
-        csvData = await exportEmailsData();
-        break;
-      default:
-        return NextResponse.json({ error: 'Invalid export type' }, { status: 400 });
-    }
-
-    // Return CSV data
-    return new NextResponse(csvData, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv',
-        'Content-Disposition': `attachment; filename=platform-${type}-${range}.csv`
-      }
+    return new Response(await FILES[type](), {
+      headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="platform-${type}.csv"` }
     });
-
   } catch (error) {
-    console.error('Error exporting data:', error);
-    return NextResponse.json({ 
-      error: 'Failed to export data',
-      details: error.message 
-    }, { status: 500 });
-  }
-}
-
-async function exportSitesData() {
-  try {
-    const sitesQuery = query(collection(db, 'sites'));
-    const sitesSnapshot = await getDocs(sitesQuery);
-    
-    let csv = 'Site ID,Site Name,Username,Status,Total Views,Created At,Updated At,Domain\n';
-    
-    sitesSnapshot.forEach(doc => {
-      const data = doc.data();
-      const row = [
-        doc.id,
-        `"${data.name || 'Untitled'}"`,
-        data.username || '',
-        data.status || 'draft',
-        data.totalViews || 0,
-        data.createdAt?.toDate?.()?.toISOString() || '',
-        data.updatedAt?.toDate?.()?.toISOString() || '',
-        data.customDomain || `${data.username}.glow.com/${data.name}`
-      ].join(',');
-      csv += row + '\n';
-    });
-
-    return csv;
-
-  } catch (error) {
-    console.error('Error exporting sites data:', error);
-    return 'Error,Error exporting sites data\n';
-  }
-}
-
-async function exportUsersData() {
-  try {
-    const usersQuery = query(collection(db, 'users'));
-    const usersSnapshot = await getDocs(usersQuery);
-    
-    let csv = 'User ID,Username,Display Name,Email,Tier,Created At,Last Active,Email Verified\n';
-    
-    usersSnapshot.forEach(doc => {
-      const data = doc.data();
-      const row = [
-        doc.id,
-        data.username || '',
-        `"${data.displayName || ''}"`,
-        data.email || '',
-        data.tier || 'free',
-        data.createdAt?.toDate?.()?.toISOString() || '',
-        data.lastActiveAt?.toDate?.()?.toISOString() || '',
-        data.emailVerified || false
-      ].join(',');
-      csv += row + '\n';
-    });
-
-    return csv;
-
-  } catch (error) {
-    console.error('Error exporting users data:', error);
-    return 'Error,Error exporting users data\n';
-  }
-}
-
-async function exportAnalyticsData() {
-  try {
-    const analyticsQuery = query(collection(db, 'analytics'));
-    const analyticsSnapshot = await getDocs(analyticsQuery);
-    
-    let csv = 'Analytics ID,Site ID,Visitor ID,Page Views,Timestamp,User Agent,Referrer\n';
-    
-    analyticsSnapshot.forEach(doc => {
-      const data = doc.data();
-      const row = [
-        doc.id,
-        data.siteId || '',
-        data.visitorId || '',
-        data.pageViews || 0,
-        data.timestamp?.toDate?.()?.toISOString() || '',
-        `"${data.userAgent || ''}"`,
-        `"${data.referrer || ''}"`
-      ].join(',');
-      csv += row + '\n';
-    });
-
-    return csv;
-
-  } catch (error) {
-    console.error('Error exporting analytics data:', error);
-    return 'Error,Error exporting analytics data\n';
-  }
-}
-
-async function exportEmailsData() {
-  try {
-    const emailQuery = query(collection(db, 'emailLogs'));
-    const emailSnapshot = await getDocs(emailQuery);
-    
-    let csv = 'Email ID,Recipient,Subject,Status,Sent At,Delivered,Opened,Clicked\n';
-    
-    emailSnapshot.forEach(doc => {
-      const data = doc.data();
-      const row = [
-        doc.id,
-        data.recipient || '',
-        `"${data.subject || ''}"`,
-        data.status || '',
-        data.timestamp?.toDate?.()?.toISOString() || '',
-        data.delivered || false,
-        data.opened || false,
-        data.clicked || false
-      ].join(',');
-      csv += row + '\n';
-    });
-
-    return csv;
-
-  } catch (error) {
-    console.error('Error exporting emails data:', error);
-    return 'Error,Error exporting emails data\n';
+    return platformFailure('The file could not be made', error);
   }
 }

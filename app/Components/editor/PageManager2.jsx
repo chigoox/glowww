@@ -698,28 +698,28 @@ const PageManager2 = ({
     
     const treeNode = {
       title: (
-        <div className="flex items-center justify-between w-full group hover:bg-gray-50 -mx-2 px-2 py-1 rounded transition-all">
+        <div className="flex items-center justify-between w-full group hover:bg-sunken -mx-2 px-2 py-1 rounded transition-all">
           <div className="flex items-center space-x-2">
             {page.isHome ? (
-              <HomeOutlined className="text-blue-600" />
+              <HomeOutlined className="text-link" />
             ) : (
-              <FileTextOutlined className="text-gray-500" />
+              <FileTextOutlined className="text-ink-faint" />
             )}
             <div className="flex flex-col">
               <span className={`${
                 page.key === currentPageKey 
-                  ? 'font-semibold text-blue-700 bg-blue-100 px-2 py-1 rounded-md' 
-                  : 'text-gray-700 hover:text-gray-900'
+                  ? 'font-semibold text-link bg-accent-soft px-2 py-1 rounded-md' 
+                  : 'text-ink-soft hover:text-ink'
               } transition-all`}>
                 {page.title}
               </span>
-              <span className="text-xs text-gray-400 mt-0.5">
+              <span className="text-xs text-ink-faint mt-0.5">
                 {page.path}
               </span>
             </div>
             {page.key === currentPageKey && unsavedChanges && (
-              <span className="text-orange-500 text-xs flex items-center">
-                <span className="w-1.5 h-1.5 bg-orange-500 rounded-full mr-1 animate-pulse"></span>
+              <span className="text-warn text-xs flex items-center">
+                <span className="w-1.5 h-1.5 bg-warn rounded-full mr-1"></span>
                 ●
               </span>
             )}
@@ -730,7 +730,7 @@ const PageManager2 = ({
                 type="text"
                 size="small"
                 icon={<PlusOutlined />}
-                className="text-gray-400 hover:text-blue-600 hover:bg-blue-50"
+                className="text-ink-faint hover:text-link hover:bg-accent-soft"
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedPageKey(page.key);
@@ -755,7 +755,7 @@ const PageManager2 = ({
                   type="text"
                   size="small"
                   icon={<DeleteOutlined />}
-                  className="text-gray-400 hover:text-red-600 hover:bg-red-50"
+                  className="text-ink-faint hover:text-bad hover:bg-bad/12"
                   onClick={(e) => e.stopPropagation()}
                 />
               </Popconfirm>
@@ -1054,13 +1054,13 @@ const PageManager2 = ({
       >
         <div className="space-y-3">
           <p>You have unsaved changes on the current page.</p>
-          <div className="bg-blue-50 p-3 rounded">
+          <div className="bg-accent-soft p-3 rounded">
             <p><strong>Save & Switch:</strong> Save your changes and switch to the new page</p>
             <p><strong>Don't Save:</strong> Switch without saving (changes will be lost)</p>
             <p><strong>Cancel:</strong> Stay on the current page</p>
           </div>
           {pendingPageSwitch && (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-ink-soft">
               Switching to: <strong>{pages.find(p => p.key === pendingPageSwitch)?.title || pendingPageSwitch}</strong>
             </p>
           )}

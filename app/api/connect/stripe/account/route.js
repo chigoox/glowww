@@ -6,11 +6,11 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { requireAuth } from '@/lib/apiAuth';
 import { isDocId, refuse } from '@/lib/routeGuard';
 
-// The ways to pay a seller has left on for one of their published sites.
+// The ways to pay a seller has left on for one of their published sites. PayPal
+// stays off everywhere until its checkout is built (api/paypal/create-order).
 async function acceptedAt(sellerId, siteId, connected) {
   const site = connected && (await adminDb.collection('users').doc(sellerId).collection('sites').doc(siteId).get()).data();
-  const chosen = site?.isPublished && site.paymentProviders;
-  return { stripe: !!chosen && chosen.stripe !== false, paypal: !!chosen && chosen.paypal !== false };
+  return { stripe: !!site?.isPublished && site.paymentProviders?.stripe !== false, paypal: false };
 }
 
 // Public: a shopper's cart asks whether a seller can take payments, and with a

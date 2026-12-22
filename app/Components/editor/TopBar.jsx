@@ -251,31 +251,31 @@ export const TopBar = () => {
       label: (
         <div className={`flex items-center justify-between py-3 px-4 min-w-[320px] rounded-lg transition-all duration-200 ${
           isCurrent 
-            ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-l-4 border-blue-500 shadow-sm' 
-            : 'hover:bg-slate-50 hover:shadow-sm'
+            ? 'bg-soft border-l-4 border-accent shadow-sm' 
+            : 'hover:bg-sunken hover:shadow-sm'
         }`}>
           <div className="flex items-center space-x-3">
             <div className={`w-2.5 h-2.5 rounded-full transition-colors ${
-              isCurrent ? 'bg-blue-500 shadow-sm' : 'bg-slate-300'
+              isCurrent ? 'bg-accent shadow-sm' : 'bg-sunken'
             }`} />
             <div className="flex flex-col">
               <span className={`text-sm transition-colors ${
-                isCurrent ? 'font-semibold text-blue-700' : 'font-medium text-slate-700'
+                isCurrent ? 'font-semibold text-link' : 'font-medium text-ink-soft'
               }`}>
                 {entry.description}
               </span>
               {isCurrent && (
-                <span className="text-xs text-blue-600 font-medium bg-blue-100 px-2 py-0.5 rounded-full mt-1 w-fit">
+                <span className="text-xs text-link font-medium bg-accent-soft px-2 py-0.5 rounded-full mt-1 w-fit">
                   Current
                 </span>
               )}
             </div>
           </div>
           <div className="text-right">
-            <span className="text-xs text-slate-500 font-medium">
+            <span className="text-xs text-ink-faint font-medium">
               {entry.timestamp}
             </span>
-            <div className="text-xs text-slate-400 mt-0.5">
+            <div className="text-xs text-ink-faint mt-0.5">
               #{index}
             </div>
           </div>
@@ -291,14 +291,14 @@ export const TopBar = () => {
       {
         key: 'header',
         label: (
-          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-slate-100">
+          <div className="px-4 py-3 border-b border-line bg-soft">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-700">Edit History</span>
-              <span className="text-xs bg-slate-200 text-slate-600 px-2 py-1 rounded-full font-medium">
+              <span className="text-sm font-semibold text-ink-soft">Edit History</span>
+              <span className="text-xs bg-sunken text-ink-soft px-2 py-1 rounded-full font-medium">
                 {historyEntries.length} entries
               </span>
             </div>
-            <div className="text-xs text-slate-500 mt-1">
+            <div className="text-xs text-ink-faint mt-1">
               Click any entry to jump to that point in time
             </div>
           </div>
@@ -309,10 +309,10 @@ export const TopBar = () => {
     ] : [{
       key: 'empty',
       label: (
-        <div className="text-center py-12 text-slate-500">
+        <div className="text-center py-12 text-ink-faint">
           <HistoryOutlined className="text-3xl mb-3 opacity-40" />
           <div className="text-sm font-medium mb-1">No history available</div>
-          <div className="text-xs text-slate-400">Start editing to build your history</div>
+          <div className="text-xs text-ink-faint">Start editing to build your history</div>
         </div>
       ),
       disabled: true
@@ -328,14 +328,14 @@ export const TopBar = () => {
 
   return (
     <>
-      <div className="w-full bg-gray-50 border-b border-slate-200 shadow-lg px-2 py-0.5">
-        <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl border border-slate-200 shadow-sm">
+      <div className="w-full bg-soft border-b border-line shadow-lg px-2 py-0.5">
+        <div className="bg-soft rounded-xl border border-line shadow-sm">
           <div className="flex items-center justify-between px-3 py-1.5">
           
           {/* Left Section - Editor Controls */}
           <div className="flex items-center space-x-3">
             {/* Enable/Disable Toggle */}
-            <div className="flex items-center space-x-3 bg-white rounded-lg px-2.5 py-1 shadow-sm border border-slate-200">
+            <div className="flex items-center space-x-3 bg-panel rounded-lg px-2.5 py-1 shadow-sm border border-line">
               <Switch 
                 checked={enabled} 
                 onChange={(value) => {
@@ -344,15 +344,15 @@ export const TopBar = () => {
                     options.enabled = value;
                   });
                 }}
-                className="data-[state=checked]:bg-emerald-500"
+                className=""
               />
-              <span className="text-sm font-medium text-slate-700">
+              <span className="text-sm font-medium text-ink-soft">
                 {enabled ? 'Editor On' : 'Editor Off'}
               </span>
             </div>
 
             {/* History Controls */}
-            <div className="flex items-center space-x-2 bg-white rounded-lg px-2.5 py-1 shadow-sm border border-slate-200">
+            <div className="flex items-center space-x-2 bg-panel rounded-lg px-2.5 py-1 shadow-sm border border-line">
               {/* Undo Button */}
               <Tooltip title={canUndo ? "Undo last action (Ctrl+Z)" : "Nothing to undo"}>
                 <Button
@@ -362,8 +362,8 @@ export const TopBar = () => {
                   onClick={handleUndo}
                   className={`h-6 w-6 flex items-center justify-center rounded-lg border-0 transition-all duration-200 ${
                     canUndo 
-                      ? 'hover:bg-blue-50 hover:text-blue-600 hover:shadow-sm text-slate-600' 
-                      : 'text-slate-300'
+                      ? 'hover:bg-accent-soft hover:text-link hover:shadow-sm text-ink-soft' 
+                      : 'text-ink-faint'
                   }`}
                   type="text"
                 />
@@ -378,29 +378,29 @@ export const TopBar = () => {
                   onClick={handleRedo}
                   className={`h-6 w-6 flex items-center justify-center rounded-lg border-0 transition-all duration-200 ${
                     canRedo 
-                      ? 'hover:bg-emerald-50 hover:text-emerald-600 hover:shadow-sm text-slate-600' 
-                      : 'text-slate-300'
+                      ? 'hover:bg-good/12 hover:text-good hover:shadow-sm text-ink-soft' 
+                      : 'text-ink-faint'
                   }`}
                   type="text"
                 />
               </Tooltip>
 
               {/* Divider */}
-              <div className="w-px h-5 bg-slate-200 mx-1"></div>
+              <div className="w-px h-5 bg-sunken mx-1"></div>
 
               {/* History Dropdown */}
               <Dropdown
                 menu={historyDropdownMenu}
                 placement="bottomLeft"
                 trigger={['click']}
-                overlayClassName="shadow-xl border border-slate-200 rounded-xl overflow-hidden"
+                overlayClassName="shadow-xl border border-line rounded-xl overflow-hidden"
               >
                 <Tooltip title="View and navigate edit history">
                   <Button
                     icon={<HistoryOutlined className="text-base" />}
                     size="middle"
                     type="text"
-                    className="h-6 flex items-center space-x-2 px-2.5 rounded-lg border-0 hover:bg-purple-50 hover:text-purple-600 hover:shadow-sm transition-all duration-200 text-slate-600"
+                    className="h-6 flex items-center space-x-2 px-2.5 rounded-lg border-0 hover:bg-accent-soft hover:text-link hover:shadow-sm transition-all duration-200 text-ink-soft"
                   >
                     <span className="text-sm font-medium hidden sm:inline">History</span>
                   </Button>
@@ -409,19 +409,19 @@ export const TopBar = () => {
             </div>
 
             {/* Snap & Grid Controls */}
-            <div className="flex items-center space-x-2 bg-white rounded-lg px-2.5 py-1 shadow-sm border border-slate-200">
+            <div className="flex items-center space-x-2 bg-panel rounded-lg px-2.5 py-1 shadow-sm border border-line">
               <SnapGridControls />
             </div>
 
             {/* Breakpoint Selector */}
-            <div className="flex items-center space-x-2 bg-white rounded-lg px-2.5 py-1 shadow-sm border border-slate-200">
-              <div className="text-xs font-medium text-slate-600 mr-2 hidden sm:inline">Viewport</div>
+            <div className="flex items-center space-x-2 bg-panel rounded-lg px-2.5 py-1 shadow-sm border border-line">
+              <div className="text-xs font-medium text-ink-soft mr-2 hidden sm:inline">Viewport</div>
               <div className="flex items-center space-x-1">
                 {['auto','sm','regular','lg','xl'].map(k => (
                   <button
                     key={k}
                     onClick={() => setBreakpoint(k)}
-                    className={`px-2 py-0.5 text-xs rounded ${bp.current === k ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                    className={`px-2 py-0.5 text-xs rounded ${bp.current === k ? 'bg-accent text-white' : 'text-ink-soft hover:bg-sunken'}`}
                     title={k === 'auto' ? 'Auto (no forced width)' : `${k} - ${bp.widths?.[k] || ''}px`}
                   >
                     {k === 'auto' ? 'Auto' : k.toUpperCase()}
@@ -431,14 +431,14 @@ export const TopBar = () => {
             </div>
 
             {/* Settings Button */}
-            <div className="flex items-center space-x-2 bg-white rounded-lg px-2.5 py-1 shadow-sm border border-slate-200">
+            <div className="flex items-center space-x-2 bg-panel rounded-lg px-2.5 py-1 shadow-sm border border-line">
               <Tooltip title="Editor Settings & Preferences">
                 <Button
                   icon={<SettingOutlined className="text-base" />}
                   size="middle"
                   type="text"
                   onClick={() => setSettingsModalOpen(true)}
-                  className="h-6 flex items-center space-x-2 px-2.5 rounded-lg border-0 hover:bg-orange-50 hover:text-orange-600 hover:shadow-sm transition-all duration-200 text-slate-600"
+                  className="h-6 flex items-center space-x-2 px-2.5 rounded-lg border-0 hover:bg-warn/12 hover:text-warn hover:shadow-sm transition-all duration-200 text-ink-soft"
                 >
                   <span className="text-sm font-medium hidden sm:inline">Settings</span>
                 </Button>
@@ -448,7 +448,7 @@ export const TopBar = () => {
 
           {/* Center Section - Branding/Logo Space (optional) */}
           <div className="hidden md:flex items-center">
-            <div className="text-lg font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+            <div className="text-lg font-semibold bg-accent bg-clip-text text-transparent">
               Glowww Editor
             <div className="text-xs text-center">Made by ED5</div>
             </div>
@@ -456,12 +456,12 @@ export const TopBar = () => {
 
           {/* Right Section - Management Controls */}
           <div className="flex items-center space-x-1.5">
-            <div className="flex items-center space-x-1.5 bg-white rounded-lg px-1.5 py-1 shadow-sm border border-slate-200">
+            <div className="flex items-center space-x-1.5 bg-panel rounded-lg px-1.5 py-1 shadow-sm border border-line">
               <PageManager />
               <PreviewButton />
             </div>
             
-            <div className="flex items-center space-x-1.5 bg-white rounded-lg px-1.5 py-1 shadow-sm border border-slate-200">
+            <div className="flex items-center space-x-1.5 bg-panel rounded-lg px-1.5 py-1 shadow-sm border border-line">
               <LoadProject />
               <ExportManager />
               <Tooltip title="Props Manager">
@@ -470,7 +470,7 @@ export const TopBar = () => {
                   size="middle"
                   type="text"
                   onClick={() => setPropsModalOpen(true)}
-                  className="h-6 flex items-center space-x-2 px-2.5 rounded-lg border-0 hover:bg-violet-50 hover:text-violet-600 hover:shadow-sm transition-all duration-200 text-slate-600"
+                  className="h-6 flex items-center space-x-2 px-2.5 rounded-lg border-0 hover:bg-violet-50 hover:text-violet-600 hover:shadow-sm transition-all duration-200 text-ink-soft"
                 >
                   <span className="text-sm font-medium hidden sm:inline">Props</span>
                 </Button>

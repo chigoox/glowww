@@ -120,7 +120,7 @@ const LoadProject = () => {
           size="small"
           type="text"
           onClick={handleLoadProject}
-          className="hover:bg-blue-50 hover:text-blue-600 transition-colors"
+          className="hover:bg-accent-soft hover:text-link transition-colors"
         />
       </Tooltip>
       {/* Load Modal */}
@@ -144,7 +144,7 @@ const LoadProject = () => {
                 {allProjects.map((project, index) => (
                   <div 
                     key={index}
-                    className="flex items-center justify-between p-2 border rounded hover:bg-gray-50 cursor-pointer"
+                    className="flex items-center justify-between p-2 border rounded hover:bg-sunken cursor-pointer"
                     onClick={() => {
                       setLoadData(project.data);
                     }}
@@ -171,7 +171,7 @@ const LoadProject = () => {
               type="file"
               accept=".glowproj,.glow,.txt"
               onChange={handleFileUpload}
-              className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              className="block w-full text-sm text-ink-faint file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-accent-soft file:text-link hover:file:bg-accent-soft"
             />
           </div>
           
@@ -184,7 +184,7 @@ const LoadProject = () => {
               rows={6}
               placeholder="Paste your saved project data here..."
             />
-            <p className="text-xs text-gray-500 mt-2">
+            <p className="text-xs text-ink-faint mt-2">
               Supports both project files (.glowproj) and legacy single page saves (.glow). Note: Projects are now auto-saved automatically.
             </p>
           </div>

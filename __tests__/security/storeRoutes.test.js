@@ -62,6 +62,63 @@ it('reuses a price only when it belongs to the product being saved', async () =>
   expect(theirs.stripePriceId).not.toBe('price_theirs');
 });
 
+it('tells Stripe about a product in plain words', async () => {
+  const productData = { name: 'Comb', description: '<p>Fine <b>teeth</b></p>', metadata: { price: 5, tags: ['hair', 'tools'] } };
+  await add('ann', { productData });
+  await save('ann', { id: 'p1', ...productData });
+  const sent = stripeState.calls.filter(({ name, args }) => name.startsWith('products.') && args.name);
+  expect(sent).toHaveLength(2);
+  for (const { args } of sent) {
+    expect(args.description).toBe('Fine teeth');
+    expect(args.metadata.tags).toBe('hair, tools');
+  }
+  expect(db.read('products/p1')).toMatchObject({ description: productData.description, metadata: { tags: ['hair', 'tools'] } });
+});
+
+// Stripe refuses a new product whose description is an empty text.
+it('leaves the description out when there is none', async () => {
+  await add('ann', { productData: { name: 'Comb', description: '<p></p>', metadata: { price: 5 } } });
+  expect(stripeState.calls.find(({ name }) => name === 'products.create').args.description).toBeUndefined();
+});
+
+it('keeps the stock held for unpaid orders when a product is edited', async () => {
+  const variants = [{ id: 'a', title: 'S', price: 20, quantity: 5, reserved: 2, stripePriceId: 'price_mine' }];
+  await db.doc('products/p1').update({ reserved: 3, variants });
+  await save('ann', { id: 'p1', name: 'Clay', reserved: 0, hasVariants: true, variants: [{ ...variants[0], quantity: 9, reserved: 0 }, { id: 'b', title: 'M', price: 20, reserved: 7 }] });
+  expect(db.read('products/p1').reserved).toBe(3);
+  expect(db.read('products/p1').variants.map(({ quantity, reserved }) => ({ quantity, reserved }))).toEqual([{ quantity: 9, reserved: 2 }, { quantity: undefined, reserved: undefined }]);
+});
+
+describe('when Stripe will not take the product', () => {
+  const answer = async (failure) => {
+    stripeState.failure = failure;
+    return Promise.all([add('ann', { productData: { name: 'Comb', metadata: { price: 5 } } }), save('ann', { id: 'p1', name: 'Clay' })])
+      .then((responses) => Promise.all(responses.map(async (response) => ({ status: response.status, ...(await response.json()) }))));
+  };
+
+  it('says so in plain words when Stripe cannot be reached', async () => {
+    const down = Object.assign(new Error('An error occurred with our connection to Stripe. Request was retried 1 times.'), { type: 'StripeConnectionError' });
+    for (const result of await answer(down)) {
+      expect(result).toMatchObject({ status: 502, code: 'STRIPE_UNAVAILABLE', error: 'Stripe did not answer, so the product was not saved. Try again in a minute.' });
+    }
+    expect(db.read('products/p1').name).toBe('Pomade');
+  });
+
+  it("passes on what Stripe says is wrong with the owner's product", async () => {
+    const small = Object.assign(new Error('Amount must be at least $0.50 usd'), { type: 'StripeInvalidRequestError' });
+    for (const result of await answer(small)) expect(result).toMatchObject({ status: 400, error: 'Amount must be at least $0.50 usd' });
+  });
+});
+
+it('says which variant has no price instead of throwing it away', async () => {
+  const productData = { name: 'Shirt', hasVariants: true, variants: [{ id: 'a', title: 'Size: S', price: 20 }, { id: 'b', title: 'Size: M', price: 0 }] };
+  for (const response of [await add('ann', { productData }), await save('ann', { id: 'p1', ...productData })]) {
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain('Size: M');
+  }
+  expect(stripeState.calls).toEqual([]);
+});
+
 it('never marks an order as paid through the unfinished PayPal checkout', async () => {
   for (const [route, path] of [[paypalOrder, 'create-order'], [paypalCapture, 'capture-order']]) {
     const response = await route.POST(call(`/api/paypal/${path}`, {

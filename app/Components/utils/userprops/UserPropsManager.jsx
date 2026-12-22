@@ -540,10 +540,10 @@ export const UserPropsManager = ({ visible, onClose, nodeId, title = t('userprop
           )}
           {meta.global && <Tag color="gold" icon={<GlobalOutlined />}>G</Tag>}
           {node.meta?.aliasGlobalId && <Tag color="geekblue">Alias</Tag>}
-          {node.meta?.expression && <Tooltip title="Computed"><FunctionOutlined style={{ fontSize: 12, color: '#1677ff' }} /></Tooltip>}
-          {node.meta?.expressionError && <Tooltip title={node.meta.expressionError}><WarningOutlined style={{ fontSize: 12, color: '#faad14' }} /></Tooltip>}
-          {Array.isArray(node.meta?.watchers) && node.meta.watchers.length > 0 && <Tooltip title={`${node.meta.watchers.length} ${t('userprops.watchers.count')}`}><EyeOutlined style={{ fontSize: 12, color: '#52c41a' }} /></Tooltip>}
-          {validationErrors[path] && <Tooltip title={validationErrors[path].join('\n')}><Badge count={validationErrors[path].length} size="small" style={{ background: '#ff4d4f' }} /></Tooltip>}
+          {node.meta?.expression && <Tooltip title="Computed"><FunctionOutlined style={{ fontSize: 12, color: 'var(--link-color)' }} /></Tooltip>}
+          {node.meta?.expressionError && <Tooltip title={node.meta.expressionError}><WarningOutlined style={{ fontSize: 12, color: 'var(--warning-color)' }} /></Tooltip>}
+          {Array.isArray(node.meta?.watchers) && node.meta.watchers.length > 0 && <Tooltip title={`${node.meta.watchers.length} ${t('userprops.watchers.count')}`}><EyeOutlined style={{ fontSize: 12, color: 'var(--success-color)' }} /></Tooltip>}
+          {validationErrors[path] && <Tooltip title={validationErrors[path].join('\n')}><Badge count={validationErrors[path].length} size="small" style={{ background: 'var(--error-color)' }} /></Tooltip>}
           {!isContainer && renderPrimitiveEditor(path, node)}
           {!isRoot && !node.meta?.aliasGlobalId && (
             <Tooltip title="Promote to Global (creates site-wide value and converts this to alias)">
@@ -948,7 +948,7 @@ function MetricsBar({ nodeId, query, refreshTrigger }) {
   if (!metrics) return <Typography.Text type="secondary" style={{fontSize:12}}>{t('userprops.metrics.none')}</Typography.Text>;
   return (
     <Tooltip title={`Evaluation took ${metrics.tookMs}ms`}>
-      <div style={{fontSize:12, background:'#f5f5f5', padding:'2px 6px', borderRadius:4, display:'flex', gap:8}}>
+      <div style={{fontSize:12, background:'var(--bg-secondary)', padding:'2px 6px', borderRadius:4, display:'flex', gap:8}}>
         <span>⏱ {metrics.tookMs}ms</span>
         <span>{t('userprops.metrics.expressions.short')} {metrics.expressionEvaluations}</span>
         <span>{t('userprops.metrics.watchers.short')} {metrics.watchersTriggered}</span>

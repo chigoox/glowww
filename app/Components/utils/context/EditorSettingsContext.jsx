@@ -63,48 +63,11 @@ const DEFAULT_SETTINGS = {
     maxHistorySteps: 50
   },
 
-  // Theme Settings
-  theme: {
-    mode: 'light', // 'light' | 'dark' | 'auto'
-    autoFollowSystem: false
-  },
+  // How the app looks: { look: 'dark' | 'light' | 'auto' }, and any colours of
+  // their own. Empty until somebody chooses; lib/appTheme.js has the standard ones.
+  theme: {},
+  colors: {},
 
-  // Color Customization Settings
-  colors: {
-    // Canvas & Background Colors
-    canvas: {
-      background: '#ffffff',
-      gridLines: '#e0e0e0',
-      rulers: '#f5f5f5'
-    },
-    
-    // UI Panel Colors
-    panels: {
-      background: '#fafafa',
-      border: '#d9d9d9',
-      text: '#000000',
-      accent: '#1890ff'
-    },
-    
-    // Component Colors
-    components: {
-      selection: '#0088ff',
-      hover: '#40a9ff',
-      guides: '#0066ff',
-      distance: '#ff6600'
-    },
-    
-    // Text & Interface Colors
-    interface: {
-      primary: '#000000',
-      secondary: '#666666',
-      disabled: '#bfbfbf',
-      success: '#52c41a',
-      warning: '#faad14',
-      error: '#ff4d4f'
-    }
-  }
-  ,
   // Breakpoint / viewport override settings for editor preview
   breakpoints: {
     current: 'auto', // 'auto'|'sm'|'regular'|'lg'|'xl'|'custom'

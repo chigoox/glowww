@@ -183,7 +183,7 @@ export const useDropPositionCorrection = () => {
         }
         if (!containerElement) {
           // Last resort - use the main editor container
-          containerElement = document.querySelector('.flex-1.p-4.overflow-auto.bg-gray-100, .editor-canvas');
+          containerElement = document.querySelector('.editor-canvas');
         }
         
         if (containerElement) {

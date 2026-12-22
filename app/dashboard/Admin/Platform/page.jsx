@@ -618,7 +618,7 @@ export default function PlatformAdminPage() {
                       justifyContent: 'space-between', 
                       alignItems: 'center',
                       padding: '8px 0',
-                      borderBottom: index < topSites.length - 1 ? '1px solid #f0f0f0' : 'none'
+                      borderBottom: index < topSites.length - 1 ? '1px solid var(--border-color)' : 'none'
                     }}>
                       <Space>
                         <Tag color="blue">{index + 1}</Tag>
@@ -648,7 +648,7 @@ export default function PlatformAdminPage() {
                       alignItems: 'center', 
                       gap: 12,
                       padding: '8px 0',
-                      borderBottom: index < recentActivity.length - 1 ? '1px solid #f0f0f0' : 'none'
+                      borderBottom: index < recentActivity.length - 1 ? '1px solid var(--border-color)' : 'none'
                     }}>
                       <Avatar 
                         icon={
@@ -761,7 +761,7 @@ export default function PlatformAdminPage() {
                   suffix="%"
                   precision={1}
                   valueStyle={{ 
-                    color: emailMetrics.deliveryRate > 95 ? '#52c41a' : 
+                    color: emailMetrics.deliveryRate > 95 ? 'var(--success-color)' : 
                            emailMetrics.deliveryRate > 90 ? '#faad14' : '#ff4d4f' 
                   }}
                 />
@@ -775,7 +775,7 @@ export default function PlatformAdminPage() {
                   suffix="%"
                   precision={1}
                   valueStyle={{ 
-                    color: emailMetrics.openRate > 20 ? '#52c41a' : 
+                    color: emailMetrics.openRate > 20 ? 'var(--success-color)' : 
                            emailMetrics.openRate > 15 ? '#faad14' : '#ff4d4f' 
                   }}
                 />
@@ -789,7 +789,7 @@ export default function PlatformAdminPage() {
                   suffix="%"
                   precision={1}
                   valueStyle={{ 
-                    color: emailMetrics.clickRate > 3 ? '#52c41a' : 
+                    color: emailMetrics.clickRate > 3 ? 'var(--success-color)' : 
                            emailMetrics.clickRate > 2 ? '#faad14' : '#ff4d4f' 
                   }}
                 />
@@ -834,7 +834,7 @@ export default function PlatformAdminPage() {
                       justifyContent: 'space-between', 
                       alignItems: 'center',
                       padding: '12px 0',
-                      borderBottom: index < 5 ? '1px solid #f0f0f0' : 'none'
+                      borderBottom: index < 5 ? '1px solid var(--border-color)' : 'none'
                     }}>
                       <Space>
                         <div style={{

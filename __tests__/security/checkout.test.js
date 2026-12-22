@@ -76,6 +76,58 @@ describe('making an order', () => {
   });
 });
 
+describe('products saved from the product form', () => {
+  const shop = (id, product) => firebase.adminDb.doc(`products/${id}`).set({ userId: 'sam', name: id, metadata: { price: 10 }, ...product });
+  const sizes = [{ id: 's', title: 'S', price: 10, quantity: 1, active: true }, { id: 'l', title: 'L', price: 12, quantity: 4, active: false }];
+
+  it('sells no more than the owner said was left', async () => {
+    await shop('oil', { trackQuantity: true, quantity: 3 });
+    expect(await order({ items: [line('oil', 5)] })).toMatchObject({ subtotal: 3000, stockAdjustments: [{ fromQty: 5, toQty: 3 }] });
+    expect((await order({ items: [line('oil')] })).status).toBe(409);
+  });
+
+  it('counts each variant on its own', async () => {
+    await shop('tee', { trackQuantity: true, quantity: 0, hasVariants: true, variants: sizes });
+    expect(await order({ items: [line('tee', 2, { variantId: 's' })] })).toMatchObject({ subtotal: 1000 });
+  });
+
+  it('takes sold items off the count', async () => {
+    await shop('oil', { trackQuantity: true, quantity: 3 });
+    const { orderId } = await order({ items: [line('oil', 2)] });
+    await pay(orderId);
+    await deliver('checkout.session.completed', { id: 'cs_1', payment_intent: 'pi_1', payment_status: 'paid', metadata: { userId: 'ann', orderId } }, 'acct_sam');
+    firebase.adminDb.read(`users/ann/orders/${orderId}`);
+    const { quantity, reserved } = firebase.adminDb.read('products/oil');
+    expect(quantity - reserved).toBe(1);
+  });
+
+  it('sells any number when stock is not counted', async () => {
+    await shop('ebook', { trackQuantity: false, quantity: 0 });
+    expect(await order({ items: [line('ebook', 5)] })).toMatchObject({ status: 200, subtotal: 5000, stockAdjustments: [] });
+  });
+
+  it('sells a product nobody ever set stock on', async () => {
+    await shop('comb', {});
+    const { status, orderId } = await order({ items: [line('comb')] });
+    expect(status).toBe(200);
+    await pay(orderId);
+    await deliver('checkout.session.completed', { id: 'cs_2', payment_intent: 'pi_2', payment_status: 'paid', metadata: { userId: 'ann', orderId } }, 'acct_sam');
+    expect(firebase.adminDb.read(`users/ann/orders/${orderId}`).lifecycleStatus).toBe('paid');
+  });
+
+  it('does not sell what the owner took off sale', async () => {
+    await shop('draft', { active: false });
+    await shop('tee', { hasVariants: true, variants: sizes });
+    expect((await order({ items: [line('draft')] })).status).toBe(409);
+    expect((await order({ items: [line('tee', 1, { variantId: 'l' })] })).status).toBe(409);
+  });
+
+  it('does not sell a product with sizes until one is chosen', async () => {
+    await shop('tee', { hasVariants: true, variants: sizes });
+    expect((await order({ items: [line('tee')] })).status).toBe(409);
+  });
+});
+
 it('shows the same prices and codes in the cart check as in the order', async () => {
   const result = await post(validateCart, '/api/cart/validate', undefined, {
     userId: 'ann', items: [line('mug', 2)], discounts: [{ code: 'TEN' }, { code: 'FREE' }]

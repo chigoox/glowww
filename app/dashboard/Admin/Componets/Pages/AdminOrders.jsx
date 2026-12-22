@@ -167,7 +167,7 @@ export const AdminOrders = ({ OWNER }) => {
       {/* Toolbar */}
       <div className='mb-3 flex flex-wrap items-center gap-2 justify-between'>
         <div className='relative w-64'>
-          <SearchIcon size={16} className='absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none' />
+          <SearchIcon size={16} className='absolute left-2 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none' />
           <input
             type='text'
             value={search}
@@ -175,10 +175,10 @@ export const AdminOrders = ({ OWNER }) => {
             onKeyDown={(e)=> { if (e.key === 'Escape') setSearch('') }}
             placeholder='Search orders (id, email, product)…'
             aria-label='Search orders'
-            className='w-full h-8 pl-8 pr-8 rounded-md bg-white border border-gray-200 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition'
+            className='w-full h-8 pl-8 pr-8 rounded-md bg-panel border border-line hover:border-line focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition'
           />
           {search && (
-            <button type='button' aria-label='Clear search' onClick={()=> setSearch('')} className='absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded hover:bg-gray-100 text-gray-500'>
+            <button type='button' aria-label='Clear search' onClick={()=> setSearch('')} className='absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded hover:bg-sunken text-ink-faint'>
               <X size={14} />
             </button>
           )}
@@ -203,7 +203,7 @@ export const AdminOrders = ({ OWNER }) => {
             onChange={(v)=> { setDateRange(v); setPage(1); }}
             className='[&_.ant-picker-input>input]:text-xs'
           />
-          <div className='flex items-center gap-1 text-gray-600'>
+          <div className='flex items-center gap-1 text-ink-soft'>
             <span className='text-xs'>Amount $</span>
             <InputNumber size='small' min={0} step={1} placeholder='min' value={amountMin} onChange={setAmountMin} className='w-24 [&_.ant-input-number-input]:text-xs' />
             <span className='text-xs'>–</span>
@@ -226,7 +226,7 @@ export const AdminOrders = ({ OWNER }) => {
           <button
             type='button'
             onClick={() => { setSearch(''); setStatus('all'); setSort('newest'); setDateRange(null); setAmountMin(); setAmountMax(); setPage(1); }}
-            className='h-7 px-3 rounded-md text-xs bg-white hover:bg-gray-50 text-gray-700 border border-gray-200'
+            className='h-7 px-3 rounded-md text-xs bg-panel hover:bg-sunken text-ink-soft border border-line'
             aria-label='Clear all filters'
           >
             Clear
@@ -239,36 +239,36 @@ export const AdminOrders = ({ OWNER }) => {
           const color = o.status === 'paid' ? 'green' : o.status === 'refunded' ? 'volcano' : o.status === 'unpaid' ? 'orange' : 'blue';
           const itemsPreview = o.items.slice(0, 3);
           return (
-            <button key={o.id} onClick={() => open(o)} className='text-left bg-white p-4 rounded border hover:shadow-sm'>
+            <button key={o.id} onClick={() => open(o)} className='text-left bg-panel p-4 rounded border hover:shadow-sm'>
               <div className='flex items-center justify-between'>
                 <span className='font-semibold'>Order #{o.id.slice(-6)}</span>
                 <Tag color={color}>{o.status}</Tag>
               </div>
-              <div className='text-xs text-gray-500 mt-1'>
+              <div className='text-xs text-ink-faint mt-1'>
                 {new Date(o.createdMs).toLocaleString()}
               </div>
-              <div className='text-sm text-gray-700 mt-1'>{o.customerEmail}</div>
+              <div className='text-sm text-ink-soft mt-1'>{o.customerEmail}</div>
 
               {o.items.length > 0 && (
                 <div className='mt-3'>
                   <div className='flex -space-x-2'>
                     {itemsPreview.map((it, idx) => (
-                      <div key={idx} className='w-9 h-9 rounded-full ring-1 ring-gray-200 overflow-hidden bg-gray-100 flex items-center justify-center'>
+                      <div key={idx} className='w-9 h-9 rounded-full ring-1 ring-line overflow-hidden bg-soft flex items-center justify-center'>
                         {it.image ? (
                           <img src={it.image} alt={it.name} className='w-full h-full object-cover' />
                         ) : (
-                          <span className='text-[10px] px-1 text-gray-500'>No image</span>
+                          <span className='text-[10px] px-1 text-ink-faint'>No image</span>
                         )}
                       </div>
                     ))}
                   </div>
-                  <div className='mt-2 text-xs text-gray-600'>
+                  <div className='mt-2 text-xs text-ink-soft'>
                     {itemsPreview.map((it) => `${it.name} ×${it.quantity}`).join(' · ')}
                     {o.items.length > itemsPreview.length && ` · +${o.items.length - itemsPreview.length} more`}
                   </div>
 
                   {/* Pagination footer */}
-                  <div className='mt-3 flex items-center justify-between text-xs text-gray-600'>
+                  <div className='mt-3 flex items-center justify-between text-xs text-ink-soft'>
                     <div>
                       {total > 0 ? (
                         <span>Showing {Math.min(total, startIdx + 1)}–{Math.min(total, endIdx)} of {total}</span>
@@ -284,24 +284,24 @@ export const AdminOrders = ({ OWNER }) => {
                         options={[12, 24, 48, 96].map(n => ({ label: `${n}/page`, value: n }))}
                         className='w-28'
                       />
-                      <button type='button' onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage <= 1} className='h-7 px-3 rounded-md bg-white enabled:hover:bg-gray-50 disabled:opacity-40 border border-gray-200'>Prev</button>
+                      <button type='button' onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage <= 1} className='h-7 px-3 rounded-md bg-panel enabled:hover:bg-sunken disabled:opacity-40 border border-line'>Prev</button>
                       <span className='min-w-[3.5rem] text-center'>{currentPage} / {totalPages}</span>
-                      <button type='button' onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage >= totalPages} className='h-7 px-3 rounded-md bg-white enabled:hover:bg-gray-50 disabled:opacity-40 border border-gray-200'>Next</button>
+                      <button type='button' onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage >= totalPages} className='h-7 px-3 rounded-md bg-panel enabled:hover:bg-sunken disabled:opacity-40 border border-line'>Next</button>
                     </div>
                   </div>
                 </div>
               )}
 
               <div className='text-sm mt-3'>
-                <span className='text-gray-600'>Items:</span> <span className='font-medium'>{o.itemCount}</span>
+                <span className='text-ink-soft'>Items:</span> <span className='font-medium'>{o.itemCount}</span>
               </div>
               <div className='text-sm mt-1'>
-                <span className='text-gray-600'>Total:</span> <span className='font-semibold'>{formatMoney(o.amountTotal, o.currency, true)}</span>
+                <span className='text-ink-soft'>Total:</span> <span className='font-semibold'>{formatMoney(o.amountTotal, o.currency, true)}</span>
               </div>
               <div className='mt-3'>
                 <button
                   type='button'
-                  className='h-8 px-3 rounded-md bg-blue-600 text-white hover:bg-blue-700'
+                  className='h-8 px-3 rounded-md bg-accent text-white hover:brightness-110'
                   onClick={() => { setIsModalOpen(false); openFulfill(o); }}
                 >
                   Fulfill / Buy Label
@@ -316,11 +316,11 @@ export const AdminOrders = ({ OWNER }) => {
         {selectedOrder && (
           <div className='space-y-3'>
             {/* Summary */}
-            <div className='text-sm text-gray-700'>
-              <div><span className='text-gray-500'>Order ID:</span> {selectedOrder.id}</div>
-              <div><span className='text-gray-500'>Status:</span> {selectedOrder.status || selectedOrder.payment_status || 'pending'}</div>
-              <div><span className='text-gray-500'>Customer:</span> {selectedOrder?.customer?.email || selectedOrder?.customer_email || selectedOrder?.email || 'Guest'}</div>
-              <div><span className='text-gray-500'>Placed:</span> {new Date(toMillis(selectedOrder.createdAt || selectedOrder.created)).toLocaleString()}</div>
+            <div className='text-sm text-ink-soft'>
+              <div><span className='text-ink-faint'>Order ID:</span> {selectedOrder.id}</div>
+              <div><span className='text-ink-faint'>Status:</span> {selectedOrder.status || selectedOrder.payment_status || 'pending'}</div>
+              <div><span className='text-ink-faint'>Customer:</span> {selectedOrder?.customer?.email || selectedOrder?.customer_email || selectedOrder?.email || 'Guest'}</div>
+              <div><span className='text-ink-faint'>Placed:</span> {new Date(toMillis(selectedOrder.createdAt || selectedOrder.created)).toLocaleString()}</div>
             </div>
 
             {/* Items */}
@@ -329,18 +329,18 @@ export const AdminOrders = ({ OWNER }) => {
               <div className='space-y-2 max-h-[40vh] overflow-y-auto pr-1'>
                 {getLineItems(selectedOrder).map((it, idx) => (
                   <div key={idx} className='flex items-center gap-3'>
-                    <div className='w-12 h-12 rounded border overflow-hidden bg-gray-100 flex items-center justify-center'>
+                    <div className='w-12 h-12 rounded border overflow-hidden bg-soft flex items-center justify-center'>
                       {it.image ? (
                         <img src={it.image} alt={it.name} className='w-full h-full object-cover' />
                       ) : (
-                        <span className='text-[10px] px-1 text-gray-500'>No image</span>
+                        <span className='text-[10px] px-1 text-ink-faint'>No image</span>
                       )}
                     </div>
                     <div className='flex-1 min-w-0'>
                       <div className='text-sm font-medium truncate'>
                         <button
                           type='button'
-                          className='hover:underline text-blue-600'
+                          className='hover:underline text-link'
                           onClick={() => {
                             try { localStorage.setItem('admin.product.openId', it.productId || ''); } catch {}
                             const sp = new URLSearchParams(window.location.search);
@@ -356,12 +356,12 @@ export const AdminOrders = ({ OWNER }) => {
                           {it.name}
                         </button>
                       </div>
-                      {it.variant && <div className='text-xs text-gray-500 truncate'>Variant: {it.variant}</div>}
-                      <div className='text-xs text-gray-600'>Qty: {it.quantity}</div>
+                      {it.variant && <div className='text-xs text-ink-faint truncate'>Variant: {it.variant}</div>}
+                      <div className='text-xs text-ink-soft'>Qty: {it.quantity}</div>
                     </div>
                     <div className='text-right'>
                       <div className='text-sm font-medium'>{formatMoney(it.unit_amount, it.currency, true)}</div>
-                      <div className='text-xs text-gray-500'>{formatMoney(it.amount_total, it.currency, true)} total</div>
+                      <div className='text-xs text-ink-faint'>{formatMoney(it.amount_total, it.currency, true)} total</div>
                     </div>
                   </div>
                 ))}
@@ -370,8 +370,8 @@ export const AdminOrders = ({ OWNER }) => {
 
             {/* Raw JSON for debugging */}
             <details className='mt-2'>
-              <summary className='text-xs text-gray-500 cursor-pointer'>Raw JSON</summary>
-              <pre className='text-xs bg-gray-50 p-3 rounded max-h-[30vh] overflow-y-auto'>
+              <summary className='text-xs text-ink-faint cursor-pointer'>Raw JSON</summary>
+              <pre className='text-xs bg-soft p-3 rounded max-h-[30vh] overflow-y-auto'>
                 {JSON.stringify(selectedOrder, null, 2)}
               </pre>
             </details>
@@ -603,7 +603,7 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
   return (
     <Modal open={open} onCancel={() => { reset(); onClose?.(); }} footer={null} title="Fulfill Order">
       {!order ? (
-        <div className='text-sm text-gray-500'>No order selected</div>
+        <div className='text-sm text-ink-faint'>No order selected</div>
       ) : (
         <div className='space-y-4'>
             <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
@@ -615,9 +615,9 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
                 <div className='col-span-2 relative'>
                   <Input size='small' placeholder='Street' value={from.street1} onChange={(e)=>{ const v=e.target.value; setFrom({ ...from, street1:v }); setTypingFrom(true); if (fromDebRef.current) clearTimeout(fromDebRef.current); fromDebRef.current = setTimeout(()=> handleAutocomplete('from', v), 250); }} onBlur={()=> setTimeout(()=>{ setTypingFrom(false); },150)} />
                   {fromPred.length>0 && typingFrom && (
-                    <div className='absolute z-10 mt-1 w-full max-h-48 overflow-auto bg-white border border-gray-200 rounded shadow-sm'>
+                    <div className='absolute z-10 mt-1 w-full max-h-48 overflow-auto bg-panel border border-line rounded shadow-sm'>
                       {fromPred.map(p => (
-                        <button key={p.place_id} type='button' className='w-full text-left px-3 py-2 hover:bg-gray-50' onMouseDown={(e)=> e.preventDefault()} onClick={()=> selectPrediction('from', p)}>
+                        <button key={p.place_id} type='button' className='w-full text-left px-3 py-2 hover:bg-sunken' onMouseDown={(e)=> e.preventDefault()} onClick={()=> selectPrediction('from', p)}>
                           {p.description}
                         </button>
                       ))}
@@ -631,7 +631,7 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
                 <Input size='small' placeholder='Phone' value={from.phone} onChange={e=>setFrom({ ...from, phone: e.target.value })} />
                 <Input size='small' placeholder='Email' value={from.email} onChange={e=>setFrom({ ...from, email: e.target.value })} />
                   <div className='col-span-2'>
-                    <button type='button' onClick={()=> validateAddr('from')} className='h-7 px-3 rounded-md bg-white border border-gray-200 hover:bg-gray-50'>Validate From</button>
+                    <button type='button' onClick={()=> validateAddr('from')} className='h-7 px-3 rounded-md bg-panel border border-line hover:bg-sunken'>Validate From</button>
                   </div>
               </div>
             </div>
@@ -643,9 +643,9 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
                 <div className='col-span-2 relative'>
                   <Input size='small' placeholder='Street' value={to.street1} onChange={(e)=>{ const v=e.target.value; setTo({ ...to, street1:v }); setTypingTo(true); if (toDebRef.current) clearTimeout(toDebRef.current); toDebRef.current = setTimeout(()=> handleAutocomplete('to', v), 250); }} onBlur={()=> setTimeout(()=>{ setTypingTo(false); },150)} />
                   {toPred.length>0 && typingTo && (
-                    <div className='absolute z-10 mt-1 w-full max-h-48 overflow-auto bg-white border border-gray-200 rounded shadow-sm'>
+                    <div className='absolute z-10 mt-1 w-full max-h-48 overflow-auto bg-panel border border-line rounded shadow-sm'>
                       {toPred.map(p => (
-                        <button key={p.place_id} type='button' className='w-full text-left px-3 py-2 hover:bg-gray-50' onMouseDown={(e)=> e.preventDefault()} onClick={()=> selectPrediction('to', p)}>
+                        <button key={p.place_id} type='button' className='w-full text-left px-3 py-2 hover:bg-sunken' onMouseDown={(e)=> e.preventDefault()} onClick={()=> selectPrediction('to', p)}>
                           {p.description}
                         </button>
                       ))}
@@ -659,7 +659,7 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
                 <Input size='small' placeholder='Phone' value={to.phone} onChange={e=>setTo({ ...to, phone: e.target.value })} />
                 <Input size='small' placeholder='Email' value={to.email} onChange={e=>setTo({ ...to, email: e.target.value })} />
                   <div className='col-span-2'>
-                    <button type='button' onClick={()=> validateAddr('to')} className='h-7 px-3 rounded-md bg-white border border-gray-200 hover:bg-gray-50'>Validate To</button>
+                    <button type='button' onClick={()=> validateAddr('to')} className='h-7 px-3 rounded-md bg-panel border border-line hover:bg-sunken'>Validate To</button>
                   </div>
               </div>
             </div>
@@ -677,7 +677,7 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
           </div>
 
           <div className='flex items-center gap-2'>
-            <button type='button' disabled={loadingRates} onClick={fetchRates} className='h-8 px-3 rounded-md bg-white border border-gray-200 hover:bg-gray-50 disabled:opacity-50'>
+            <button type='button' disabled={loadingRates} onClick={fetchRates} className='h-8 px-3 rounded-md bg-panel border border-line hover:bg-sunken disabled:opacity-50'>
               {loadingRates ? 'Fetching rates…' : 'Get rates'}
             </button>
             <button type='button' onClick={async ()=>{
@@ -687,20 +687,20 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
                 await setDoc(userRef, { shippingDefaultFrom: from }, { merge: true });
                 message.success('Saved default From address');
               } catch (e) { message.error(e.message || 'Failed to save'); }
-            }} className='h-8 px-3 rounded-md bg-white border border-gray-200 hover:bg-gray-50'>Save default From</button>
+            }} className='h-8 px-3 rounded-md bg-panel border border-line hover:bg-sunken'>Save default From</button>
           </div>
 
           {rates.length > 0 && (
             <div className='space-y-2'>
-              <div className='text-sm text-gray-600'>Select a rate</div>
+              <div className='text-sm text-ink-soft'>Select a rate</div>
               <div className='grid gap-2'>
                 {rates.map(r => (
-                  <label key={r.object_id} className='flex items-center justify-between p-2 border rounded hover:bg-gray-50'>
+                  <label key={r.object_id} className='flex items-center justify-between p-2 border rounded hover:bg-sunken'>
                     <div className='flex items-center gap-3'>
                       <input type='radio' name='rate' checked={selectedRateId === r.object_id} onChange={()=> setSelectedRateId(r.object_id)} />
                       <div className='text-sm'>
                         <div className='font-medium'>{r.provider} • {r.servicelevel?.name || r.servicelevel?.token}</div>
-                        <div className='text-gray-500 text-xs'>ETA: {r?.estimated_days ? `${r.estimated_days} days` : '—'} • {r?.attributes?.join(', ') || ''}</div>
+                        <div className='text-ink-faint text-xs'>ETA: {r?.estimated_days ? `${r.estimated_days} days` : '—'} • {r?.attributes?.join(', ') || ''}</div>
                       </div>
                     </div>
                     <div className='text-sm font-semibold'>${Number(r.amount || 0).toFixed(2)}</div>
@@ -708,7 +708,7 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
                 ))}
               </div>
               <div>
-                <button type='button' disabled={!selectedRateId || buying} onClick={buy} className='h-8 px-3 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50'>
+                <button type='button' disabled={!selectedRateId || buying} onClick={buy} className='h-8 px-3 rounded-md bg-accent text-white hover:brightness-110 disabled:opacity-50'>
                   {buying ? 'Purchasing…' : 'Buy label'}
                 </button>
               </div>
@@ -716,15 +716,15 @@ const FulfillModal = ({ open, onClose, order, userId }) => {
           )}
 
           {result && (
-            <div className='p-3 rounded border bg-green-50 border-green-200 text-sm'>
-              <div className='font-medium text-green-800 mb-1'>Label purchased</div>
-              <div>Tracking: <a className='text-blue-600 hover:underline' href={result.trackingUrl} target='_blank' rel='noreferrer'>{result.trackingNumber}</a></div>
-              <div>Label: <a className='text-blue-600 hover:underline' href={result.labelUrl} target='_blank' rel='noreferrer'>Download</a></div>
+            <div className='p-3 rounded border bg-good/12 border-good text-sm'>
+              <div className='font-medium text-good mb-1'>Label purchased</div>
+              <div>Tracking: <a className='text-link hover:underline' href={result.trackingUrl} target='_blank' rel='noreferrer'>{result.trackingNumber}</a></div>
+              <div>Label: <a className='text-link hover:underline' href={result.labelUrl} target='_blank' rel='noreferrer'>Download</a></div>
             </div>
           )}
 
           <div className='flex items-center justify-end gap-2 pt-2'>
-            <button type='button' onClick={() => { reset(); onClose?.(); }} className='h-8 px-3 rounded-md bg-white border border-gray-200 hover:bg-gray-50'>Close</button>
+            <button type='button' onClick={() => { reset(); onClose?.(); }} className='h-8 px-3 rounded-md bg-panel border border-line hover:bg-sunken'>Close</button>
           </div>
         </div>
       )}

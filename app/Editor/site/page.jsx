@@ -16,6 +16,7 @@ import { TopBar } from '../../Components/editor/TopBar';
 import { Editor, Element, Frame, useEditor } from "@craftjs/core";
 import { Box } from '../../Components/user/Layout/Box';
 import { StyleMenu } from '../../Components/editor/StyleMenu';
+import SiteCanvas from '../../Components/theme/SiteCanvas';
 import { FlexBox } from '../../Components/user/Layout/FlexBox';
 import { Text } from '../../Components/user/Text/Text';
 import { GridBox } from '../../Components/user/Layout/GridBox';
@@ -32,7 +33,6 @@ import { Carousel } from '../../Components/user/Media/Carousel';
 import { NavBar, NavItem } from '../../Components/user/Nav/NavBar';
 import { Root } from '../../Components/core/Root';
 import { MultiSelectProvider } from '../../Components/utils/context/MultiSelectContext';
-import { EditorSettingsProvider } from '../../Components/utils/context/EditorSettingsContext';
 import { SelectDropProvider, useSelectDrop } from '../../Components/utils/context/SelectDropContext';
 import EditorSettingsModal from '../../Components/ui/EditorSettingsModal';
 import { useDropPositionCorrection } from '../../Components/utils/drag-drop/useDropPositionCorrection';
@@ -333,7 +333,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
           minWidth: "100%",
           maxWidth: "100%",
           minHeight: "100vh",
-          background: "#ffffff",
+          background: "var(--panel-bg)",
           position: "relative",
           display: "block"
         },
@@ -364,7 +364,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
           minWidth: "100%",
           maxWidth: "100%",
           minHeight: "100vh",
-          background: "#ffffff",
+          background: "var(--panel-bg)",
           position: "relative",
           display: "block"
         };
@@ -946,32 +946,32 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
             justifyContent: 'space-between', 
             alignItems: 'center',
             minWidth: '250px',
-            backgroundColor: isCurrent ? '#e6f7ff' : 'transparent',
+            backgroundColor: isCurrent ? 'var(--accent-bg)' : 'transparent',
             padding: '6px 12px',
             borderRadius: '4px',
-            borderLeft: isCurrent ? '3px solid #1890ff' : '3px solid transparent',
+            borderLeft: isCurrent ? '3px solid var(--accent-color)' : '3px solid transparent',
             opacity: isFuture ? 0.6 : 1
           }}>
             <div style={{ flex: 1 }}>
               <div style={{ 
                 fontWeight: isCurrent ? 'bold' : 'normal',
-                color: isCurrent ? '#1890ff' : isPast ? '#333' : '#666',
+                color: isCurrent ? 'var(--link-color)' : isPast ? 'var(--text-primary)' : 'var(--text-secondary)',
                 fontSize: '13px'
               }}>
                 {entry.description}
               </div>
               <div style={{ 
                 fontSize: '11px', 
-                color: '#999',
+                color: 'var(--text-muted)',
                 marginTop: '2px'
               }}>
                 {entry.timestamp}
               </div>
             </div>
             <div style={{ marginLeft: '8px' }}>
-              {isCurrent && <span style={{ color: '#1890ff', fontSize: '12px' }}>●</span>}
-              {isPast && <span style={{ color: '#52c41a', fontSize: '12px' }}>✓</span>}
-              {isFuture && <span style={{ color: '#faad14', fontSize: '12px' }}>○</span>}
+              {isCurrent && <span style={{ color: 'var(--link-color)', fontSize: '12px' }}>●</span>}
+              {isPast && <span style={{ color: 'var(--success-color)', fontSize: '12px' }}>✓</span>}
+              {isFuture && <span style={{ color: 'var(--warning-color)', fontSize: '12px' }}>○</span>}
             </div>
           </div>
         ),
@@ -1643,7 +1643,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
   return (
     <div className="h-screen w-[100vw]   flex flex-col">
       {/* Modern Toolbar */}
-      <div className="bg-white border-b overflow-x-scroll border-gray-300 shadow-sm px-4 py-3">
+      <div className="bg-panel border-b overflow-x-scroll border-line shadow-sm px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Left Section - Navigation & Site Info */}
           <div className="flex items-center space-x-4">
@@ -1652,43 +1652,43 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 type="text" 
                 icon={<ArrowLeftOutlined className="text-lg" />}
                 onClick={() => window.location.href = '/dashboard'}
-                className="text-gray-600 hover:text-gray-900 hover:bg-gray-100 border-none shadow-none h-10 w-10"
+                className="text-ink-soft hover:text-ink hover:bg-sunken border-none shadow-none h-10 w-10"
                 size="large"
               />
             </Tooltip>
             
-            <div className="border-l border-gray-300 pl-4">
+            <div className="border-l border-line pl-4">
               <div className="flex items-center space-x-3">
                 <div>
-                  <span className="text font-semibold text-gray-900">
+                  <span className="text font-semibold text-ink">
                     {site?.name || 'Untitled Site'}
                   </span>
                   <div className=" items-center space-x-2 text-xs">
                     {site?.isPublished ? (
-                      <span className="text-green-400 flex items-center">
-                        <span className="w-2 h-2  bg-green-400 rounded-full mr-1"></span>
+                      <span className="text-good flex items-center">
+                        <span className="w-2 h-2 bg-good rounded-full mr-1"></span>
                         Published
                       </span>
                     ) : (
-                      <span className="text-orange-400 flex items-center">
-                        <span className="w-2 h-2 bg-orange-400 rounded-full mr-1"></span>
+                      <span className="text-warn flex items-center">
+                        <span className="w-2 h-2 bg-warn rounded-full mr-1"></span>
                         Draft
                       </span>
                     )}
                     {lastSaved && (
-                      <div className="text-gray-500">
+                      <div className="text-ink-faint">
                         • Saved {lastSaved.toLocaleTimeString()}
                       </div>
                     )}
                     {isSaving && !isLoadingPage && (
-                      <span className="text-blue-600 flex items-center">
-                        <span className="w-2 h-2 bg-blue-600 rounded-full mr-1 animate-pulse"></span>
+                      <span className="text-link flex items-center">
+                        <span className="w-2 h-2 bg-accent rounded-full mr-1 animate-pulse"></span>
                         Saving...
                       </span>
                     )}
                     {isLoadingPage && (
-                      <span className="text-purple-600 flex items-center">
-                        <span className="w-2 h-2 bg-purple-600 rounded-full mr-1 animate-pulse"></span>
+                      <span className="text-link flex items-center">
+                        <span className="w-2 h-2 bg-accent rounded-full mr-1 animate-pulse"></span>
                         Switching page...
                       </span>
                     )}
@@ -1699,7 +1699,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
           </div>
           
           {/* Center Section - Page Manager with Tree Structure */}
-          <div className="bg-gray-50 rounded-lg px-3 py-2 border border-gray-200">
+          <div className="bg-soft rounded-lg px-3 py-2 border border-line">
             <PageManager2 
               currentPageId={currentPageId}
               onPageChange={handlePageChange}
@@ -1722,16 +1722,16 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                     });
                   }
                 }}
-                className={`h-10 w-10 border-gray-300 ${
+                className={`h-10 w-10 border-line ${
                   enabled 
-                    ? 'bg-blue-600 text-white hover:bg-blue-700 border-blue-500' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900'
+                    ? 'bg-accent text-white hover:brightness-110 border-accent' 
+                    : 'bg-soft text-ink-soft hover:bg-sunken hover:text-ink'
                 }`}
                 size="large"
               />
             </Tooltip>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             {/* History Controls */}
             <Tooltip title="Undo (Ctrl+Z)">
@@ -1739,7 +1739,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 icon={<UndoOutlined className="text-lg" />}
                 disabled={!canUndo || !isInitialized}
                 onClick={handleUndo}
-                className="h-10 w-10 bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200 border-gray-300 disabled:bg-gray-50 disabled:text-gray-400"
+                className="h-10 w-10 bg-soft text-ink-soft hover:text-ink hover:bg-sunken border-line disabled:bg-sunken disabled:text-ink-faint"
                 size="large"
               />
             </Tooltip>
@@ -1749,7 +1749,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 icon={<RedoOutlined className="text-lg" />}
                 disabled={!canRedo || !isInitialized}
                 onClick={handleRedo}
-                className="h-10 w-10 bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200 border-gray-300 disabled:bg-gray-50 disabled:text-gray-400"
+                className="h-10 w-10 bg-soft text-ink-soft hover:text-ink hover:bg-sunken border-line disabled:bg-sunken disabled:text-ink-faint"
                 size="large"
               />
             </Tooltip>
@@ -1767,20 +1767,20 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 <Button
                   icon={<HistoryOutlined className="text-lg" />}
                   disabled={!isInitialized}
-                  className="h-10 w-10 bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200 border-gray-300 disabled:bg-gray-50 disabled:text-gray-400"
+                  className="h-10 w-10 bg-soft text-ink-soft hover:text-ink hover:bg-sunken border-line disabled:bg-sunken disabled:text-ink-faint"
                   size="large"
                 />
               </Dropdown>
             </Tooltip>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             {/* Snap Grid Controls */}
-            <div className="bg-gray-50 rounded-lg px-2 py-1 border border-gray-200">
+            <div className="bg-soft rounded-lg px-2 py-1 border border-line">
               <SnapGridControls />
             </div>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             {/* Editor Settings */}
             <Tooltip title="Editor Settings & Preferences">
@@ -1788,12 +1788,12 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 icon={<SettingOutlined className="text-lg" />}
                 disabled={!isInitialized}
                 onClick={() => setSettingsModalOpen(true)}
-                className="h-10 w-10 bg-orange-600 text-white hover:bg-orange-700 border-orange-500"
+                className="h-10 w-10 bg-accent text-white hover:brightness-110 border-warn"
                 size="large"
               />
             </Tooltip>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             {/* Save & Auto-save */}
             <Tooltip title="Save Page">
@@ -1823,7 +1823,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                     message.error('Failed to save page');
                   }
                 }}
-                className="h-10 w-10 bg-green-600 text-white hover:bg-green-700 border-green-500"
+                className="h-10 w-10 bg-accent text-white hover:brightness-110 border-good"
                 size="large"
               />
             </Tooltip>
@@ -1878,12 +1878,12 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                   type="text"
                   size="small"
                   icon={<SettingOutlined />}
-                  className="rounded-lg px-3 text-gray-600 hover:text-gray-900"
+                  className="rounded-lg px-3 text-ink-soft hover:text-ink"
                 />
               </Dropdown>
             </Tooltip>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             {/* Import/Export Group */}
             <Tooltip title="Import Page">
@@ -1891,7 +1891,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 icon={<ImportOutlined className="text-lg" />}
                 disabled={!isInitialized || isLoadingPage}
                 onClick={() => setLoadModalVisible(true)}
-                className="h-10 w-10 bg-blue-600 text-white hover:bg-blue-700 border-blue-500"
+                className="h-10 w-10 bg-accent text-white hover:brightness-110 border-accent"
                 size="large"
               />
             </Tooltip>
@@ -1921,13 +1921,13 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 <Button
                   icon={<ExportOutlined className="text-lg" />}
                   disabled={!isInitialized || isLoadingPage}
-                  className="h-10 w-10 bg-purple-600 text-white hover:bg-purple-700 border-purple-500"
+                  className="h-10 w-10 bg-accent text-white hover:brightness-110 border-accent"
                   size="large"
                 />
               </Dropdown>
             </Tooltip>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             {/* Props Manager */}
             <Tooltip title="Props Manager">
@@ -1940,13 +1940,13 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
               />
             </Tooltip>
 
-            <div className="w-px h-6 bg-gray-300 mx-2"></div>
+            <div className="w-px h-6 bg-sunken mx-2"></div>
 
             <Tooltip title="Toggle Style Menu">
               <Button
                 icon={useFigmaStyle ? <HeatMapOutlined className="text-lg" /> : <BoxPlotOutlined className="text-lg" />}
                 onClick={() => setUseFigmaStyle(!useFigmaStyle)}
-                className="h-10 w-10 bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200 border-gray-300"
+                className="h-10 w-10 bg-soft text-ink-soft hover:text-ink hover:bg-sunken border-line"
                 size="large"
               />
             </Tooltip>
@@ -1958,7 +1958,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
               <Button 
                 icon={<EyeOutlined className="text-lg" />}
                 onClick={handlePreview}
-                className="h-10 px-4 bg-indigo-600 text-white hover:bg-indigo-700 border-indigo-500"
+                className="h-10 px-4 bg-accent text-white hover:brightness-110 border-accent"
                 size="large"
               >
                 Preview
@@ -1970,8 +1970,8 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                 onClick={handleTogglePublish}
                 className={`h-10 px-4 ${
                   site?.isPublished 
-                    ? 'bg-orange-600 hover:bg-orange-700 border-orange-500' 
-                    : 'bg-emerald-600 hover:bg-emerald-700 border-emerald-500'
+                    ? 'bg-panel border-line' 
+                    : 'bg-accent border-accent'
                 } text-white`}
                 size="large"
               >
@@ -1985,20 +1985,20 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
       {/* Main Editor Area */}
       <div className="flex-1 relative overflow-hidden">
         {/* Full Width Editor Canvas */}
-        <div className="w-full h-full overflow-auto bg-gray-100 relative">
+        <div className="w-full h-full overflow-auto bg-soft relative">
             {/* Loading overlay during page switches */}
             {isLoadingPage && (
-              <div className="absolute inset-0 bg-white bg-opacity-90 flex items-center justify-center z-50 backdrop-blur-sm">
-                <div className="flex flex-col items-center space-y-4 bg-white p-8 rounded-lg shadow-lg border">
+              <div className="absolute inset-0 bg-panel bg-opacity-90 flex items-center justify-center z-50 backdrop-blur-sm">
+                <div className="flex flex-col items-center space-y-4 bg-panel p-8 rounded-lg shadow-lg border">
                   <Spin size="large" />
                   <div className="text-center">
-                    <div className="text-lg font-semibold text-gray-800 mb-2">
+                    <div className="text-lg font-semibold text-ink mb-2">
                       Switching to {currentPageId === 'home' ? 'Home' : currentPageId}
                     </div>
-                    <div className="text-sm text-gray-600 mb-2">
+                    <div className="text-sm text-ink-soft mb-2">
                       Resetting editor and loading content...
                     </div>
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-ink-faint">
                       If this takes too long, try the Debug → Reset Editor option
                     </div>
                   </div>
@@ -2008,14 +2008,14 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
             
             {/* Editor initialization indicator */}
             {!isInitialized && (
-              <div className="absolute inset-0 bg-white bg-opacity-95 flex items-center justify-center z-40">
-                <div className="flex flex-col items-center space-y-4 bg-white p-8 rounded-lg shadow-lg border">
+              <div className="absolute inset-0 bg-panel bg-opacity-95 flex items-center justify-center z-40">
+                <div className="flex flex-col items-center space-y-4 bg-panel p-8 rounded-lg shadow-lg border">
                   <Spin size="large" />
                   <div className="text-center">
-                    <div className="text-lg font-semibold text-gray-800 mb-2">
+                    <div className="text-lg font-semibold text-ink mb-2">
                       Initializing Editor
                     </div>
-                    <div className="text-sm text-gray-600">
+                    <div className="text-sm text-ink-soft">
                       Setting up your workspace...
                     </div>
                   </div>
@@ -2023,7 +2023,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
               </div>
             )}
             
-            <div className="w-full  h-full max-w-none">
+            <SiteCanvas className="w-full h-full max-w-none">
               {/* Only render Frame when editor is properly initialized */}
               {isInitialized ? (
                 <Frame 
@@ -2064,8 +2064,8 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                   />
                 </Frame>
               ) : (
-                <div className="w-full h-full min-h-[100vh] bg-white flex items-center justify-center">
-                  <div className="text-center text-gray-500">
+                <div className="w-full h-full min-h-[100vh] bg-panel flex items-center justify-center">
+                  <div className="text-center text-ink-faint">
                     <div className="text-lg mb-2">🎨</div>
                     <div>Preparing your canvas...</div>
                   </div>
@@ -2074,8 +2074,8 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
               
               {/* Loading overlay when needed */}
               {(isLoadingPage || !isInitialized) && (
-                <div className="absolute inset-0 bg-white bg-opacity-90 flex items-center justify-center z-50 backdrop-blur-sm">
-                  <div className="text-center text-gray-500">
+                <div className="absolute inset-0 bg-panel bg-opacity-90 flex items-center justify-center z-50 backdrop-blur-sm">
+                  <div className="text-center text-ink-faint">
                     <Spin size="large" />
                     <div className="mt-4">
                       {isLoadingPage ? 'Loading page content...' : 'Initializing editor...'}
@@ -2083,26 +2083,26 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                   </div>
                 </div>
               )}
-            </div>
+            </SiteCanvas>
           </div>
 
         {/* Floating Left Sidebar - Toolbox & Layers */}
         {enabled && isInitialized && (
           <>
             {!isLeftPanelMinimized && (
-              <div className="absolute flex-shrink-0 z-30 left-4 top-4 bottom-auto w-64 max-h-96 bg-white border border-gray-200 shadow-lg rounded-lg flex flex-col">
+              <div className="absolute flex-shrink-0 z-30 left-4 top-4 bottom-auto w-64 max-h-96 bg-panel border border-line shadow-lg rounded-lg flex flex-col">
                 {/* Minimize Button */}
-                <div className="flex justify-between items-center p-2 border-b border-gray-200">
+                <div className="flex justify-between items-center p-2 border-b border-line">
                   <Tooltip title="Minimize Layers Panel">
                     <Button
                       type="text"
                       size="small"
                       icon={<MinusOutlined />}
                       onClick={() => setIsLeftPanelMinimized(true)}
-                      className="text-gray-500 hover:text-gray-700"
+                      className="text-ink-faint hover:text-ink-soft"
                     />
                   </Tooltip>
-                  <span className="text-sm font-medium text-gray-700 flex items-center">
+                  <span className="text-sm font-medium text-ink-soft flex items-center">
                     <LayoutOutlined className="mr-2" />
                     Layers
                   </span>
@@ -2128,12 +2128,12 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
           
           return shouldShowStyleMenu && !isRightPanelMinimized;
         })() && (
-          <div className={`absolute right-4 top-4 bottom-4 bg-white border border-gray-200 shadow-lg rounded-lg flex-shrink-0 z-30 ${
+          <div className={`absolute right-4 top-4 bottom-4 bg-panel border border-line shadow-lg rounded-lg flex-shrink-0 z-30 ${
             useFigmaStyle ? 'w-64 min-w-64' : 'w-72 min-w-72'
           } flex flex-col`}>
             {/* Minimize Button */}
-            <div className="flex justify-between items-center p-2 border-b border-gray-200">
-              <span className="text-sm font-medium text-gray-700 flex items-center">
+            <div className="flex justify-between items-center p-2 border-b border-line">
+              <span className="text-sm font-medium text-ink-soft flex items-center">
                 <FormatPainterOutlined className="mr-2" />
                 Style Properties
               </span>
@@ -2143,7 +2143,7 @@ const SiteEditorLayout = ({ siteId, siteData, siteContent }) => {
                   size="small"
                   icon={<MinusOutlined />}
                   onClick={() => setIsRightPanelMinimized(true)}
-                  className="text-gray-500 hover:text-gray-700"
+                  className="text-ink-faint hover:text-ink-soft"
                 />
               </Tooltip>
             </div>
@@ -2300,7 +2300,6 @@ function SiteEditor() {
         Paragraph, Video, ShopFlexBox, ShopText, ShopImage, FormInput, Form, Carousel, NavBar, NavItem
       }}
     > 
-      <EditorSettingsProvider>
         <MultiSelectProvider>
           <SelectDropProvider>
             <SiteEditorLayout siteId={siteId} siteData={site} siteContent={siteContent} />
@@ -2308,7 +2307,6 @@ function SiteEditor() {
             <SelectDropToggle />
           </SelectDropProvider>
         </MultiSelectProvider>
-      </EditorSettingsProvider>
     </Editor>
   );
 }
@@ -2376,7 +2374,7 @@ function SelectDropToggle() {
         onClick={() => setSelectDropMode(!selectDropMode)}
         aria-label={selectDropMode ? 'Disable tap to place mode' : 'Enable tap to place mode'}
         style={commonStyle}
-        className={`shadow-lg flex items-center justify-center border transition-all text-[11px] font-medium ${selectDropMode ? 'bg-blue-600 text-white border-blue-500' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}`}
+        className={`shadow-lg flex items-center justify-center border transition-all text-[11px] font-medium ${selectDropMode ? 'bg-accent text-white border-accent' : 'bg-panel text-ink-soft border-line hover:bg-sunken'}`}
         title="Toggle Select & Drop Mode"
       >
         {selectDropMode ? <SelectOutlined className="text-base" /> : <DragOutlined className="text-base" />}

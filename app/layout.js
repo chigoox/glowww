@@ -1,31 +1,19 @@
-import { Geist, Geist_Mono, Oswald } from "next/font/google";
 import "./globals.css";
 import { PagesProvider } from "./Components/utils/context/PagesContext";
 import { AuthProvider } from "../contexts/AuthContext";
 import { CartProvider } from "../contexts/CartContext";
 import { EditorSettingsProvider } from "./Components/utils/context/EditorSettingsContext";
-import ThemeInitializer from "./Components/utils/ThemeInitializer";
-import PageTransition from "../components/ui/PageTransition";
 import TouchPolyfillInitializer from "./Components/utils/TouchPolyfillInitializer";
-
-const geistSans = Oswald({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import { brand } from "../lib/brand";
 
 export const metadata = {
-  title: "Glowww",
-  description: "Powered byGlowww",
+  title: brand.name,
+  description: brand.tagline,
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         {process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID && (
           <>
@@ -38,14 +26,13 @@ export default function RootLayout({ children }) {
           </>
         )}
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className="antialiased">
         <AuthProvider>
           <CartProvider>
             <EditorSettingsProvider>
               <PagesProvider>
-                <ThemeInitializer />
                 <TouchPolyfillInitializer />
-                <PageTransition>{children}</PageTransition>
+                {children}
               </PagesProvider>
             </EditorSettingsProvider>
           </CartProvider>

@@ -262,8 +262,8 @@ const PageLoadModal = ({ visible, onCancel, onLoad, mode = 'load' }) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: '#f5f5f5',
-              color: '#999'
+              backgroundColor: 'var(--bg-secondary)',
+              color: 'var(--text-muted)'
             }}>
               <FileTextOutlined style={{ fontSize: 48 }} />
             </div>
@@ -555,7 +555,7 @@ const PageLoadModal = ({ visible, onCancel, onLoad, mode = 'load' }) => {
         <span>
           <RobotOutlined />
           AI Generate
-          <Badge count="Premium" size="small" style={{ marginLeft: 4, backgroundColor: '#faad14' }} />
+          <Badge count="Premium" size="small" style={{ marginLeft: 4, backgroundColor: 'var(--warning-color)' }} />
         </span>
       ),
       children: (
@@ -572,7 +572,7 @@ const PageLoadModal = ({ visible, onCancel, onLoad, mode = 'load' }) => {
           />
           
           <div style={{ textAlign: 'center', padding: 40 }}>
-            <RobotOutlined style={{ fontSize: 48, color: '#1890ff', marginBottom: 16 }} />
+            <RobotOutlined style={{ fontSize: 48, color: 'var(--link-color)', marginBottom: 16 }} />
             <Title level={4}>AI-Powered Page Creation</Title>
             <Text type="secondary" style={{ display: 'block', marginBottom: 24 }}>
               Our AI uses high-rated community templates as foundations and generates 

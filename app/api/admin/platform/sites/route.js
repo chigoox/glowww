@@ -1,186 +1,32 @@
 import { NextResponse } from 'next/server';
-import { db, collection, getDocs, query, where, orderBy, limit } from '@/lib/serverFirestore';
-import { requireAdmin } from '@/lib/routeGuard';
+import { isDocId, refuse, refused, requireAdmin } from '@/lib/routeGuard';
+import { everySite, everyUser } from '@/lib/platformNumbers';
+import { platformFailure } from '@/lib/platformFailure';
+import { deleteSite } from '@/lib/siteRecords';
 
 export async function GET(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
   try {
-    console.log('🌐 Sites API called - URL:', request.url);
-    const { searchParams } = new URL(request.url);
-    const range = searchParams.get('range') || '30d';
-    console.log('🌐 Sites API - Range parameter:', range);
-    
-    const { response } = await requireAdmin(request);
-    if (response) return response;
-
-    // Get all sites with enhanced data
-    console.log('🌐 Sites API - Calling getAllSites()...');
-    const sites = await getAllSites();
-    console.log('🌐 Sites API - Retrieved', sites?.length || 0, 'sites');
-
-    return NextResponse.json({
-      ok: true,
-      sites,
-      debug: {
-        totalSites: sites?.length || 0,
-        timestamp: new Date().toISOString()
-      }
-    });
-
+    const sites = await everySite(await everyUser());
+    sites.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    return NextResponse.json({ ok: true, sites });
   } catch (error) {
-    console.error('Error fetching sites data:', error);
-    return NextResponse.json({ 
-      error: 'Failed to fetch sites data',
-      details: error.message 
-    }, { status: 500 });
+    return platformFailure('The sites could not be loaded', error);
   }
 }
 
+// DELETE /api/admin/platform/sites?userId=…&siteId=…
 export async function DELETE(request) {
+  const { response } = await requireAdmin(request);
+  if (response) return response;
+  const params = new URL(request.url).searchParams;
+  const [userId, siteId] = [params.get('userId'), params.get('siteId')];
+  if (!isDocId(userId) || !isDocId(siteId)) return refuse('BAD_REQUEST', 'Choose a site to delete');
   try {
-    const { response } = await requireAdmin(request);
-    if (response) return response;
-
-    // Extract site ID from URL
-    const url = new URL(request.url);
-    const pathSegments = url.pathname.split('/');
-    const siteId = pathSegments[pathSegments.length - 1];
-
-    if (!siteId) {
-      return NextResponse.json({ error: 'Site ID required' }, { status: 400 });
-    }
-
-    // Delete site logic would go here
-    // For now, just return success
-    return NextResponse.json({
-      ok: true,
-      message: 'Site deleted successfully'
-    });
-
+    await deleteSite(userId, siteId);
+    return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error('Error deleting site:', error);
-    return NextResponse.json({ 
-      error: 'Failed to delete site',
-      details: error.message 
-    }, { status: 500 });
-  }
-}
-
-async function getAllSites() {
-  try {
-    console.log('📋 Fetching all sites from user subcollections...');
-    const sites = [];
-    
-    // Get all users and collect their sites
-    const usersSnapshot = await getDocs(collection(db, 'users'));
-    console.log(`Checking sites for ${usersSnapshot.size} users...`);
-    
-    for (const userDoc of usersSnapshot.docs) {
-      try {
-        const userData = userDoc.data();
-        const userSitesSnapshot = await getDocs(collection(db, 'users', userDoc.id, 'sites'));
-        
-        userSitesSnapshot.forEach(siteDoc => {
-          const siteData = siteDoc.data();
-          
-          // Build domain/URL
-          let domain = '';
-          if (siteData.customDomain) {
-            domain = siteData.customDomain;
-          } else if (siteData.subdomain) {
-            domain = `${siteData.subdomain}.glow.com`;
-          } else {
-            domain = `${userData.username || userData.displayName || 'user'}.glow.com/${siteData.name || 'untitled'}`;
-          }
-          
-          sites.push({
-            id: siteDoc.id,
-            userId: userDoc.id,
-            name: siteData.name || 'Untitled',
-            username: userData.displayName || userData.username || userData.email || 'Unknown',
-            userEmail: userData.email,
-            status: siteData.status || 'draft',
-            thumbnail: siteData.thumbnail,
-            totalViews: siteData.totalViews || siteData.views || 0, // Usually 0 since analytics are in Google Analytics
-            uniqueVisitors: Math.floor((siteData.totalViews || siteData.views || 0) * 0.7), // Estimate, usually 0
-            createdAt: siteData.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-            updatedAt: siteData.updatedAt?.toDate?.()?.toISOString() || siteData.lastModified?.toDate?.()?.toISOString() || new Date().toISOString(),
-            isPublished: siteData.status === 'published' || siteData.isPublished === true,
-            domain: domain,
-            userTier: userData.tier || userData.subscriptionTier || 'free',
-            subdomain: siteData.subdomain,
-            customDomain: siteData.customDomain,
-            analyticsNote: 'View counts tracked in Google Analytics' // Note for admin
-          });
-        });
-      } catch (subError) {
-        // User has no sites subcollection, which is normal
-        console.log(`No sites found for user ${userDoc.id}`);
-      }
-    }
-    
-    // Fallback: also check top-level sites collection if it exists
-    try {
-      console.log('📋 Also checking top-level sites collection as fallback...');
-      const topLevelSitesQuery = query(
-        collection(db, 'sites'),
-        orderBy('createdAt', 'desc')
-      );
-
-      const topLevelSitesSnapshot = await getDocs(topLevelSitesQuery);
-      
-      for (const doc of topLevelSitesSnapshot.docs) {
-        const data = doc.data();
-        
-        // Get user data for this site
-        let userData = null;
-        try {
-          const userQuery = query(
-            collection(db, 'users'),
-            where('username', '==', data.username),
-            limit(1)
-          );
-          const userSnapshot = await getDocs(userQuery);
-          if (!userSnapshot.empty) {
-            userData = userSnapshot.docs[0].data();
-          }
-        } catch (userError) {
-          console.log(`Could not fetch user data for ${data.username}:`, userError.message);
-        }
-
-        sites.push({
-          id: doc.id,
-          userId: userData?.uid || 'unknown',
-          name: data.name || 'Untitled',
-          username: data.username,
-          userEmail: userData?.email,
-          status: data.status || 'draft',
-          thumbnail: data.thumbnail,
-          totalViews: data.totalViews || 0,
-          uniqueVisitors: Math.floor((data.totalViews || 0) * 0.7),
-          createdAt: data.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-          updatedAt: data.updatedAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-          isPublished: data.status === 'published',
-          domain: data.customDomain || `${data.username}.glow.com/${data.name}`,
-          userTier: userData?.tier || 'free',
-          subdomain: data.subdomain,
-          customDomain: data.customDomain,
-          source: 'top-level' // Mark as coming from top-level collection
-        });
-      }
-      
-      console.log(`Added ${topLevelSitesSnapshot.size} sites from top-level collection`);
-    } catch (topLevelError) {
-      console.log('No top-level sites collection or error accessing it:', topLevelError.message);
-    }
-
-    // Sort by creation date, most recent first
-    sites.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    
-    console.log(`📋 Total sites collected: ${sites.length}`);
-    return sites;
-
-  } catch (error) {
-    console.error('Error fetching all sites:', error);
-    throw error;
+    return refused(error);
   }
 }

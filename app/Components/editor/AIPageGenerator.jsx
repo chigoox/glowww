@@ -193,10 +193,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
         dot: <CopyOutlined />,
         children: (
           <div>
-            <Text strong style={{ color: '#13c2c2' }}>
+            <Text strong style={{ color: 'var(--link-color)' }}>
               JSON copied to clipboard
             </Text>
-            <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
               {jsonContent.length} characters copied • {new Date().toLocaleTimeString()}
             </div>
           </div>
@@ -267,10 +267,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
           dot: <CheckCircleOutlined />,
           children: (
             <div>
-              <Text strong style={{ color: '#52c41a' }}>
+              <Text strong style={{ color: 'var(--success-color)' }}>
                 Page loaded into editor successfully!
               </Text>
-              <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
                 Components: {Object.keys(parsedJSON).length} • {new Date().toLocaleTimeString()}
               </div>
             </div>
@@ -297,10 +297,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
         color: 'red',
         children: (
           <div>
-            <Text strong style={{ color: '#ff4d4f' }}>
+            <Text strong style={{ color: 'var(--error-color)' }}>
               Failed to load page: {error.message}
             </Text>
-            <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
               {new Date().toLocaleTimeString()}
             </div>
           </div>
@@ -342,10 +342,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
       color: 'orange',
       children: (
         <div>
-          <Text strong style={{ color: '#fa8c16' }}>
+          <Text strong style={{ color: 'var(--warning-color)' }}>
             Generation canceled by user
           </Text>
-          <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
             {new Date().toLocaleTimeString()}
           </div>
         </div>
@@ -474,10 +474,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                       dot: <LoadingOutlined />,
                       children: (
                         <div>
-                          <Text strong style={{ color: '#1890ff' }}>
+                          <Text strong style={{ color: 'var(--link-color)' }}>
                             Streaming JSON content... ({streamingJsonText.length} characters)
                           </Text>
-                          <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+                          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
                             Real-time generation • Chunk #{eventData.chunkNumber}
                           </div>
                         </div>
@@ -489,10 +489,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                       ...newTimeline[newTimeline.length - 1],
                       children: (
                         <div>
-                          <Text strong style={{ color: '#1890ff' }}>
+                          <Text strong style={{ color: 'var(--link-color)' }}>
                             Streaming JSON content... ({streamingJsonText.length} characters)
                           </Text>
-                          <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+                          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
                             Real-time generation • Chunk #{eventData.chunkNumber}
                           </div>
                         </div>
@@ -520,10 +520,10 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                   dot: <CheckCircleOutlined />,
                   children: (
                     <div>
-                      <Text strong style={{ color: '#52c41a' }}>
+                      <Text strong style={{ color: 'var(--success-color)' }}>
                         Generation completed successfully!
                       </Text>
-                      <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
                         Total chunks: {eventData.totalChunks} • Final size: {eventData.content?.length || 0} characters
                       </div>
                     </div>
@@ -560,8 +560,8 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
         color: 'red',
         children: (
           <div>
-            <Text strong style={{ color: '#ff4d4f' }}>Error: {error.message}</Text>
-            <div style={{ fontSize: '12px', color: '#666', marginTop: 4 }}>
+            <Text strong style={{ color: 'var(--error-color)' }}>Error: {error.message}</Text>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
               {new Date().toLocaleTimeString()}
             </div>
           </div>
@@ -629,9 +629,9 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
         centered
       >
         <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-          <RobotOutlined style={{ fontSize: 64, color: '#ccc', marginBottom: 24 }} />
+          <RobotOutlined style={{ fontSize: 64, color: 'var(--text-muted)', marginBottom: 24 }} />
           <Title level={3}>AI Page Generation</Title>
-          <Paragraph style={{ fontSize: 16, color: '#666' }}>
+          <Paragraph style={{ fontSize: 16, color: 'var(--text-secondary)' }}>
             Generate complete, professional websites using AI technology.
           </Paragraph>
           
@@ -798,7 +798,7 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
             </Title>
             <Row gutter={16}>
               <Col span={12}>
-                <ul style={{ marginLeft: 16, color: '#666' }}>
+                <ul style={{ marginLeft: 16, color: 'var(--text-secondary)' }}>
                   <li>Complete page structure</li>
                   <li>Professional content</li>
                   <li>Modern, responsive design</li>
@@ -806,7 +806,7 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                 </ul>
               </Col>
               <Col span={12}>
-                <ul style={{ marginLeft: 16, color: '#666' }}>
+                <ul style={{ marginLeft: 16, color: 'var(--text-secondary)' }}>
                   <li>Optimized layout</li>
                   <li>Call-to-action buttons</li>
                   <li>Contact information</li>
@@ -846,7 +846,7 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
 
         {/* JSON Inspector Section with Streaming Text */}
         {showJSON && (
-          <div style={{ marginTop: 24, borderTop: '1px solid #f0f0f0', paddingTop: 24 }}>
+          <div style={{ marginTop: 24, borderTop: '1px solid var(--border-color)', paddingTop: 24 }}>
             <Collapse
               defaultActiveKey={['1']}
               style={{ marginBottom: 16 }}
@@ -886,14 +886,14 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                     <div style={{ 
                       marginBottom: 8, 
                       padding: '4px 8px', 
-                      backgroundColor: '#e6f7ff', 
-                      border: '1px solid #91d5ff', 
+                      backgroundColor: 'var(--accent-bg)', 
+                      border: '1px solid var(--accent-color)', 
                       borderRadius: '4px',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
                       fontSize: '12px',
-                      color: '#1890ff'
+                      color: 'var(--link-color)'
                     }}>
                       <LoadingOutlined />
                       <span>AI is generating content... Auto-scrolling to show progress</span>
@@ -910,8 +910,8 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                       fontFamily: 'Monaco, Menlo, "Ubuntu Mono", monospace',
                       fontSize: '12px',
                       lineHeight: '1.4',
-                      backgroundColor: generating ? '#f6f8fa' : '#f0f2f5',
-                      border: generating ? '2px solid #1890ff' : '1px solid #d9d9d9',
+                      backgroundColor: generating ? 'var(--bg-secondary)' : '#f0f2f5',
+                      border: generating ? '2px solid var(--accent-color)' : '1px solid var(--border-color)',
                       borderRadius: '6px',
                       padding: '12px',
                       resize: 'vertical',
@@ -921,8 +921,8 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                   />
                 </div>
                 
-                <div style={{ marginTop: 16, padding: '12px', background: '#f0f9ff', borderRadius: '6px', border: '1px solid #b3d8ff' }}>
-                  <Text style={{ fontSize: '13px', color: '#0066cc' }}>
+                <div style={{ marginTop: 16, padding: '12px', background: '#f0f9ff', borderRadius: '6px', border: '1px solid var(--border-color)' }}>
+                  <Text style={{ fontSize: '13px', color: 'var(--link-color)' }}>
                     💡 <strong>Real-time Generation:</strong> Watch as the AI generates your page structure chunk by chunk! 
                     The JSON text appears in real-time as OpenAI creates each component, section, and styling rule.
                   </Text>
@@ -938,7 +938,7 @@ const AIPageGenerator = ({ visible, onCancel, onGenerate }) => {
                       style={{ 
                         maxHeight: '200px', 
                         overflowY: 'auto',
-                        backgroundColor: '#fafafa',
+                        backgroundColor: 'var(--bg-secondary)',
                         padding: '12px',
                         borderRadius: '6px'
                       }}

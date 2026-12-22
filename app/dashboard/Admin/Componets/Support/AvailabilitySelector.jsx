@@ -35,7 +35,7 @@ const AvailabilitySelector = ({ setData }) => {
             {daysOfWeek.map((day) => (
               <motion.div
                 key={day}
-                className="w-full border rounded-md p-3 bg-white"
+                className="w-full border rounded-md p-3 bg-panel"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.3 }}
@@ -43,7 +43,7 @@ const AvailabilitySelector = ({ setData }) => {
                 <div className="font-bold mb-2">{day}</div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm text-gray-600">Start Time</label>
+                    <label className="text-sm text-ink-soft">Start Time</label>
                     <input
                       type="time"
                       className="w-full border rounded px-2 py-1"
@@ -51,7 +51,7 @@ const AvailabilitySelector = ({ setData }) => {
                     />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm text-gray-600">End Time</label>
+                    <label className="text-sm text-ink-soft">End Time</label>
                     <input
                       type="time"
                       className="w-full border rounded px-2 py-1"

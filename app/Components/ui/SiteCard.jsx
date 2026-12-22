@@ -166,7 +166,7 @@ const SiteCard = ({
         }}>
           {thumbnailLoading ? (
             <div style={{ textAlign: 'center' }}>
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto mb-2"></div>
               <Text type="secondary" style={{ fontSize: '12px' }}>
                 Generating thumbnail...
               </Text>

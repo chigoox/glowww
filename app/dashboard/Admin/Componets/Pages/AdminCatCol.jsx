@@ -179,7 +179,7 @@ const AdminCatCol = ({ SITEINFO }) => {
       subHeading: "",
       portfolio: [],
       colors: {
-        background: "#ffffff",
+        background: "var(--panel-bg)",
         accent: "#000000",
         text: "#333333",
         text2: "#333333",
@@ -325,10 +325,10 @@ const showError = (errorMessage) => {
   const buildCollectionExpanded = (idx) => {
     const collectionItem = siteInfo?.collections?.[idx] || {};
     return (
-      <div className="p-3 bg-gray-50 rounded-md">
+      <div className="p-3 bg-soft rounded-md">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 items-start">
           <div className="md:col-span-2">
-            <div className="text-xs text-gray-600 mb-1">Products</div>
+            <div className="text-xs text-ink-soft mb-1">Products</div>
             <Select
               mode="multiple"
               showSearch
@@ -354,12 +354,12 @@ const showError = (errorMessage) => {
             />
           </div>
           <div>
-            <div className="text-xs text-gray-600 mb-1">Selected</div>
-            <div className="text-xs text-gray-700 min-h-[1.5rem]">
+            <div className="text-xs text-ink-soft mb-1">Selected</div>
+            <div className="text-xs text-ink-soft min-h-[1.5rem]">
               {Array.isArray(collectionItem.productIds) && collectionItem.productIds.length > 0 ? (
                 collectionItem.productIds.map(id => (products.find(p => p.id === id)?.name || id)).join(' • ')
               ) : (
-                <span className="text-gray-400">None</span>
+                <span className="text-ink-faint">None</span>
               )}
             </div>
           </div>
@@ -449,7 +449,7 @@ const showError = (errorMessage) => {
       width: 140,
       render: (_, record) => {
         const ids = Array.isArray(siteInfo?.collections?.[record.index]?.productIds) ? siteInfo.collections[record.index].productIds : []
-        return <span className="text-gray-700 text-sm">{ids.length} selected</span>
+        return <span className="text-ink-soft text-sm">{ids.length} selected</span>
       }
     },
     {
@@ -719,8 +719,8 @@ const showError = (errorMessage) => {
     <div className="h-full w-full max-w-5xl rounded-xl m-auto p-4 md:p-6 overflow-hidden overflow-y-auto hidescroll ">
       {contextHolder}
       <div className="mb-6 md:mb-8">
-        <h1 className="text-2xl md:text-3xl font-semibold text-gray-900">Website Settings</h1>
-        <p className="text-gray-500 mt-1">Manage your storefront categories, collections, and product groupings.</p>
+        <h1 className="text-2xl md:text-3xl font-semibold text-ink">Website Settings</h1>
+        <p className="text-ink-faint mt-1">Manage your storefront categories, collections, and product groupings.</p>
       </div>
 
       {/* Tabs: Categories and Collections */}
@@ -801,7 +801,7 @@ const showError = (errorMessage) => {
         />
       </div>
 
-      <div className="sticky bottom-0 inset-x-0 bg-white/70 backdrop-blur supports-[backdrop-filter]:bg-white/50 border-t py-3">
+      <div className="sticky bottom-0 inset-x-0 bg-panel border-t border-line py-3">
         <div className="max-w-5xl mx-auto px-4 flex justify-end">
           <Button type="primary" size="large" loading={loading} onClick={submit}>Save changes</Button>
         </div>

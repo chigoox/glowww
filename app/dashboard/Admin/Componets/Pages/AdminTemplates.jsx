@@ -49,7 +49,7 @@ const AdminTemplates = ({ selectedSubmenu, ownerData, owner }) => {
           key="moderation"
         >
           <Card 
-            className="shadow-lg bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700"
+            className="shadow-lg bg-panel border-line "
             style={{ borderRadius: 16 }}
             styles={{ body: { padding: 0 } }}
           >
@@ -71,7 +71,7 @@ const AdminTemplates = ({ selectedSubmenu, ownerData, owner }) => {
           key="collections"
         >
           <Card 
-            className="shadow-lg bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700"
+            className="shadow-lg bg-panel border-line "
             style={{ borderRadius: 16 }}
             styles={{ body: { padding: 0 } }}
           >
@@ -94,7 +94,7 @@ const AdminTemplates = ({ selectedSubmenu, ownerData, owner }) => {
           key="analytics"
         >
           <Card 
-            className="shadow-lg bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700"
+            className="shadow-lg bg-panel border-line "
             style={{ borderRadius: 16 }}
             styles={{ body: { padding: 0 } }}
           >
