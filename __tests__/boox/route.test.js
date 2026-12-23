@@ -39,6 +39,11 @@ test('finds a business typed with a capital, as phones do', async () => {
   expect(await ask('Fadehouse')).toMatchObject([200, { business: 'fadehouse', shown: { name: 'Fade House', booking: expect.stringContaining('/fadehouse/Booking') } }]);
 });
 
+test('brings what the business says about itself, and how many photos it has', async () => {
+  const [, { details }] = await ask('fadehouse');
+  expect(details).toMatchObject({ name: 'Fade House', intro: 'Sharp cuts', phone: '555 0100', hours: [{ days: 'Mon', times: '9am to 5pm' }], photos: 2 });
+});
+
 test('says what to do when there’s no such business, or that isn’t a Boox link', async () => {
   expect(await ask('nobody')).toMatchObject([404, { error: 'There’s no business called “nobody” on Boox. Copy the link to your booking page and paste it here.' }]);
   expect(await ask('https://instagram.com/fadehouse')).toMatchObject([400, { error: 'That isn’t a Boox link. Copy the link to your booking page and paste it here.' }]);

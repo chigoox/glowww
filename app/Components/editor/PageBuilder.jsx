@@ -11,6 +11,7 @@ import { LOOKS, TRADES, lookFor, tradeOf } from '@/lib/pageLooks';
 import { readyToSend } from '@/lib/photos';
 import { Setting } from './EditorDialog';
 import PagePreview from './PagePreview';
+import StartFromBoox from './StartFromBoox';
 import '@/app/fonts/fonts.css';
 
 const MOST_PHOTOS = 12;
@@ -174,7 +175,7 @@ function Writer({ details, change, plan }) {
 }
 
 // `change` takes what is different, or works it out from what is there now.
-export function Details({ details, change, plan, onPart }) {
+export function Details({ details, change, plan, onPart, siteName }) {
   const words = (key, more) => ({ id: `page-${key}`, size: 'large', value: details[key], onChange: (event) => change({ [key]: event.target.value }), ...more });
   const list = (key) => ({ list: details[key], onChange: (lines) => change({ [key]: lines }) });
   const cell = (label, one, set, key, more) => <Input size="large" aria-label={label} value={one[key] || ''} onChange={(event) => set({ [key]: event.target.value })} {...more} />;
@@ -185,6 +186,10 @@ export function Details({ details, change, plan, onPart }) {
 
   return (
     <div className="flex flex-col">
+      <Group title="Start from Boox" note={details.boox ? null : 'Take bookings there? Your services, live prices, hours and photos fill themselves in.'} {...group('top')}>
+        <StartFromBoox details={details} change={change} siteName={siteName} />
+      </Group>
+
       <Group title="Your business" {...group('top')}>
         <Setting id="page-name" label="Name"><Input {...words('name', { maxLength: 60, placeholder: 'Fade Room' })} /></Setting>
         <Setting id="page-trade" label="What you do">
@@ -200,29 +205,33 @@ export function Details({ details, change, plan, onPart }) {
         <Colors details={details} change={change} />
       </Group>
 
-      <Group title="Booking" {...group('top')}>
-        <Setting id="page-bookingLink" label="Your booking link" help={badBooking ? <span className="text-bad">{HOW_TO_LINK}</span> : 'From Booksy, Square or wherever you take bookings. Without one, people get a message form.'}>
-          <Input {...words('bookingLink', { inputMode: 'url', status: badBooking ? 'error' : undefined, placeholder: 'booksy.com/fade-room' })} />
-        </Setting>
-      </Group>
+      {!details.boox && (
+        <>
+          <Group title="Booking" {...group('top')}>
+            <Setting id="page-bookingLink" label="Your booking link" help={badBooking ? <span className="text-bad">{HOW_TO_LINK}</span> : 'From Booksy, Square or wherever you take bookings. Without one, people get a message form.'}>
+              <Input {...words('bookingLink', { inputMode: 'url', status: badBooking ? 'error' : undefined, placeholder: 'booksy.com/fade-room' })} />
+            </Setting>
+          </Group>
 
-      <Group title="Services and prices" {...group('prices')}>
-        {suggested.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {suggested.map((name) => <Button key={name} className="h-11!" icon={<PlusOutlined />} onClick={() => change((now) => ({ services: [...now.services, { name }] }))}>{name}</Button>)}
-          </div>
-        )}
-        <Lines
-          {...list('services')} name="service" blank={{ name: '' }} add="Add a service"
-          line={(one, set, isNew, n) => (
-            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_5rem_5.5rem] gap-2">
-              {cell(`Service ${n}`, one, set, 'name', { placeholder: 'Service', autoFocus: isNew })}
-              {cell(`Price of service ${n}`, one, set, 'price', { placeholder: 'Price', inputMode: 'decimal' })}
-              {cell(`Minutes for service ${n}`, one, set, 'minutes', { placeholder: 'Minutes', inputMode: 'numeric' })}
-            </div>
-          )}
-        />
-      </Group>
+          <Group title="Services and prices" {...group('prices')}>
+            {suggested.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {suggested.map((name) => <Button key={name} className="h-11!" icon={<PlusOutlined />} onClick={() => change((now) => ({ services: [...now.services, { name }] }))}>{name}</Button>)}
+              </div>
+            )}
+            <Lines
+              {...list('services')} name="service" blank={{ name: '' }} add="Add a service"
+              line={(one, set, isNew, n) => (
+                <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_5rem_5.5rem] gap-2">
+                  {cell(`Service ${n}`, one, set, 'name', { placeholder: 'Service', autoFocus: isNew })}
+                  {cell(`Price of service ${n}`, one, set, 'price', { placeholder: 'Price', inputMode: 'decimal' })}
+                  {cell(`Minutes for service ${n}`, one, set, 'minutes', { placeholder: 'Minutes', inputMode: 'numeric' })}
+                </div>
+              )}
+            />
+          </Group>
+        </>
+      )}
 
       <Group title="Photos" note="Your work, your space or you. The first one is the big one at the top." {...group('top')}>
         <Photos photos={details.photos} change={change} />
@@ -305,7 +314,7 @@ export default function PageBuilder({ siteId, siteName, plan, onPick }) {
         <div className={`min-h-0 flex-col ${wide || showing === 'details' ? 'flex' : 'hidden'}`}>
           <div ref={form} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
             <p className="mb-4 mt-0 text-ink-soft">Fill in what you like. Anything you skip is left off the page.</p>
-            <Details details={details} change={change} plan={plan} onPart={setPart} />
+            <Details details={details} change={change} plan={plan} onPart={setPart} siteName={siteName} />
           </div>
         </div>
         {(wide || showing === 'preview') && <PagePreview page={page} siteName={name} part={part} startOn={wide ? 'computer' : 'phone'} />}

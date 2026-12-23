@@ -1,4 +1,4 @@
-import { readBusiness } from '@/lib/boox';
+import { readBusiness, readDetails } from '@/lib/boox';
 import { booxNameIn } from '@/lib/booxAddress';
 import { rateLimit } from '@/lib/rateLimit';
 import { no, refuse, refused, requireUser } from '@/lib/routeGuard';
@@ -20,7 +20,9 @@ export async function GET(request) {
     // Boox takes capitals literally. People, and the phones they type on, don't.
     for (const name of new Set([business, business.toLowerCase()])) {
       const shown = await readBusiness(name);
-      if (shown) return Response.json({ ok: true, business: name, shown });
+      if (!shown) continue;
+      const { photos, ...details } = await readDetails(name);
+      return Response.json({ ok: true, business: name, shown, details: { ...details, photos: photos.length } });
     }
     throw no('NOT_FOUND', `There’s no business called “${business}” on Boox. Copy the link to your booking page and paste it here.`);
   } catch (error) {

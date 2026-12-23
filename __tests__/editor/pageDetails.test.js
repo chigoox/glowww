@@ -1,4 +1,4 @@
-const { cannotOpen, linkOf, recalled, remember, started, suggestionsFor } = require('@/lib/pageDetails');
+const { cannotOpen, linkOf, recalled, remember, started, suggestionsFor, filledFrom } = require('@/lib/pageDetails');
 
 describe('links people type for their page', () => {
   test('a web address, with or without https', () => {
@@ -47,5 +47,31 @@ describe('what was typed is kept for next time', () => {
     expect(() => remember('site-a', started('x'), damaged)).not.toThrow();
     const odd = { getItem: () => '{"name":"Fade Room","services":"x","photos":[1,"https://pictures.example/1.jpg"],"trade":7}' };
     expect(recalled('site-a', '', odd)).toEqual({ ...started('Fade Room'), photos: ['https://pictures.example/1.jpg'] });
+  });
+});
+
+describe('filling in from Boox', () => {
+  const FOUND = {
+    business: 'fadehouse',
+    shown: { name: 'Fade House', booking: 'https://boox.example/fadehouse/Booking', services: [{ name: 'Skin fade', about: '', price: '$45.50', time: '1 hr 15 min', kind: 'Cuts' }], addOns: [] },
+    details: { name: 'Fade House', intro: 'Sharp cuts', about: '', phone: '555 0100', address: '12 High St', hours: [{ days: 'Mon', times: 'Closed' }], links: [{ label: 'Instagram', to: '@fade' }], photos: 2 }
+  };
+  const fill = (now) => ({ ...now, ...filledFrom(FOUND, now, 'My site') });
+
+  test('an untouched page takes everything it says', () => {
+    expect(fill(started('My site'))).toEqual({
+      ...started('Fade House'), boox: 'fadehouse', intro: 'Sharp cuts', phone: '555 0100', address: '12 High St', hours: FOUND.details.hours, links: FOUND.details.links,
+      services: [{ name: 'Skin fade', price: '$45.50', minutes: '1 hr 15 min' }]
+    });
+  });
+  test('what somebody typed themselves stays', () => {
+    const typed = { name: 'Fade House, Leeds', phone: '0113 496 0000', services: [{ name: 'Shave' }], photos: ['https://pictures.example/1.jpg'] };
+    expect(fill({ ...started(), ...typed })).toMatchObject({ ...typed, boox: 'fadehouse', address: '12 High St' });
+  });
+  test('is remembered with the rest', () => {
+    const kept = {};
+    const one = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; }, removeItem: () => {} };
+    remember('site-a', fill(started('My site')), one);
+    expect(recalled('site-a', 'My site', one).boox).toBe('fadehouse');
   });
 });

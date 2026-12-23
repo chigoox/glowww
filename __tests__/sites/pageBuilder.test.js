@@ -182,3 +182,47 @@ test('a name on a network becomes a link to it, and what cannot be opened is lef
   expect(words(html)).not.toMatch(/Book now/);
   expect(words(html)).toMatch(/Get in touch/);
 });
+
+describe.each(looks)('with a business on Boox, in the look "%s"', (look) => {
+  const page = buildPage({ ...FADE_ROOM, look, boox: 'faderoom', bookingLink: 'https://booksy.example/old' });
+  const nodes = Object.entries(page);
+  const [id, booking] = nodes.find(([, node]) => node.type.resolvedName === 'Booking');
+  const upwards = (from) => (from ? [page[from], ...upwards(page[from].parent)] : []);
+
+  test('the prices are the live ones, not a copy of them', () => {
+    expect(booking.props.business).toBe('faderoom');
+    expect(JSON.stringify(page)).not.toContain('Skin fade');
+    expect(upwards(id).some(({ props }) => props.id === 'prices')).toBe(true);
+    expect(nodes.filter(([, node]) => node.type.resolvedName === 'Booking')).toHaveLength(1);
+  });
+  test('every way to book goes to Boox', () => {
+    const links = linksIn(draw(page));
+    const book = links.filter(([, said]) => said === 'Book now');
+    expect(book.length).toBeGreaterThan(0);
+    expect(book.every(([to]) => /\/faderoom\/Booking$/.test(to))).toBe(true);
+    expect(JSON.stringify(page)).not.toContain('booksy.example');
+  });
+  test('its words and button can be told from what is behind them, whatever color is picked', () => {
+    for (const color of ['', '#ffffff', '#000000', '#ffd400', '#0a7d4f', '#808080']) {
+      const painted = buildPage({ ...FADE_ROOM, look, boox: 'faderoom', color });
+      const [at, { props }] = Object.entries(painted).find(([, node]) => node.type.resolvedName === 'Booking');
+      const line = (from) => (from ? [painted[from], ...line(painted[from].parent)] : []);
+      const behind = line(at).map((node) => node.props.backgroundColor).find((one) => /^#/.test(one));
+      expect(contrast(props.buttonColor, behind)).toBeGreaterThanOrEqual(3);
+      for (const words of [props.color, props.priceColor, props.detailColor]) expect(contrast(words, behind)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+// Whatever somebody adds to a part takes its font and color from the box they put it in.
+test.each(looks)('something added anywhere on a page in the look "%s" matches the words around it', (look) => {
+  const page = buildPage({ ...FADE_ROOM, look, boox: 'faderoom' });
+  const line = (from) => (from ? [page[from], ...line(page[from].parent)] : []);
+  const wrong = Object.keys(page).filter((id) => page[id].isCanvas && page[id].type.resolvedName !== 'FormInputDropArea').filter((id) => {
+    const up = line(id).map(({ props }) => props);
+    const said = (name) => up.map((props) => props[name] ?? (name === 'color' ? '#000000' : 'Arial')).find((value) => value !== 'inherit');
+    const behind = up.map(({ backgroundColor }) => backgroundColor).find((color) => /^#/.test(color));
+    return !/Figtree/.test(said('fontFamily')) || contrast(said('color'), behind) < 4.5;
+  });
+  expect(wrong.map((id) => page[id].custom?.displayName || page[id].displayName)).toEqual([]);
+});

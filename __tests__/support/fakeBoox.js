@@ -9,14 +9,19 @@ const saved = (value) => {
   if (Array.isArray(value)) return { arrayValue: value.length ? { values: value.map(saved) } : {} };
   return { mapValue: { fields: fieldsOf(value) } };
 };
-const fieldsOf = (record) => Object.fromEntries(Object.entries(record).map(([name, value]) => [name, saved(value)]));
+const fieldsOf = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined).map(([name, value]) => [name, saved(value)]));
 
 // `records` are { Owners: { id: record }, Services: { id: record } }.
 function createFakeBoox(records) {
   const boox = {
     asked: [],
     down: false,
-    async fetch(address, { body }) {
+    pictures: {}, // what each address outside the database answers with
+    async fetch(address, { body } = {}) {
+      if (!body) {
+        boox.asked.push({ address: String(address) });
+        return boox.pictures[address]?.() || new Response('', { status: 404 });
+      }
       const { from: [{ collectionId }], where: { fieldFilter }, limit, select } = JSON.parse(body).structuredQuery;
       boox.asked.push({ address: String(address), collection: collectionId });
       if (boox.down) throw new TypeError('fetch failed');
@@ -32,13 +37,14 @@ function createFakeBoox(records) {
   return boox;
 }
 
+const PHOTOS = 'https://firebasestorage.googleapis.com/v0/b/queen-294db.firebasestorage.app/o/';
 const FADE_HOUSE = {
   Owners: {
     owner1: {
       userName: 'fadehouse', email: 'private@example.com',
       siteInfo: {
-        name: 'Fade House', heading: 'Sharp cuts', colors: { background: '#101010', accent: '#c9a04a' }, categories: [{ name: 'Cuts' }, { name: 'Beards' }],
-        business: { phone: '555 0100', address: '12 High St', instagram: '@fadehouse', tiktok: '', hours: { mon: '9 – 5' }, mapUrl: '' }
+        name: 'Fade House', heading: 'Sharp cuts', portfolio: [{ name: 'Fades', images: [`${PHOTOS}one.jpg`, `${PHOTOS}two.jpg`] }], colors: { background: '#101010', accent: '#c9a04a' }, categories: [{ name: 'Cuts' }, { name: 'Beards' }],
+        business: { phone: '555 0100', address: '12 High St', instagram: '@fadehouse', tiktok: '', hours: { mon: { open: '09:00', close: '17:00' } }, mapUrl: '' }
       }
     },
     owner2: { userName: 'other', siteInfo: { name: 'Other' } }
@@ -53,4 +59,4 @@ const FADE_HOUSE = {
   }
 };
 
-module.exports = { createFakeBoox, FADE_HOUSE };
+module.exports = { createFakeBoox, FADE_HOUSE, PHOTOS };

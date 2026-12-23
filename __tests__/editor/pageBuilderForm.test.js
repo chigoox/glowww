@@ -64,3 +64,17 @@ test('on a phone the preview starts at phone width', () => {
   expect(picked('phone')).toBe('Phone');
   expect(picked('computer')).toBe('Computer');
 });
+
+test('starts by offering to fill the page in from Boox', () => {
+  const html = draw({});
+  expect(html).toContain('for="page-boox"');
+  expect(html).toContain('Fill in my page');
+  expect(html.indexOf('page-boox')).toBeLessThan(html.indexOf('page-name'));
+});
+
+test('once connected, prices and booking are left to Boox', () => {
+  const html = draw({ boox: 'fadehouse', services: [{ name: 'Skin fade', price: '$45' }] });
+  expect(html).toContain('fadehouse');
+  expect(html).toContain('Disconnect');
+  for (const gone of ['page-bookingLink', 'Add a service', 'Price of service 1', 'page-boox"']) expect(html).not.toContain(gone);
+});
