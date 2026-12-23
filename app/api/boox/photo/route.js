@@ -1,11 +1,9 @@
 import { readDetails } from '@/lib/boox';
+import { handOver } from '@/lib/pictures';
 import { rateLimit } from '@/lib/rateLimit';
 import { no, refuse, refused, requireUser } from '@/lib/routeGuard';
 
 export const runtime = 'nodejs';
-
-const BIGGEST = 20 * 1024 * 1024;
-const PICTURE = /^image\/(jpeg|png|webp|gif|avif)$/;
 
 const missing = () => no('NOT_FOUND', 'That photo isn’t on Boox any more.');
 
@@ -22,15 +20,9 @@ export async function GET(request) {
     const details = query.get('business') && /^\d{1,2}$/.test(at) ? await readDetails(query.get('business')) : null;
     const address = details?.photos[Number(at)];
     if (!address) throw missing();
-    const found = await fetch(address, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000) }).catch((error) => {
-      console.error('Could not get a photo from Boox:', error.message);
-      throw missing();
-    });
-    const type = (found.headers.get('content-type') || '').split(';')[0];
-    if (!found.ok || !PICTURE.test(type) || Number(found.headers.get('content-length')) > BIGGEST) throw missing();
-    const picture = await found.arrayBuffer();
-    if (picture.byteLength > BIGGEST) throw missing();
-    return new Response(picture, { headers: { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } });
+    const picture = await handOver(address);
+    if (!picture) throw missing();
+    return picture;
   } catch (error) {
     return refused(error);
   }

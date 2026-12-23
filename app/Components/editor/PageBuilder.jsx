@@ -11,7 +11,7 @@ import { LOOKS, TRADES, lookFor, tradeOf } from '@/lib/pageLooks';
 import { readyToSend } from '@/lib/photos';
 import { Setting } from './EditorDialog';
 import PagePreview from './PagePreview';
-import StartFromBoox from './StartFromBoox';
+import StartFromLink from './StartFromLink';
 import '@/app/fonts/fonts.css';
 
 const MOST_PHOTOS = 12;
@@ -186,8 +186,8 @@ export function Details({ details, change, plan, onPart, siteName }) {
 
   return (
     <div className="flex flex-col">
-      <Group title="Start from Boox" note={details.boox ? null : 'Take bookings there? Your services, live prices, hours and photos fill themselves in.'} {...group('top')}>
-        <StartFromBoox details={details} change={change} siteName={siteName} />
+      <Group title="Start with what you have" note={details.boox ? null : 'Your VoidCard brings your details, links and photos. Boox adds your services, live prices and hours.'} {...group('top')}>
+        <StartFromLink details={details} change={change} siteName={siteName} />
       </Group>
 
       <Group title="Your business" {...group('top')}>
@@ -260,6 +260,12 @@ export function Details({ details, change, plan, onPart, siteName }) {
       <Group title="Contact" note="Anyone can see these. There is a message form on the page either way." {...group('contact')}>
         <Setting id="page-phone" label="Phone"><Input {...words('phone', { type: 'tel', autoComplete: 'tel' })} /></Setting>
         <Setting id="page-email" label="Email"><Input {...words('email', { type: 'email', autoComplete: 'email' })} /></Setting>
+        {details.card && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="min-w-0 text-sm text-ink-soft">People can press “Save my contact” to put you in their phone. It uses your VoidCard, so it’s always up to date.</span>
+            <Button size="large" aria-label="Remove the “Save my contact” button" onClick={() => change({ card: '' })}>Remove</Button>
+          </div>
+        )}
         <Lines
           {...list('links')} name="link" blank={{ label: '', to: '' }} add="Add a social link"
           line={(one, set, isNew, n) => {

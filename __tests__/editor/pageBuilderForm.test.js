@@ -65,16 +65,21 @@ test('on a phone the preview starts at phone width', () => {
   expect(picked('computer')).toBe('Computer');
 });
 
-test('starts by offering to fill the page in from Boox', () => {
+test('starts by offering to fill the page in from a link', () => {
   const html = draw({});
-  expect(html).toContain('for="page-boox"');
+  expect(html).toContain('for="page-start"');
   expect(html).toContain('Fill in my page');
-  expect(html.indexOf('page-boox')).toBeLessThan(html.indexOf('page-name'));
+  expect(html.indexOf('page-start')).toBeLessThan(html.indexOf('page-name'));
+});
+
+test('the button that saves a VoidCard’s contact can be taken off', () => {
+  expect(draw({ card: 'tony' })).toContain('Remove the “Save my contact” button');
+  expect(draw({})).not.toContain('Save my contact');
 });
 
 test('once connected, prices and booking are left to Boox', () => {
   const html = draw({ boox: 'fadehouse', services: [{ name: 'Skin fade', price: '$45' }] });
   expect(html).toContain('fadehouse');
   expect(html).toContain('Disconnect');
-  for (const gone of ['page-bookingLink', 'Add a service', 'Price of service 1', 'page-boox"']) expect(html).not.toContain(gone);
+  for (const gone of ['page-bookingLink', 'Add a service', 'Price of service 1', 'page-start"']) expect(html).not.toContain(gone);
 });

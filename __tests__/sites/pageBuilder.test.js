@@ -110,6 +110,13 @@ test('phone, email, address and links can be pressed', () => {
   expect(to).toEqual(expect.arrayContaining(['tel:5550100199', 'mailto:hello@faderoom.example', 'https://www.google.com/maps/search/?api=1&query=12%20Mill%20Road%2C%20Leeds', 'https://instagram.com/faderoom']));
 });
 
+test('someone with a VoidCard can be saved to a phone', () => {
+  const saving = (card) => linksIn(draw(buildPage({ ...FADE_ROOM, card }))).filter(([, said]) => said === 'Save my contact').map(([to]) => to);
+  expect(saving('tony')).toEqual(['https://vcard.ed5enterprise.com/u/tony/vcard.vcf']);
+  expect(saving('')).toEqual([]);
+  expect(saving('../api')).toEqual([]);
+});
+
 test('the form asks what is needed to answer', () => {
   const page = buildPage(FADE_ROOM);
   const [form] = Object.keys(page).filter((id) => page[id].type.resolvedName === 'Form');

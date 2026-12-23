@@ -1,7 +1,8 @@
-# What Boox would need to change
+# What Boox and VoidCard would need to change
 
 Found by reading Boox's and VoidCard's code, not by trying the live apps. None of this has been
-changed: each needs a yes from the owner first. The first two affect people using Boox today.
+changed: each needs a yes from the owner first. The first two and the last affect
+people using Boox and VoidCard today.
 
 ## 1. Paying from a booking page shown inside another page
 
@@ -71,3 +72,18 @@ passes on only what a customer sees.
 prices, times, hours, contact details and photos.
 
 **In Site Studio afterwards.** Only `lib/boox.js` changes.
+
+## 7. VoidCard: a card locked with a password can still be read
+
+**Today.** The shared database lets anyone read every column of `vcard_profiles` for any published
+card (`supabase/migrations/0036_vcard_profiles.sql`, line 58), and no later migration narrows it.
+The password is only checked by VoidCard's own pages. Someone who asks the database directly, with
+the public key that is in every visitor's browser, would get a locked card's contents, its scrambled
+password, its owner's id and the changes its owner hasn't published yet.
+
+**Change.** Read cards on the server only: drop the `vcard_profiles_public_read` policy once every
+public page uses the server's key, or keep it and only allow the columns a visitor may see, for
+cards with no password. People with a locked card should pick a new password afterwards.
+
+**Check.** With the public key, ask for `password_hash` and `sections_draft` of a locked test card.
+Both should be refused.
