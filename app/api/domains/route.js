@@ -3,7 +3,9 @@ import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { cleanDomain } from '@/lib/customDomains';
 import { addDomain, getDomain, getDomainsForSite } from '@/lib/domains';
+import { adminDb } from '@/lib/firebaseAdmin';
 import { readJson, refuse, requireSiteOwner } from '@/lib/routeGuard';
+import { planOf } from '@/lib/subscriptions';
 
 export const runtime = 'nodejs';
 
@@ -16,6 +18,10 @@ export async function POST(req) {
     if (!domain) return refuse('BAD_REQUEST', 'Enter a domain like mysite.com');
 
     const existing = await getDomain(user.uid, site.id, domain);
+    if (!existing) {
+      const account = (await adminDb.collection('users').doc(user.uid).get()).data() || {};
+      if (!planOf(account).features.customDomains) return refuse('PLAN_NEEDED', 'Your own domain comes with the Pro and Business plans.');
+    }
     const result = existing || await addDomain(user.uid, site.id, domain, `glow-${randomBytes(12).toString('hex')}`);
     return NextResponse.json({
       ok: true, domain, verificationToken: result.verificationToken, status: result.status

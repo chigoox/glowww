@@ -25,8 +25,8 @@ beforeEach(() => {
     return Response.json({ Answer: (dns[searchParams.get('name')] || []).map((data) => ({ data: `"${data}"` })) });
   };
   db = createFakeFirestore({
-    'users/ann': { username: 'ann' }, 'users/ann/sites/s1': { name: 'Shop', subdomain: 'annshop' },
-    'users/bob': { username: 'bob' }, 'users/bob/sites/s2': { name: 'Bob', subdomain: 'bobs' },
+    'users/ann': { username: 'ann', subscriptionTier: 'pro' }, 'users/ann/sites/s1': { name: 'Shop', subdomain: 'annshop' },
+    'users/bob': { username: 'bob', subscriptionTier: 'business' }, 'users/bob/sites/s2': { name: 'Bob', subdomain: 'bobs' },
     'users/ann/sites/s1/domains/ann.com': { domain: 'ann.com', verificationToken: 'glow-ann', status: 'active' },
     'domains/ann.com': { domain: 'ann.com', userId: 'ann', siteId: 's1', username: 'ann', site: 'annshop', status: 'active' }
   });
@@ -58,6 +58,16 @@ it('accepts real domain names, and none of our own', async () => {
   }
   expect((await add('ann', { siteId: 's1', domain: 'Shop.Ann.com' })).status).toBe(200);
   expect(db.read('users/ann/sites/s1/domains/shop.ann.com').status).toBe('pending');
+});
+
+it('asks for a paid plan before a new domain, and leaves the ones already there alone', async () => {
+  await db.collection('users').doc('ann').update({ subscriptionTier: 'free' });
+  const refused = await add('ann', { siteId: 's1', domain: 'new.com' });
+  expect(refused.status).toBe(403);
+  expect((await refused.json()).error).toMatch(/Pro and Business/);
+  expect(db.read('users/ann/sites/s1/domains/new.com')).toBeUndefined();
+  expect((await add('ann', { siteId: 's1', domain: 'ann.com' })).status).toBe(200);
+  expect(db.read('domains/ann.com').status).toBe('active');
 });
 
 it('keeps the code of a domain that was already added', async () => {

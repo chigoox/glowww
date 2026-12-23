@@ -575,7 +575,7 @@ const SiteSettingsModal = ({
                           return Promise.resolve();
                         }
                       })]}
-                      extra={<span style={{ fontSize: 12 }}>Root only (no protocol, paths, or trailing slash)</span>}
+                      extra={<span style={{ fontSize: 12 }}>Your own domain comes with the Pro and Business plans. Type just the name, like myshop.com.</span>}
                     >
                       <Space.Compact style={{ width: '100%' }}>
                         <Input
