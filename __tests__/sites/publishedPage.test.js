@@ -30,7 +30,7 @@ beforeEach(() => {
     'users/ann/sites/live': site({ name: 'Fade Room', subdomain: 'faderoom' }),
     'users/ann/sites/live/pages/home': page('home', buildPage({ ...exampleFor('barber'), name: 'Fade Room', trade: 'barber', look: 'sign' }), { isHome: true }),
     'users/ann/sites/live/pages/Prices': page('Prices', words('Skin fade, 35 dollars and worth every one of them'), { seoTitle: 'Prices' }),
-    'users/ann/sites/live/pages/clip': page('clip', words('Watch', { v: block('Video', { videoSrc: 'https://youtu.be/abc' }), p: block('Paragraph', { content: '<p onclick="steal()">Hi</p>' }) })),
+    'users/ann/sites/live/pages/clip': page('clip', words('Watch', { m: block('NavBar', { cart: { enabled: true } }), p: block('Paragraph', { content: '<p onclick="steal()">Hi</p>' }) })),
     'users/ann/sites/live/pages/empty': page('empty', { ROOT: block('Root', {}, { isCanvas: true, parent: null }) }),
     'users/ann/sites/draft': site({ name: 'Draft', subdomain: 'draft', isPublished: false }),
     'users/ann/sites/draft/pages/home': page('home', words('Secret'), { isHome: true })

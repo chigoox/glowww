@@ -7,65 +7,20 @@ import { PlayCircleOutlined } from '@ant-design/icons';
 import MediaLibrary from '../../editor/MediaLibrary';
 import ContextMenu from "../../utils/context/ContextMenu";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
-import useEditorDisplay from "../../utils/context/useEditorDisplay";
+import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import { useMultiSelect } from '../../utils/context/MultiSelectContext';
 import SnapPositionHandle from '../../editor/SnapPositionHandle';
 import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from "../support/PortalControls";
-import usePanelLook from '../usePanelLook';
+import { filledIn } from '@/lib/blockStyle';
+import { videoOf } from '@/lib/videoLinks';
+import Player from './Player';
+import { NEW_VIDEO, screenLook, videoLook } from './videoLook';
 
-export const Video = ({
-  // Video Source
-  videoSrc = "https://www.youtube.com/watch?v=oASwMQDJPAw",
-  videoType = "url", // "url" | "file"
-  
-  // Video Properties
-  autoplay = false,
-  controls = true,
-  loop = false,
-  muted = false,
-  preload = "metadata", // "none" | "metadata" | "auto"
-  poster = "", // Thumbnail image
-  objectFit = "cover",
-  
-  // Layout & Position
-  width = "400px",
-  height = "auto",
-  minWidth = "",
-  maxWidth = "",
-  minHeight = "200px",
-  maxHeight = "",
-  display = "block",
-  position = "relative",
-  top = "",
-  right = "",
-  bottom = "",
-  left = "",
-  zIndex = 1,
-  
-  // Spacing
-  margin = "10px 0",
-  padding = "0",
-  
-  // Border
-  borderWidth = 0,
-  borderStyle = "solid",
-  borderColor = "#e0e0e0",
-  borderRadius = 8,
-  
-  // Background
-  backgroundColor = "#ffffff",
-  
-  // Effects
-  boxShadow = "0 4px 6px rgba(0, 0, 0, 0.1)",
-  opacity = 1,
-  
-  // HTML Attributes
-  className = "",
-  id = "",
-  title = "",
-}) => {
+export const Video = (given) => {
+  const props = filledIn(NEW_VIDEO, given);
+  const { videoSrc, minWidth, minHeight, className, id, title } = props;
   const { id: nodeId, connectors: { connect, drag }, actions: { setProp }, selected: isSelected, parent } = useNode((node) => ({
     id: node.id,
     selected: node.events.selected,
@@ -215,168 +170,13 @@ export const Video = ({
     }
   };
 
-  // Helper function to process values
-  const processValue = (value, property) => {
-    if (value === undefined || value === null || value === "") return undefined;
-    if (typeof value === 'number' && !['opacity', 'zIndex'].includes(property)) {
-      return `${value}px`;
-    }
-    return value;
-  };
-
-  // Build computed styles
-  const computedStyles = {
-    width: processValue(width, 'width'),
-    height: processValue(height, 'height'),
-    minWidth: processValue(minWidth, 'minWidth'),
-    maxWidth: processValue(maxWidth, 'maxWidth'),
-    minHeight: processValue(minHeight, 'minHeight'),
-    maxHeight: processValue(maxHeight, 'maxHeight'),
-    display,
-    position,
-    top: processValue(top, 'top'),
-    right: processValue(right, 'right'),
-    bottom: processValue(bottom, 'bottom'),
-    left: processValue(left, 'left'),
-    zIndex,
-    margin: processValue(margin, 'margin'),
-    padding: processValue(padding, 'padding'),
-    borderWidth: processValue(borderWidth, 'borderWidth'),
-    borderStyle,
-    borderColor,
-    borderRadius: processValue(borderRadius, 'borderRadius'),
-    backgroundColor,
-    boxShadow,
-    opacity,
-  };
-
-  const look = usePanelLook(computedStyles);
-
-  const getVideoElement = () => {
-    if (!videoSrc) return null;
-
-    // Check if it's a YouTube/Vimeo/other embed URL
-    if (videoSrc.includes('youtube.com') || videoSrc.includes('youtu.be')) {
-      let embedUrl = videoSrc;
-      if (videoSrc.includes('watch?v=')) {
-        const videoId = videoSrc.split('watch?v=')[1].split('&')[0];
-        embedUrl = `https://www.youtube.com/embed/${videoId}`;
-      } else if (videoSrc.includes('youtu.be/')) {
-        const videoId = videoSrc.split('youtu.be/')[1].split('?')[0];
-        embedUrl = `https://www.youtube.com/embed/${videoId}`;
-      }
-      
-      return (
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          <iframe
-            src={embedUrl}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              borderRadius: 'inherit',
-              pointerEvents: isSelected ? 'none' : 'auto'
-            }}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            title={title || "Video"}
-          />
-          {isSelected && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                zIndex: 10,
-                cursor: 'grab',
-                backgroundColor: 'rgba(0,0,0,0.1)',
-                pointerEvents: 'auto'
-              }}
-              onMouseDown={e => e.stopPropagation()}
-            />
-          )}
-        </div>
-      );
-    }
-
-    if (videoSrc.includes('vimeo.com')) {
-      const videoId = videoSrc.split('vimeo.com/')[1].split('?')[0];
-      const embedUrl = `https://player.vimeo.com/video/${videoId}`;
-      
-      return (
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          <iframe
-            src={embedUrl}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              borderRadius: 'inherit',
-              pointerEvents: isSelected ? 'none' : 'auto'
-            }}
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen
-            title={title || "Video"}
-          />
-          {isSelected && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                zIndex: 10,
-                cursor: 'grab',
-                backgroundColor: 'rgba(0,0,0,0.1)',
-                pointerEvents: 'auto'
-              }}
-              onMouseDown={e => e.stopPropagation()}
-            />
-          )}
-        </div>
-      );
-    }
-
-    // Regular video element for direct video files
-    return (
-      <video
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: objectFit,
-          borderRadius: 'inherit',
-          pointerEvents: isSelected ? 'none' : 'auto'
-        }}
-        autoPlay={autoplay}
-        controls={controls}
-        loop={loop}
-        muted={muted}
-        preload={preload}
-        poster={poster}
-        title={title}
-      >
-        <source src={videoSrc} />
-        Your browser does not support the video tag.
-      </video>
-    );
-  };
-
   return (
     <div
-      className={`${isSelected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected ? 'ring-2 ring-purple-500' : ''} ${className || ''}`}
+      className={`${isSelected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected(nodeId) ? 'ring-2 ring-purple-500 multi-selected-element' : ''} ${className || ''}`}
       ref={videoRef}
-      style={{
-        position: 'relative',
-        cursor: 'default',
-        userSelect: 'none',
-        pointerEvents: 'auto',
-        ...look
-      }}
-      id={id}
-      title={title}
+      style={videoLook(given)}
+      id={id || undefined}
+      title={title || undefined}
       onClick={(e) => {
         if (!hideEditorUI) {
           // Prevent selection during resize operations
@@ -425,27 +225,14 @@ export const Video = ({
       )}
 
       {/* Video Content */}
-      <div style={{
-        width: '100%',
-        height: height === 'auto' ? '100%' : '100%',
-        minHeight: processValue(minHeight, 'minHeight') || '200px',
-        position: 'relative',
-        overflow: 'hidden',
-        borderRadius: 'inherit'
-      }}>
-        {videoSrc ? getVideoElement() : (
+      <div style={screenLook(props)}>
+        {videoOf(videoSrc) ? <Player {...props} src={videoSrc} look={{ objectFit: props.objectFit }} still={!hideEditorUI} /> : (
           <div style={{
-            width: '100%',
-            height: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: '#f5f5f5',
-            color: '#999',
-            fontSize: '48px',
-            borderRadius: 'inherit'
+            position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16,
+            background: '#f5f5f5', color: '#595959', fontSize: 14, lineHeight: 1.4, textAlign: 'center'
           }}>
-            <PlayCircleOutlined />
+            <PlayCircleOutlined style={{ fontSize: 40 }} />
+            {videoSrc && 'This link doesn’t play here. Use a YouTube or Vimeo link, or a video file.'}
           </div>
         )}
       </div>
@@ -476,42 +263,7 @@ export const Video = ({
 // Craft configuration
 Video.craft = {
   displayName: "Video",
-  props: {
-    width: "400px",
-    height: "200px",
-    videoSrc: "",
-    videoType: "url",
-    autoplay: false,
-    controls: true,
-    loop: false,
-    muted: false,
-    preload: "metadata",
-    poster: "",
-    objectFit: "cover",
-    minWidth: "",
-    maxWidth: "",
-    minHeight: "200px",
-    maxHeight: "",
-    display: "block",
-    position: "relative",
-    top: "",
-    right: "",
-    bottom: "",
-    left: "",
-    zIndex: 1,
-    margin: "10px 0",
-    padding: "0",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderColor: "#e0e0e0",
-    borderRadius: 8,
-    backgroundColor: "#ffffff",
-    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
-    opacity: 1,
-    className: "",
-    id: "",
-    title: "",
-  },
+  props: NEW_VIDEO,
   rules: {
     canDrag: () => true,
     canDrop: () => true,

@@ -1,10 +1,15 @@
 import { labelName } from '@/lib/formFields';
+import { filledIn } from '@/lib/blockStyle';
 import { siteLink } from '@/lib/siteMenu';
 import { boxAttributes, boxLook, pageLook, startsAs as boxStarts } from '../user/Layout/boxLook';
 import { NEW_BLOCK } from '../user/Layout/newBlock';
 import { NEW_TEXT, WORDS_BOX, headingOf, letterLook, linesOf, startsAs as textStarts, textAttributes, textLook, wordsIn } from '../user/Text/textLook';
 import { NEW_PARAGRAPH, paragraphLook, startsAs as paragraphStarts, writingLook } from '../user/Text/paragraphLook';
 import { NEW_IMAGE, imageLook, pictureLook, startsAs as imageStarts } from '../user/Media/imageLook';
+import { NEW_VIDEO, screenLook, videoLook } from '../user/Media/videoLook';
+import Player from '../user/Media/Player';
+import { NEW_SLIDES, slidesLook } from '../user/Media/slidesLook';
+import SlidesView from '../user/Media/SlidesView';
 import { NEW_LINK, linkAttributes, linkLook, startsAs as linkStarts } from '../user/Interactive/linkLook';
 import { NEW_BUTTON, buttonStyle } from '../user/Interactive/buttonStyle';
 import LinkWords from '../user/Interactive/LinkWords';
@@ -16,8 +21,8 @@ import { NEW_QUESTION, questionWords } from '../user/form/newQuestion';
 import QuestionView from '../user/form/QuestionView';
 import '../user/phone.css';
 
-// A finished page, drawn from its saved blocks without any of the editor. Only the menu and
-// forms run in the visitor's browser. A page with something else in it (see `canDraw`) is
+// A finished page, drawn from its saved blocks without any of the editor. Only the menu,
+// slideshows and forms run in the visitor's browser. A page with something else in it (see `canDraw`) is
 // still shown by the full version.
 
 const boxed = (name) => function Boxed({ given, children }) {
@@ -60,17 +65,40 @@ function Picture({ given }) {
   );
 }
 
+function Screen({ given }) {
+  const props = filledIn(NEW_VIDEO, given);
+  return (
+    <div className={props.className || undefined} style={videoLook(given)} id={props.id || undefined} title={props.title || undefined}>
+      <div style={screenLook(props)}><Player {...props} src={props.videoSrc} look={{ objectFit: props.objectFit }} /></div>
+    </div>
+  );
+}
+
+function Slides({ given, children }) {
+  const props = filledIn(NEW_SLIDES, given);
+  return (
+    <div className={props.className || undefined} style={slidesLook(given)} id={props.id || undefined} title={props.title || undefined}>
+      <SlidesView given={props} />
+      {children}
+    </div>
+  );
+}
+
 function LinkOut({ given, site }) {
   const props = linkStarts(given);
   const attributes = linkAttributes(props, site);
   return <a className={`site-link ${props.className}`} style={linkLook(given)} {...attributes}><LinkWords look={props} goesTo={attributes.href} /></a>;
 }
 
+const Drawing = ({ box, paths }) => <svg viewBox={box} width="1em" height="1em" fill="currentColor" aria-hidden="true">{paths.map((path, i) => <path key={i} {...path} />)}</svg>;
+
 function Press({ given, site }) {
-  const { text, navigationType, navigationUrl, navigationPage, scrollTarget, openInNewTab, disabled, id, ariaLabel, className, cursor } = given;
+  const { text, navigationType, navigationUrl, navigationPage, scrollTarget, openInNewTab, disabled, id, className, cursor, iconDrawing, iconPosition } = given;
+  const ariaLabel = given.ariaLabel || (!text && iconDrawing?.name);
   const goesTo = siteLink({ external: navigationUrl, internal: navigationPage, scroll: scrollTarget && `#${scrollTarget.replace(/^#/, '')}` }[navigationType], site);
   const shared = { id: id || undefined, 'aria-label': ariaLabel || undefined, className: className || undefined, style: { ...given.style, ...buttonStyle(given), cursor: cursor || 'pointer' } };
-  const words = text && <span>{text}</span>;
+  const drawing = iconDrawing && <Drawing {...iconDrawing} />;
+  const words = <>{iconPosition !== 'after' && drawing}{text && <span>{text}</span>}{iconPosition === 'after' && drawing}</>;
   if (goesTo) return <a href={goesTo} {...(openInNewTab && { target: '_blank', rel: 'noopener noreferrer' })} {...shared}>{words}</a>;
   return <button type="button" disabled={disabled || undefined} {...shared}>{words}</button>;
 }
@@ -78,13 +106,13 @@ function Press({ given, site }) {
 const Questions = ({ children }) => <div style={QUESTIONS_BOX}>{children}</div>;
 
 const DRAWN = {
-  Root: Page, Box: boxed('Box'), FlexBox: boxed('FlexBox'), GridBox: boxed('GridBox'), Text: Words, Paragraph: Writing, Image: Picture, Link: LinkOut,
+  Root: Page, Box: boxed('Box'), FlexBox: boxed('FlexBox'), GridBox: boxed('GridBox'), Text: Words, Paragraph: Writing, Image: Picture, Video: Screen, Carousel: Slides, Link: LinkOut,
   Button: Press, CraftButton: Press, NavBar: MenuView, Form: FormView, FormInput: QuestionView, FormInputDropArea: Questions
 };
 
 // What a block has where nothing was saved for it, the same as when the editor opens it.
 const STARTS = {
-  ...NEW_BLOCK, Text: NEW_TEXT, Paragraph: NEW_PARAGRAPH, Image: NEW_IMAGE, Link: NEW_LINK,
+  ...NEW_BLOCK, Text: NEW_TEXT, Paragraph: NEW_PARAGRAPH, Image: NEW_IMAGE, Video: NEW_VIDEO, Carousel: NEW_SLIDES, Link: NEW_LINK,
   Button: NEW_BUTTON, CraftButton: NEW_BUTTON, NavBar: NEW_MENU, Form: NEW_FORM, FormInput: NEW_QUESTION
 };
 
@@ -123,7 +151,7 @@ export default function PageView({ nodes, site, livePage, live = true }) {
 
 const follows = (props) => Boolean(props.textBindingPath || props.userPropBindingPath) || JSON.stringify(props.userProps || '').includes('"watchers":[{');
 const NEEDS_MORE = {
-  Button: (props) => Boolean(props.customScript || props.controls?.length || (props.showIcon && props.iconName)),
+  Button: (props) => Boolean(props.customScript || props.controls?.length),
   NavBar: (props) => settled(NEW_MENU, props).cart.enabled
 };
 NEEDS_MORE.CraftButton = NEEDS_MORE.Button;

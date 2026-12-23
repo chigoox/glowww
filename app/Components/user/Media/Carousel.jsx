@@ -6,11 +6,9 @@ import {
   AlignRightOutlined,
   DeleteOutlined,
   EditOutlined,
-  LeftOutlined,
   PictureOutlined,
   PlayCircleOutlined,
-  PlusOutlined,
-  RightOutlined
+  PlusOutlined
 } from '@ant-design/icons';
 import { useEditor, useNode } from "@craftjs/core";
 import {
@@ -35,7 +33,9 @@ import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from '../support/PortalControls';
-import usePanelLook from '../usePanelLook';
+import { filledIn } from '@/lib/blockStyle';
+import SlidesView from './SlidesView';
+import { NEW_SLIDES, slidesLook } from './slidesLook';
 
 const { TabPane } = Tabs;
 
@@ -52,130 +52,6 @@ const CAPTION_POSITIONS = [
   { value: 'bottom-center', label: 'Bottom Center' },
   { value: 'bottom-right', label: 'Bottom Right' }
 ];
-
-// Get position styles for caption
-const getCaptionPositionStyles = (position) => {
-  const positions = {
-    'top-left': { top: '20px', left: '20px', right: 'auto', bottom: 'auto' },
-    'top-center': { top: '20px', left: '50%', transform: 'translateX(-50%)', right: 'auto', bottom: 'auto' },
-    'top-right': { top: '20px', right: '20px', left: 'auto', bottom: 'auto' },
-    'center-left': { top: '50%', left: '20px', transform: 'translateY(-50%)', right: 'auto', bottom: 'auto' },
-    'center-center': { top: '50%', left: '50%', transform: 'translate(-50%, -50%)', right: 'auto', bottom: 'auto' },
-    'center-right': { top: '50%', right: '20px', transform: 'translateY(-50%)', left: 'auto', bottom: 'auto' },
-    'bottom-left': { bottom: '20px', left: '20px', top: 'auto', right: 'auto' },
-    'bottom-center': { bottom: '20px', left: '50%', transform: 'translateX(-50%)', top: 'auto', right: 'auto' },
-    'bottom-right': { bottom: '20px', right: '20px', top: 'auto', left: 'auto' }
-  };
-  return positions[position] || positions['bottom-center'];
-};
-
-// Slide component
-const CarouselSlide = ({ slide, isActive, imageStyles, videoStyles, captionStyles, onSlideUpdate }) => {
-  const renderMedia = () => {
-    if (slide.type === 'image') {
-      return (
-        <img
-          src={slide.url}
-          alt={slide.alt || 'Carousel slide'}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: imageStyles.objectFit,
-            objectPosition: imageStyles.objectPosition,
-            borderRadius: imageStyles.borderRadius,
-            filter: imageStyles.filter,
-            opacity: imageStyles.opacity,
-            transition: 'all 0.3s ease'
-          }}
-        />
-      );
-    } else if (slide.type === 'video') {
-      if (slide.url.includes('youtube.com') || slide.url.includes('youtu.be')) {
-        const videoId = slide.url.includes('youtu.be') 
-          ? slide.url.split('/').pop()
-          : slide.url.split('v=')[1]?.split('&')[0];
-        
-        return (
-          <iframe
-            src={`https://www.youtube.com/embed/${videoId}?autoplay=${videoStyles.autoplay ? 1 : 0}&controls=${videoStyles.controls ? 1 : 0}&loop=${videoStyles.loop ? 1 : 0}&mute=${videoStyles.muted ? 1 : 0}`}
-            style={{
-              width: '100%',
-              height: '100%',
-              border: 'none',
-              borderRadius: videoStyles.borderRadius,
-              opacity: videoStyles.opacity
-            }}
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen
-          />
-        );
-      } else {
-        return (
-          <video
-            src={slide.url}
-            autoPlay={videoStyles.autoplay}
-            controls={videoStyles.controls}
-            loop={videoStyles.loop}
-            muted={videoStyles.muted}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: videoStyles.objectFit,
-              objectPosition: videoStyles.objectPosition,
-              borderRadius: videoStyles.borderRadius,
-              opacity: videoStyles.opacity
-            }}
-          />
-        );
-      }
-    }
-    return null;
-  };
-
-  return (
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        display: isActive ? 'block' : 'none'
-      }}
-    >
-      {renderMedia()}
-      
-      {/* Caption */}
-      {slide.caption && (
-        <div
-          style={{
-            position: 'absolute',
-            ...getCaptionPositionStyles(slide.captionPosition || 'bottom-center'),
-            maxWidth: '80%',
-            zIndex: 2
-          }}
-        >
-          <div
-            style={{
-              background: captionStyles.backgroundColor,
-              color: captionStyles.color,
-              fontSize: captionStyles.fontSize,
-              fontFamily: captionStyles.fontFamily,
-              fontWeight: captionStyles.fontWeight,
-              padding: captionStyles.padding,
-              borderRadius: captionStyles.borderRadius,
-              backdropFilter: captionStyles.backdropFilter,
-              border: captionStyles.border,
-              boxShadow: captionStyles.boxShadow,
-              textAlign: captionStyles.textAlign,
-              lineHeight: captionStyles.lineHeight
-            }}
-            dangerouslySetInnerHTML={{ __html: slide.caption }}
-          />
-        </div>
-      )}
-    </div>
-  );
-};
-
 
 // Settings Modal
 const CarouselSettingsModal = ({ visible, onClose, carousel, onUpdate }) => {
@@ -765,84 +641,12 @@ const CarouselSettingsModal = ({ visible, onClose, carousel, onUpdate }) => {
 };
 
 // Main Carousel Component
-export const Carousel = ({
-  // Layout & Position
-  width = "30rem",
-  height = 300,
-  minWidth = 200,
-  maxWidth,
-  minHeight = 200,
-  maxHeight,
-  position = "relative",
-  top,
-  left,
-  right,
-  bottom,
-  zIndex = 1,
-  
-  // Spacing
-  margin = "10px 0",
-  padding = 0,
-  
-  // Border & Background
-  borderRadius = 8,
-  backgroundColor = "#000000",
-  border = "none",
-  boxShadow = "0 4px 12px rgba(0,0,0,0.1)",
-  
-  // Carousel Data
-  slides = [],
-  
-  // Carousel Settings
-  autoplay = false,
-  autoplayInterval = 3000,
-  showArrows = true,
-  showDots = true,
-  infinite = true,
-  transition = 'slide',
-  transitionDuration = 500,
-  swipeToSlide = true,
-  
-  // Style Objects
-  imageStyles = {
-    objectFit: 'cover',
-    objectPosition: 'center',
-    borderRadius: 0,
-    opacity: 1,
-    filter: ''
-  },
-  videoStyles = {
-    autoplay: false,
-    controls: true,
-    loop: false,
-    muted: true,
-    objectFit: 'cover',
-    objectPosition: 'center',
-    borderRadius: 0,
-    opacity: 1
-  },
-  captionStyles = {
-    fontFamily: 'Arial, sans-serif',
-    fontSize: 16,
-    fontWeight: 'normal',
-    color: '#ffffff',
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    padding: '12px 16px',
-    borderRadius: 4,
-    textAlign: 'center',
-    lineHeight: 1.4,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-    backdropFilter: 'blur(5px)',
-    border: 'none'
-  },
-  
-  // HTML Attributes
-  className = "",
-  id = "",
-  title = "",
-  
-  children
-}) => {
+export const Carousel = (given) => {
+  const props = filledIn(NEW_SLIDES, given);
+  const {
+    slides, autoplay, autoplayInterval, showArrows, showDots, infinite, transition, transitionDuration, swipeToSlide, imageStyles, videoStyles, captionStyles,
+    minWidth, minHeight, className, id, title, children
+  } = props;
   const { 
     id: nodeId, 
     connectors: { connect, drag }, 
@@ -907,9 +711,6 @@ export const Carousel = ({
   const carouselRef = useRef(null);
   const dragRef = useRef(null);
   const [modalVisible, setModalVisible] = useState(false);
-  // Which slide is showing is up to whoever is looking, so it is never saved with the page.
-  const [showing, setShowing] = useState(0);
-  const slideAt = Math.min(showing, Math.max(slides.length - 1, 0));
   const [isClient, setIsClient] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -984,51 +785,6 @@ export const Carousel = ({
   // Handle resize start
   
 
-  // Auto-play functionality
-  useEffect(() => {
-    if (!autoplay || slides.length <= 1) return;
-
-    const interval = setInterval(() => {
-      setShowing((at) => (infinite ? (at + 1) % slides.length : Math.min(at + 1, slides.length - 1)));
-    }, autoplayInterval);
-
-    return () => clearInterval(interval);
-  }, [autoplay, autoplayInterval, slides.length, infinite]);
-
-  // Helper function to process values
-  const processValue = (value, property) => {
-    if (value === undefined || value === null || value === "") return undefined;
-    if (typeof value === 'number' && !['opacity', 'zIndex'].includes(property)) {
-      return `${value}px`;
-    }
-    return value;
-  };
-
-  // Build computed styles
-  const computedStyles = {
-    width: processValue(width, 'width'),
-    height: processValue(height, 'height'),
-    minWidth: processValue(minWidth, 'minWidth'),
-    maxWidth: processValue(maxWidth, 'maxWidth'),
-    minHeight: processValue(minHeight, 'minHeight'),
-    maxHeight: processValue(maxHeight, 'maxHeight'),
-    position,
-    top: processValue(top, 'top'),
-    left: processValue(left, 'left'),
-    right: processValue(right, 'right'),
-    bottom: processValue(bottom, 'bottom'),
-    zIndex,
-    margin: processValue(margin, 'margin'),
-    padding: processValue(padding, 'padding'),
-    borderRadius: processValue(borderRadius, 'borderRadius'),
-    backgroundColor,
-    border,
-    boxShadow,
-    overflow: 'hidden',
-    cursor: selected ? 'grab' : 'default'
-  };
-  const look = usePanelLook(computedStyles);
-
   // Safe min dimension parsing (avoid coercing explicit 0 to fallback)
   const parseNonNegativeInt = (val) => {
     if (typeof val === 'number') return val;
@@ -1040,21 +796,6 @@ export const Carousel = ({
   };
   const safeMinWidth = parseNonNegativeInt(minWidth) ?? 50;  // 50px fallback
   const safeMinHeight = parseNonNegativeInt(minHeight) ?? 20; // 20px fallback
-
-  // Navigation functions
-  const nextSlide = () => {
-    const next = infinite 
-      ? (slideAt + 1) % slides.length 
-      : Math.min(slideAt + 1, slides.length - 1);
-    setShowing(next);
-  };
-
-  const prevSlide = () => {
-    const prev = infinite 
-      ? slideAt === 0 ? slides.length - 1 : slideAt - 1
-      : Math.max(slideAt - 1, 0);
-    setShowing(prev);
-  };
 
   const updateCarousel = (updates) => {
     setProp(props => {
@@ -1082,15 +823,9 @@ export const Carousel = ({
       <div
   className={`${selected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected(nodeId) ? 'ring-2 ring-purple-500 multi-selected-element' : ''} ${className}`}
         ref={carouselRef}
-        style={{
-          position: 'relative',
-          cursor: 'default',
-          userSelect: 'none',
-          pointerEvents: 'auto',
-          ...look
-        }}
-        id={id}
-        title={title}
+        style={{ ...slidesLook(given), ...(selected && !hideEditorUI && { cursor: 'grab' }) }}
+        id={id || undefined}
+        title={title || undefined}
         onClick={(e) => {
           if (!hideEditorUI) {
             // Prevent selection during resize operations
@@ -1139,127 +874,17 @@ export const Carousel = ({
           </div>
         )}
 
-        {/* Slides Container */}
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          {slides.length > 0 ? (
-            slides.map((slide, index) => (
-              <CarouselSlide
-                key={index}
-                slide={slide}
-                isActive={index === slideAt}
-                imageStyles={imageStyles}
-                videoStyles={videoStyles}
-                captionStyles={captionStyles}
-              />
-            ))
-          ) : (
+        {slides.length > 0
+          ? <SlidesView given={{ ...props, autoplay: autoplay && hideEditorUI }} still={!hideEditorUI} />
+          : (
             <div style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#999',
-              fontSize: '18px',
-              textAlign: 'center'
+              width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              color: '#d9d9d9', fontSize: 14, lineHeight: 1.4, textAlign: 'center', padding: 16
             }}>
-              <PictureOutlined style={{ fontSize: 48, marginBottom: 16 }} />
-              <div>No slides added</div>
-              <div style={{ fontSize: 14, marginTop: 8 }}>
-                Click the edit button to add images or videos
-              </div>
+              <PictureOutlined style={{ fontSize: 40, marginBottom: 12 }} />
+              Choose Edit to add photos or videos
             </div>
           )}
-
-          {/* Navigation Arrows */}
-          {showArrows && slides.length > 1 && (
-            <>
-              <button
-                style={{
-                  position: 'absolute',
-                  left: 16,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'rgba(0,0,0,0.5)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: 40,
-                  height: 40,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  zIndex: 10,
-                  transition: 'background 0.2s'
-                }}
-                onClick={prevSlide}
-                onMouseEnter={(e) => e.target.style.background = 'rgba(0,0,0,0.7)'}
-                onMouseLeave={(e) => e.target.style.background = 'rgba(0,0,0,0.5)'}
-              >
-                <LeftOutlined />
-              </button>
-              
-              <button
-                style={{
-                  position: 'absolute',
-                  right: 16,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'rgba(0,0,0,0.5)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: 40,
-                  height: 40,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  zIndex: 10,
-                  transition: 'background 0.2s'
-                }}
-                onClick={nextSlide}
-                onMouseEnter={(e) => e.target.style.background = 'rgba(0,0,0,0.7)'}
-                onMouseLeave={(e) => e.target.style.background = 'rgba(0,0,0,0.5)'}
-              >
-                <RightOutlined />
-              </button>
-            </>
-          )}
-
-          {/* Dots Indicator */}
-          {showDots && slides.length > 1 && (
-            <div style={{
-              position: 'absolute',
-              bottom: 16,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              gap: 8,
-              zIndex: 10
-            }}>
-              {slides.map((_, index) => (
-                <button
-                  key={index}
-                  style={{
-                    width: 12,
-                    height: 12,
-                    borderRadius: '50%',
-                    border: 'none',
-                    background: index === slideAt 
-                      ? 'rgba(255,255,255,0.9)' 
-                      : 'rgba(255,255,255,0.4)',
-                    cursor: 'pointer',
-                    transition: 'background 0.2s'
-                  }}
-                  onClick={() => setShowing(index)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
 
         {children}
       </div>
@@ -1290,69 +915,7 @@ export const Carousel = ({
 // CraftJS configuration
 Carousel.craft = {
   displayName: "Carousel",
-  props: {
-    width: "30rem",
-    height: 300,
-    minWidth: 200,
-    maxWidth: "",
-    minHeight: 200,
-    maxHeight: "",
-    position: "relative",
-    top: "",
-    left: "",
-    right: "",
-    bottom: "",
-    zIndex: 1,
-    margin: "10px 0",
-    padding: 0,
-    borderRadius: 8,
-    backgroundColor: "#000000",
-    border: "none",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-    slides: [],
-    autoplay: false,
-    autoplayInterval: 3000,
-    showArrows: true,
-    showDots: true,
-    infinite: true,
-    transition: 'slide',
-    transitionDuration: 500,
-    swipeToSlide: true,
-    imageStyles: {
-      objectFit: 'cover',
-      objectPosition: 'center',
-      borderRadius: 0,
-      opacity: 1,
-      filter: ''
-    },
-    videoStyles: {
-      autoplay: false,
-      controls: true,
-      loop: false,
-      muted: true,
-      objectFit: 'cover',
-      objectPosition: 'center',
-      borderRadius: 0,
-      opacity: 1
-    },
-    captionStyles: {
-      fontFamily: 'Arial, sans-serif',
-      fontSize: 16,
-      fontWeight: 'normal',
-      color: '#ffffff',
-      backgroundColor: 'rgba(0,0,0,0.7)',
-      padding: '12px 16px',
-      borderRadius: 4,
-      textAlign: 'center',
-      lineHeight: 1.4,
-      boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-      backdropFilter: 'blur(5px)',
-      border: 'none'
-    },
-    className: "",
-    id: "",
-    title: "",
-  },
+  props: NEW_SLIDES,
   rules: {
     canDrag: () => true,
     canDrop: () => true,

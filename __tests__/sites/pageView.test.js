@@ -58,6 +58,53 @@ test('blocks as they are first dropped are the same as in the editor', () => {
   expect(parts(forVisitors(page))).toEqual(parts(inEditor(page)));
 });
 
+const SLIDES = [
+  { type: 'image', url: 'https://pictures.example/1.jpg', alt: 'A skin fade', caption: '<b>Skin fade</b>', captionPosition: 'top-left' },
+  { type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' }, { type: 'video', url: 'https://files.example/cut.mp4' }
+];
+test.each([
+  ['a YouTube video', { v: node('Video', { ...blocks.Video.craft.props, videoSrc: 'https://youtu.be/dQw4w9WgXcQ', width: '100%', rotate: 3 }) }],
+  ['a video file', { v: node('Video', { videoSrc: 'https://files.example/cut.mp4', poster: 'https://files.example/cut.jpg', loop: true, id: 'cut' }) }],
+  ['a slideshow', { c: node('Carousel', { ...blocks.Carousel.craft.props, slides: SLIDES }) }],
+  ['a slideshow that turns by itself, with a block on top', { c: node('Carousel', { slides: SLIDES.slice(0, 2), autoplay: true, transition: 'fade', showDots: false }, { nodes: ['t'], isCanvas: true }), t: node('Text', { text: 'Our work' }, { parent: 'c' }) }]
+])('%s is the same as in the editor', (_, inside) => {
+  const page = pageOf(inside);
+  expect(canDraw(page)).toBe(true);
+  expect(parts(forVisitors(page))).toEqual(parts(inEditor(page)));
+});
+
+test('a slideshow shows its first slide, and can be read and worked without seeing it', () => {
+  const html = forVisitors(pageOf({ c: node('Carousel', { slides: SLIDES }) }));
+  const slides = [...html.matchAll(/<div role="group"[^>]*>/g)].map(([slide]) => slide);
+  expect(slides.map((slide) => /aria-label="([^"]*)"/.exec(slide)[1])).toEqual(['1 of 3', '2 of 3', '3 of 3']);
+  expect(slides.map((slide) => / inert/.test(slide))).toEqual([false, true, true]);
+  expect(html).toContain('alt="A skin fade"');
+  for (const name of ['Previous slide', 'Next slide', 'Show slide 1', 'Show slide 3']) expect(html).toContain(`aria-label="${name}"`);
+});
+
+test('only the slide on show loads a player', () => {
+  expect(forVisitors(pageOf({ c: node('Carousel', { slides: SLIDES }) }))).not.toMatch(/<iframe|<video/);
+  expect(forVisitors(pageOf({ c: node('Carousel', { slides: SLIDES.slice(1) }) }))).toMatch(/<iframe[^>]*dQw4w9WgXcQ/);
+});
+
+test("the dots never cover a caption or a video's own buttons", () => {
+  const captioned = (slides, more) => forVisitors(pageOf({ c: node('Carousel', { slides: slides.map((slide) => ({ ...slide, caption: 'Fade', captionPosition: 'bottom-left' })), ...more }) }));
+  const pictures = [SLIDES[0], SLIDES[0]];
+  expect(captioned(pictures)).toMatch(/class="slides-dots" style="bottom:10px"/);
+  expect(captioned(pictures)).toContain('bottom:44px');
+  expect(captioned(pictures, { showDots: false })).toContain('bottom:20px');
+  expect(captioned([...pictures, SLIDES[2]])).toMatch(/class="slides-dots" style="top:10px"/);
+  expect(captioned([...pictures, SLIDES[2]])).toContain('bottom:20px');
+});
+
+test('one slide needs no buttons to move', () => {
+  expect(forVisitors(pageOf({ c: node('Carousel', { slides: SLIDES.slice(0, 1) }) }))).not.toContain('<button');
+});
+
+test('a video that starts by itself starts silent, or browsers would not let it', () => {
+  expect(forVisitors(pageOf({ v: node('Video', { videoSrc: 'https://files.example/cut.mp4', autoplay: true }) }))).toMatch(/<video[^>]* muted=""/);
+});
+
 test('a question with words of its own shows them, once', () => {
   const page = pageOf({
     form: node('Form', {}, { linkedNodes: { form_drop_area: 'area' } }),
@@ -90,7 +137,6 @@ test.each([
   ['words that follow a setting', { a: node('Text', { text: 'Hi', textBindingPath: 'shop.name' }) }],
   ['a button that runs a script', { a: node('Button', { text: 'Go', customScript: 'alert(1)' }) }],
   ['a button that changes other blocks', { a: node('Button', { text: 'Go', controls: [{ prop: 'color' }] }) }],
-  ['a button with a picture', { a: node('Button', { text: 'Go', showIcon: true, iconName: 'HomeOutlined' }) }],
   ['a menu with a cart', { a: node('NavBar') }]
 ])('a page with %s is left to the full version', (_, inside) => {
   expect(canDraw(pageOf(inside))).toBe(false);

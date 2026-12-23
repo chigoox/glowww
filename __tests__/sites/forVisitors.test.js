@@ -49,14 +49,15 @@ test.each([
 });
 
 test('captions on slides are cleaned too', () => {
-  const page = forVisitors({ ROOT: root('c'), c: block('Carousel', { slides: [{ src: '/a.jpg', caption: '<b>New</b><img src=x onerror=steal()>' }, { src: '/b.jpg' }] }) });
-  expect(page.c.props.slides).toEqual([{ src: '/a.jpg', caption: '<b>New</b><img src="x" />' }, { src: '/b.jpg' }]);
+  const page = forVisitors({ ROOT: root('c'), c: block('Carousel', { slides: [{ url: '/a.jpg', caption: '<b>New</b><img src=x onerror=steal()>' }, { url: '/b.jpg' }] }) });
+  expect(page.c.props.slides).toEqual([{ url: '/a.jpg', caption: '<b>New</b><img src="x" />' }, { url: '/b.jpg' }]);
 });
 
 test("a video or slideshow nobody has filled in is left out: only the owner can do anything about it", () => {
   const page = forVisitors({
-    ROOT: root('v', 'c', 'c2', 'full', 'words'), v: block('Video', { videoSrc: '' }), c: block('Carousel', { slides: [] }), c2: block('Carousel'),
-    full: block('Video', { videoSrc: 'https://youtu.be/abc' }), words: block('Text', { text: 'Hello' })
+    ROOT: root('v', 'v2', 'c', 'c2', 'c3', 'full', 'words'), v: block('Video', { videoSrc: '' }), v2: block('Video', { videoSrc: 'https://www.youtube.com/@fades' }),
+    c: block('Carousel', { slides: [] }), c2: block('Carousel'), c3: block('Carousel', { slides: [{ type: 'image', url: '' }] }),
+    full: block('Video', { videoSrc: 'https://youtu.be/dQw4w9WgXcQ' }), words: block('Text', { text: 'Hello' })
   });
   expect(page.ROOT.nodes).toEqual(['full', 'words']);
   expect(Object.keys(page)).toEqual(['ROOT', 'full', 'words']);
