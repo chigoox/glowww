@@ -10,7 +10,7 @@ import EditorSettingsModal from '../Components/ui/EditorSettingsModal';
 
 import { Editor, Element, Frame, useEditor } from "@craftjs/core";
 import { blocks } from '../Components/user/blocks';
-import { StyleMenu } from '../Components/editor/StyleMenu';
+import StylePanel from '../Components/editor/StylePanel';
 import SiteCanvas from '../Components/theme/SiteCanvas';
 import EditorLayers from '../Components/editor/EditorLayers';
 import { SelectOutlined, DragOutlined } from '@ant-design/icons';
@@ -42,7 +42,6 @@ function EditorViewportFrame({ children }){
 const EditorLayout = () => {
   const [openMenuNodeId, setOpenMenuNodeId] = useState(null);
   const [activeDrawer, setActiveDrawer] = useState(null);
-  const [useFigmaStyle, setUseFigmaStyle] = useState(true); // Toggle for style menu type
   const [settingsModalOpen, setSettingsModalOpen] = useState(false); // Settings modal state
   
   const { enabled } = useEditor((state) => ({
@@ -163,18 +162,8 @@ useEffect(() => {
           {/* Right Sidebar - Style Menu */}
           {enabled && (
             <div className="w-80 bg-panel border-l border-line shadow-sm min-w-48 flex-shrink-0">
-              {/* Style Menu Toggle */}
-              <div className="p-2 border-b border-line bg-soft">
-                <button
-                  onClick={() => setUseFigmaStyle(!useFigmaStyle)}
-                  className="w-full px-3 py-1 text-xs bg-accent-soft hover:bg-accent-soft text-link rounded transition-colors"
-                  title="Toggle between Classic and Figma-style menu"
-                >
-                  {useFigmaStyle ? '🎨 Figma Style' : '📋 Classic Style'}
-                </button>
-              </div>
               <div className="h-full border overflow-y-auto">
-                <StyleMenu useFigmaStyle={useFigmaStyle} />
+                <StylePanel />
               </div>
             </div>
           )}

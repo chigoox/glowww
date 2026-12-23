@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { useEditor } from '@craftjs/core';
 import { snapGridSystem } from "../grid/SnapGridSystem";
+import { endsPicking, startsBox } from '@/lib/picking';
 
 const MultiSelectContext = createContext();
 
@@ -135,60 +136,16 @@ export const MultiSelectProvider = ({ children }) => {
   // Deselect on left click outside selected elements or bounding box
   useEffect(() => {
     const handleClick = (e) => {
-      // Skip if we were drag selecting or recently finished drag selecting
-      if (isDragSelecting || recentlyFinishedDragSelecting) {
-        console.log('🖱️ Skipping click due to drag selecting or recent drag selection');
-        return;
-      }
-      
-      // Skip if this is not a left click
-      if (e.button !== 0) {
-        return;
-      }
-      
-      // Don't clear selection if Ctrl/Cmd is held (for multi-selection)
-      if (e.ctrlKey || e.metaKey) {
-        console.log('🖱️ Ctrl/Cmd held, ignoring click');
-        return;
-      }
-      
-      // Check if clicking on bounding box or selected element
-      const clickedBoundingBox = e.target.closest('.multi-select-bounding-box');
-      const clickedSelectedElement = e.target.closest('.multi-selected-element');
-      const clickedResizeHandle = e.target.closest('[title*="Resize"]');
-      const clickedPortalControl = e.target.closest('.pill-control, [title*="Drag"], [title*="move"]');
-      const clickedContextMenu = e.target.closest('.ant-dropdown, .context-menu');
-      
-      console.log('🖱️ Click analysis:', {
-        clickedBoundingBox: !!clickedBoundingBox,
-        clickedSelectedElement: !!clickedSelectedElement,
-        clickedResizeHandle: !!clickedResizeHandle,
-        clickedPortalControl: !!clickedPortalControl,
-        clickedContextMenu: !!clickedContextMenu,
-        target: e.target.tagName
-      });
-      
-      // If clicking on bounding box, selected element, resize handles, or controls, don't clear
-      if (clickedBoundingBox || clickedSelectedElement || clickedResizeHandle || clickedPortalControl || clickedContextMenu) {
-        console.log('🖱️ Clicking on interactive element, preserving selection');
-        return;
-      }
-      
-      // Only clear if clicking in the editor area
-      const editorRoot = document.querySelector('[data-editor="true"]');
-      if (editorRoot && editorRoot.contains(e.target)) {
-        console.log('🖱️ Clearing selection - clicked outside selected elements');
-        clearSelection();
-      } else {
-        console.log('🖱️ Click outside editor area, ignoring');
-      }
+      // The click that ends a drag isn't one of its own.
+      if (isDragSelecting || recentlyFinishedDragSelecting) return;
+      if (endsPicking(e)) clearSelection();
     };
     
     document.addEventListener('click', handleClick, true); // Use capture phase
     return () => document.removeEventListener('click', handleClick, true);
   }, [clearSelection, isDragSelecting, recentlyFinishedDragSelecting]);
 
-  // Watch for changes to selected elements (for StyleMenu updates)
+  // Watch for changes to selected elements
   useEffect(() => {
     if (selectedNodes.size === 0) return;
 
@@ -253,39 +210,7 @@ export const MultiSelectProvider = ({ children }) => {
   useEffect(() => {
     
     const handleMouseDown = (e) => {
-      
-      
-      // Skip if this is a right-click
-      if (e.button !== 0) {
-        return;
-      }
-      
-      // Check if we're in any editor-like container
-      const editorRoot = document.querySelector('[data-editor="true"]') || 
-                        document.querySelector('.editor-canvas') ||
-                        document.querySelector('[data-testid="canvas"]') ||
-                        document.body; // Fallback to body for now
-      
-      
-      if (!editorRoot || !editorRoot.contains(e.target)) {
-        return;
-      }
-      
-      // Don't start drag selection if clicking on interactive elements
-      const clickedBoundingBox = e.target.closest('.multi-select-bounding-box');
-      const clickedSelectedElement = e.target.closest('.multi-selected-element');
-      
-      // Be more lenient - only check for specific interactive elements we know about
-      const isButton = e.target.tagName === 'BUTTON' || e.target.closest('button');
-      const isInput = e.target.tagName === 'INPUT' || e.target.closest('input');
-      const isSelect = e.target.tagName === 'SELECT' || e.target.closest('select');
-      
-      
-      
-      // If clicking on specific interactive elements, don't start drag selection
-      if (clickedBoundingBox || clickedSelectedElement || isButton || isInput || isSelect) {
-        return;
-      }
+      if (!startsBox(e)) return;
       
       // Clear any existing delay timer
       if (dragDelayTimerRef.current) {
@@ -384,7 +309,6 @@ export const MultiSelectProvider = ({ children }) => {
     };
 
     const handleMouseUp = (e) => {
-      console.log('🖱️ Mouse up, isDragSelecting:', isDragSelecting, 'delayActive:', isDragDelayActiveRef.current);
       
       // If delay is active, clear it (this was a quick click, not a drag)
       if (isDragDelayActiveRef.current && dragDelayTimerRef.current) {
@@ -396,7 +320,6 @@ export const MultiSelectProvider = ({ children }) => {
       
       // If we were actually drag selecting, end it
       if (isDragSelecting) {
-        console.log('🖱️ Ending drag selection, setting temporary flag to prevent click handler');
         setIsDragSelecting(false);
         setDragSelection(null);
         isDragDelayActiveRef.current = false;
@@ -465,33 +388,26 @@ export const MultiSelectProvider = ({ children }) => {
       if (isCtrlHeld || isCmdHeld) {
         if (newSet.has(nodeId)) {
           newSet.delete(nodeId); // Toggle off if already selected
-          console.log('⌨️ Toggled OFF:', nodeId);
         } else {
           newSet.add(nodeId);
-          console.log('⌨️ Added:', nodeId);
         }
       } else {
         // Replace selection with just this node
         newSet.clear();
         newSet.add(nodeId);
-        console.log('⌨️ Replaced selection with:', nodeId);
       }
       
       setIsMultiSelecting(newSet.size > 1);
-      console.log('⌨️ Final selection:', Array.from(newSet));
       return newSet;
     });
   }, []);
 
   // Remove node from selection
   const removeFromSelection = useCallback((nodeId) => {
-    console.log('❌ Removing from selection:', nodeId);
     setSelectedNodes(prev => {
-      console.log('❌ Current selection before remove:', Array.from(prev));
       const newSet = new Set(prev);
       newSet.delete(nodeId);
       setIsMultiSelecting(newSet.size > 0);
-      console.log('❌ New selection after remove:', Array.from(newSet));
       return newSet;
     });
   }, []);
@@ -545,7 +461,6 @@ export const MultiSelectProvider = ({ children }) => {
 
   // Move all selected elements
   const moveSelection = useCallback((deltaX, deltaY) => {
-    console.log('🚀 Moving selection by:', { deltaX, deltaY });
     
     // Get node information for snap calculations
     const nodes = query.getNodes();
@@ -641,7 +556,6 @@ export const MultiSelectProvider = ({ children }) => {
           }
         }
 
-        console.log(`📍 Moving ${nodeId}: (${currentLeft}, ${currentTop}) -> (${finalLeft}, ${finalTop})`);
         
         // Ensure absolute positioning and update position
         props.position = 'absolute';
@@ -660,7 +574,6 @@ export const MultiSelectProvider = ({ children }) => {
   const scaleSelection = useCallback((scaleX, scaleY, origin = { x: 0.5, y: 0.5 }) => {
     if (!boundingBox) return;
 
-    console.log('🔍 Scaling selection:', { scaleX, scaleY, origin, boundingBox });
 
     // Calculate the origin point in editor coordinates
     const originX = boundingBox.left + (boundingBox.width * origin.x);
@@ -711,7 +624,6 @@ export const MultiSelectProvider = ({ children }) => {
 
   // Simple resize function that only changes width/height proportionally
   const resizeSelection = useCallback((scaleX, scaleY) => {
-    console.log('📏 Resizing selection:', { scaleX, scaleY });
 
     selectedNodes.forEach(nodeId => {
       actions.setProp(nodeId, (props) => {
@@ -723,10 +635,6 @@ export const MultiSelectProvider = ({ children }) => {
         const newWidth = Math.max(10, currentWidth * scaleX); // Minimum 10px
         const newHeight = Math.max(10, currentHeight * scaleY); // Minimum 10px
 
-        console.log(`📏 Resizing ${nodeId}:`, {
-          current: { width: currentWidth, height: currentHeight },
-          new: { width: newWidth, height: newHeight }
-        });
 
         // Only update dimensions, keep position unchanged
         props.width = Math.round(newWidth);

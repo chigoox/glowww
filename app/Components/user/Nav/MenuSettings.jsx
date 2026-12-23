@@ -5,16 +5,11 @@ import { Button, ColorPicker, Input, InputNumber, Segmented, Select, Switch, Tab
 import EditorDialog, { Setting, SettingLine } from '../../editor/EditorDialog';
 import LinkField from '../../editor/LinkField';
 import MediaLibrary from '../../editor/MediaLibrary';
+import { fontOptions } from '@/lib/fonts';
 
 const TOGETHER = 500; // changes this close together are one step to undo
 
-const FONTS = {
-  Arial: 'Arial, sans-serif', Helvetica: 'Helvetica, Arial, sans-serif', Verdana: 'Verdana, sans-serif', Tahoma: 'Tahoma, sans-serif',
-  'Trebuchet MS': 'Trebuchet MS, sans-serif', 'Arial Black': 'Arial Black, sans-serif', Impact: 'Impact, sans-serif', Georgia: 'Georgia, serif',
-  'Times New Roman': 'Times New Roman, serif', Palatino: 'Palatino, serif', Garamond: 'Garamond, serif', 'Courier New': 'Courier New, monospace',
-  'Brush Script': 'Brush Script MT, cursive'
-};
-const fontOptions = Object.entries(FONTS).map(([label, value]) => ({ value, label: <span style={{ fontFamily: value }}>{label}</span> }));
+const fonts = fontOptions.map(({ value, label }) => ({ value, label: <span style={{ fontFamily: value }}>{label}</span> }));
 const WEIGHTS = [{ value: '400', label: 'Regular' }, { value: '500', label: 'Medium' }, { value: '600', label: 'Semibold' }, { value: '700', label: 'Bold' }];
 const SHADOWS = [{ value: '', label: 'None' }, { value: '0 2px 8px rgba(0,0,0,0.06)', label: 'Soft' }, { value: '0 4px 16px rgba(0,0,0,0.16)', label: 'Strong' }];
 
@@ -126,7 +121,7 @@ function Logo({ siteName, ...tools }) {
       {logo.type === 'text' && (
         <>
           <Words {...tools} path="logo.content" label="Words" placeholder={siteName} help={siteName && !logo.content ? 'Shows your site’s name until you type something else' : undefined} value={logo.content === 'Brand' ? '' : logo.content} />
-          <Pick {...tools} path="logo.fontFamily" label="Font" options={fontOptions} />
+          <Pick {...tools} path="logo.fontFamily" label="Font" options={fonts} />
           <Choice {...tools} path="logo.fontWeight" label="Weight" options={WEIGHTS} />
           <Size {...tools} path="logo.size" label="Size" min={10} max={80} value={logo.width || logo.height || logo.size} set={resize} />
           <Color {...tools} path="logo.color" label="Color" />
@@ -159,7 +154,7 @@ function Look(tools) {
       <Color {...tools} path="backgroundColor" label="Background" seeThrough />
       <Color {...tools} path="navItemStyles.color" label="Links" />
       <Color {...tools} path="navItemStyles.activeColor" label="The open page" />
-      <Pick {...tools} path="navItemStyles.fontFamily" label="Font" options={fontOptions} />
+      <Pick {...tools} path="navItemStyles.fontFamily" label="Font" options={fonts} />
       <Choice {...tools} path="navItemStyles.fontWeight" label="Weight" options={WEIGHTS} />
       <Size {...tools} path="navItemStyles.fontSize" label="Text size" min={10} max={40} />
       <Size {...tools} path="layout.gap" label="Space between parts" max={80} />

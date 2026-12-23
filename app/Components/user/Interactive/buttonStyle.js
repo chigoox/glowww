@@ -21,7 +21,7 @@ function edge(p) {
 }
 
 const PLAIN = ['overflow', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'position', 'top', 'right', 'bottom', 'left', 'zIndex', 'display', 'gap',
-  'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color', 'textAlign', 'textDecoration', 'backgroundImage',
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'color', 'textAlign', 'textDecoration', 'backgroundImage',
   'boxShadow', 'opacity', 'transform', 'filter', 'transition', 'flexDirection', 'alignItems', 'justifyContent'];
 
 // The look of a button, from the settings saved with it. An emptied setting goes back to

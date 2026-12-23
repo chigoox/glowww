@@ -30,7 +30,7 @@ export const TopBar = () => {
   const [isInitialized, setIsInitialized] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [propsModalOpen, setPropsModalOpen] = useState(false);
-  // Listen for global open-props-manager requests (from FigmaStyleMenu)
+  // Listen for global open-props-manager requests
   useEffect(() => {
     const handler = (e) => {
       try { setPropsModalOpen(true); } catch {/* ignore */}

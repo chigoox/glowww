@@ -45,7 +45,7 @@ const createUnifiedResizeHandler = (handler) => {
  *  - edgeLength: number (length of edge handle) default 20
  *  - edgeThickness: number (thickness of edge handle) default 8
  *  - portal: boolean (wrap in createPortal to document.body) default true
- *  - zIndex: number (stacking for portal root) default 99999
+ *  - zIndex: number (stacking for portal root) default 25
  *  - enableInternalResize: boolean (default true) if true and deps provided, uses internal logic
  *  - nodeId: string (Craft node id) required for internal logic
  *  - targetRef: React ref to element being resized (required for internal logic)
@@ -67,7 +67,7 @@ export const ResizeHandles = ({
   edgeLength = 20,
   edgeThickness = 8,
   portal = true,
-  zIndex = 999,
+  zIndex = 25, // over the page, under the editor’s own bars, panels and menus
   enableInternalResize = true,
   nodeId,
   targetRef,

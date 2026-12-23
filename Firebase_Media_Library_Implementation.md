@@ -177,7 +177,7 @@ const validateFile = (file, type) => {
 The enhanced MediaLibrary is integrated with:
 - **Image Component**: For selecting/uploading images
 - **Video Component**: For video media management
-- **FigmaStyleMenu**: Background image selection
+- **StylePanel**: Background image selection
 - **NavBar Component**: Logo and media management
 
 ## 🎯 **User Benefits**

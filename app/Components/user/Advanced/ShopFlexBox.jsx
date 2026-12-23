@@ -246,6 +246,7 @@ export const ShopFlexBox = ({
     wishlistColor = "#333",
 
     className = "",
+    id: anchor = "",
     children
 }) => {
     const { connectors: { connect, drag }, actions: { setProp }, selected: isSelected, id: nodeId } = useNode((node) => ({
@@ -828,7 +829,7 @@ export const ShopFlexBox = ({
     return (
         <>
             <div
-                ref={cardRef}
+                ref={cardRef} id={anchor || undefined}
                 data-craft-node-id={nodeId}
                 className={`${isSelected ? 'ring-2 ring-blue-500' : ''} ${className} shop-flexbox`}
                 style={look}

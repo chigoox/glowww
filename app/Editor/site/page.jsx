@@ -6,8 +6,8 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { getSite, updateSite } from '../../../lib/sites';
 import { Alert, Button, Dropdown, Skeleton, Spin, Tooltip, message } from 'antd';
 import {
-  ArrowLeftOutlined, BoxPlotOutlined, CheckOutlined, DragOutlined, EditOutlined, ExportOutlined, EyeOutlined, FileTextOutlined,
-  FormatPainterOutlined, HeatMapOutlined, HistoryOutlined, ImportOutlined, LayoutOutlined, MinusOutlined, RedoOutlined,
+  ArrowLeftOutlined, CheckOutlined, DragOutlined, EditOutlined, ExportOutlined, EyeOutlined, FileTextOutlined,
+  FormatPainterOutlined, HistoryOutlined, ImportOutlined, LayoutOutlined, MinusOutlined, RedoOutlined,
   SaveOutlined, SelectOutlined, SettingOutlined, SlidersOutlined, UndoOutlined
 } from '@ant-design/icons';
 
@@ -15,7 +15,7 @@ import {
 import { Toolbox } from '../../Components/editor/ToolBox';
 import { Editor, Frame, useEditor } from "@craftjs/core";
 import { blocks } from '../../Components/user/blocks';
-import { StyleMenu } from '../../Components/editor/StyleMenu';
+import StylePanel from '../../Components/editor/StylePanel';
 import SiteCanvas from '../../Components/theme/SiteCanvas';
 import EditorLayers from '../../Components/editor/EditorLayers';
 import { MultiSelectProvider } from '../../Components/utils/context/MultiSelectContext';
@@ -63,18 +63,11 @@ const PanelHead = ({ title, onClose }) => (
   </div>
 );
 
-/** What to do when there's nothing picked to style. */
-function Nudge() {
-  const { picked } = useEditor((state) => ({ picked: state.events.selected?.size > 0 }));
-  return picked ? null : <p className="mb-0! p-3 text-sm text-ink-soft">Pick something on the page to change how it looks.</p>;
-}
-
 const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   const { user, userData } = useAuth();
   const [site, setSite] = useState(siteData);
   const [openMenuNodeId, setOpenMenuNodeId] = useState(null);
   const [activeDrawer, setActiveDrawer] = useState(null);
-  const [useFigmaStyle, setUseFigmaStyle] = useState(true);
   // Wide screens have room for both side panels; on narrow ones they open over the page, one at a time.
   const [wide] = useState(() => window.innerWidth >= 1100);
   const [layersOpen, setLayersOpen] = useState(wide);
@@ -236,10 +229,9 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
           <Gap />
           <Tool label="Props manager" icon={<SlidersOutlined />} disabled={!ready} onClick={() => setPropsModalOpen(true)} />
-          <Tool label="Switch style menu" icon={useFigmaStyle ? <HeatMapOutlined /> : <BoxPlotOutlined />} onClick={() => setUseFigmaStyle(!useFigmaStyle)} />
 
           <span className="flex-1" />
-          <Button size="large" className="h-11!" disabled={!ready} onClick={preview}>Preview</Button>
+          <Button size="large" className="h-11!" disabled={!ready} onClick={preview}>{site.isPublished ? 'View site' : 'Preview'}</Button>
           <Button size="large" className="h-11!" type={site.isPublished ? 'default' : 'primary'} loading={publishing} disabled={!ready} onClick={publish}>
             {site.isPublished ? 'Unpublish' : 'Publish'}
           </Button>
@@ -251,7 +243,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
       {/* Main Editor Area */}
       <div className="relative flex-1 overflow-hidden">
-        <div data-canvas-view className={`relative isolate h-full overflow-auto bg-soft ${wide && enabled && layersOpen ? 'ml-68' : ''} ${wide && enabled && stylesOpen ? (useFigmaStyle ? 'mr-68' : 'mr-76') : ''}`}>
+        <div data-canvas-view className={`relative isolate h-full overflow-auto bg-soft ${wide && enabled && layersOpen ? 'ml-68' : ''} ${wide && enabled && stylesOpen ? 'mr-76' : ''}`}>
           {opening && (
             <div role="status" className="absolute inset-0 z-50 flex justify-center bg-panel/90 px-6 pt-24">
               <span className="sr-only">Opening the page</span>
@@ -284,11 +276,10 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
         {/* Floating Right Sidebar - Style Menu */}
         {enabled && shown && stylesOpen && (
-          <section aria-label="Style" className={`absolute right-2 top-2 ${wide ? 'bottom-2' : 'bottom-20'} z-30 flex flex-col overflow-hidden rounded-lg border border-line bg-panel ${useFigmaStyle ? 'w-64' : 'w-72'}`}>
+          <section aria-label="Style" data-panel className={`absolute right-2 top-2 ${wide ? 'bottom-2' : 'bottom-20'} z-30 flex flex-col overflow-hidden rounded-lg border border-line bg-panel w-72`}>
             <PanelHead title="Style" onClose={() => setStylesOpen(false)} />
             <div className="hidescroll min-h-0 flex-1 overflow-y-auto">
-              <Nudge />
-              <StyleMenu useFigmaStyle={useFigmaStyle} />
+              <StylePanel roomy={!wide} />
             </div>
           </section>
         )}

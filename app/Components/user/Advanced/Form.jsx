@@ -79,7 +79,7 @@ export const Form = (given) => {
   return (
     <>
       <form
-        ref={frameRef}
+        ref={frameRef} id={props.id || undefined}
         noValidate
         className={props.className || undefined}
         style={{ ...boxStyle(props, Form.craft.props), outline, outlineOffset: outline && 2 }}
