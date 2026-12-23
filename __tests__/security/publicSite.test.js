@@ -7,7 +7,7 @@ const { call, createFakeAuth } = require('../support/http');
 const { newPage } = require('@/lib/sites');
 const { GET } = require('@/app/api/public/site/route');
 
-const page = (id, fields) => ({ ...newPage({ name: id, content: { ROOT: { props: { from: id } } }, ...fields }), id, createdAt: new Date(1) });
+const page = (id, fields) => ({ ...newPage({ name: id, content: { ROOT: { type: 'Root', props: { from: id } } }, ...fields }), id, createdAt: new Date(1) });
 const site = (fields) => ({ userId: 'ann', isPublished: true, createdAt: new Date(1), ...fields });
 
 let db;
@@ -92,8 +92,15 @@ it('says a page is damaged instead of showing an empty one', async () => {
 });
 
 it('reads pages saved before they were compressed', async () => {
-  await db.doc('users/ann/sites/live/pages/home').update({ content: '{"ROOT":{}}' });
-  expect((await visit()).page.content).toEqual({ ROOT: {} });
+  await db.doc('users/ann/sites/live/pages/home').update({ content: '{"ROOT":{"type":"Root"}}' });
+  expect((await visit()).page.content.ROOT.type).toEqual({ resolvedName: 'Root' });
+});
+
+it('sends nothing that could run', async () => {
+  const block = (name, props, more) => ({ type: { resolvedName: name }, props, nodes: [], linkedNodes: {}, parent: 'ROOT', ...more });
+  const page = { ROOT: block('Root', {}, { nodes: ['b', 'p'], parent: null }), b: block('Button', { text: 'Go', customScript: 'steal()' }), p: block('Paragraph', { content: '<p onclick="steal()">Hi</p>' }) };
+  await db.doc('users/ann/sites/live/pages/home').update({ content: JSON.stringify(page) });
+  expect(JSON.stringify(await visit())).not.toContain('steal');
 });
 
 describe('what search engines are told', () => {

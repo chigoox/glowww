@@ -24,8 +24,8 @@ const config = {
   verbose: true
 };
 
-// Jest cannot run the import() inside this package unless it compiles it.
-const COMPILED_PACKAGES = ['@react-email/render'];
+// Jest can only run these once it has compiled them: the first uses import() inside, the rest are modules.
+const COMPILED_PACKAGES = ['@react-email/render', 'sanitize-html', 'htmlparser2', 'domhandler', 'domutils', 'dom-serializer', 'domelementtype', 'entities'];
 
 module.exports = async () => ({
   ...(await createJestConfig(config)()),

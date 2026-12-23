@@ -1,5 +1,6 @@
 import { Inter } from 'next/font/google';
 import { REMEMBERED_LOOK, cssVariables } from '../../../lib/appTheme';
+import AppProviders from '../AppProviders';
 import BrandTheme from './BrandTheme';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
@@ -18,7 +19,7 @@ export default function AppShell({ children }) {
     <>
       <style dangerouslySetInnerHTML={{ __html: palettes }} />
       <script dangerouslySetInnerHTML={{ __html: pickPalette }} />
-      <BrandTheme>{children}</BrandTheme>
+      <AppProviders><BrandTheme>{children}</BrandTheme></AppProviders>
     </>
   );
 }

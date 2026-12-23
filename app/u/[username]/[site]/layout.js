@@ -1,7 +1,4 @@
-import SiteCanvas from '../../../Components/theme/SiteCanvas';
 import { buildSiteMetadata, fetchSiteByUsernameAndParam, jsonForScript } from '../../../../lib/seo';
-
-export const revalidate = 300; // seconds
 
 export async function generateMetadata({ params }) {
   const { username, site } = await params;
@@ -16,7 +13,7 @@ export default async function SiteLayout({ children, params }) {
 
   return (
     <>
-      <SiteCanvas className="min-h-screen">{children}</SiteCanvas>
+      {children}
       {typeof seoStructuredData === 'string' && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(seoStructuredData) }} />
       )}

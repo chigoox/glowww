@@ -31,11 +31,13 @@ describe('adding a page', () => {
     expect(pageToAdd({ name: 'Ann', under: 'team' }, pages).path).toBe('/about/team/ann');
   });
 
+  it('lets somebody call a page Shop, now that nothing of ours is in the way', () => {
+    expect(pageToAdd({ name: 'Shop' }, pages)).toMatchObject({ slug: 'shop', path: '/shop' });
+  });
   it('says what is wrong with an address that cannot be used', () => {
     expect(() => pageToAdd({ name: ' ' }, pages)).toThrow(/name/);
     expect(() => pageToAdd({ name: 'About' }, pages)).toThrow(/already/);
     expect(() => pageToAdd({ name: 'Home' }, pages)).toThrow(/already/);
-    expect(() => pageToAdd({ name: 'Shop' }, pages)).toThrow(/shop/i);
     expect(() => pageToAdd({ name: '理髪店' }, pages)).toThrow(/address/);
   });
 });

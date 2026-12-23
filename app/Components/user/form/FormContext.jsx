@@ -7,7 +7,6 @@ import { createContext, useContext } from 'react';
 const LivePage = createContext(null);
 export const LivePageProvider = LivePage.Provider;
 export const useLivePage = () => useContext(LivePage);
-export const livePageOf = (site, pageId) => (site?.isPublished && pageId ? { ownerId: site.userId, siteId: site.id, pageId } : null);
 
 // What a visitor has written so far. It lives here and never in the page itself.
 const Answers = createContext({ values: {}, problems: {}, answer: () => {} });

@@ -10,8 +10,10 @@ const PagesContext = createContext({ pages: HOME, siteName: '', base: '', at: ''
 // The pages of the site being shown or edited, for its menu and links. `pages` as
 // `menuPages` gives them. `openPage` is the key of the page open in the editor, where
 // the address doesn't say which one it is.
-export const PagesProvider = ({ pages, siteName = '', openPage, children }) => {
-  const at = usePathname() || '';
+export const PagesProvider = ({ pages, siteName = '', openPage, address, children }) => {
+  // On a site's own address the server knows its pages by another path, so it says which one it is.
+  const path = usePathname() || '';
+  const at = address ?? path;
   // The scratch editor at /Editor has no site: it says which pages it has as they change.
   const [announced, setAnnounced] = useState(HOME);
 

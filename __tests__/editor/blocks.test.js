@@ -22,6 +22,6 @@ test.each(['Button', 'CraftButton'])('a button saved as %s is shown, and saved a
   expect(saved.book.type.resolvedName).toBe('Button');
 });
 
-test.each(['app/Editor/site/page.jsx', 'app/Editor/page.js', 'app/Preview/[[...slug]]/page.jsx', 'app/u/[username]/[site]/[[...slug]]/page.jsx', 'app/u/[username]/[site]/[Previewpage]/page.js'])('%s uses the shared list', (file) => {
+test.each(['app/Editor/site/page.jsx', 'app/Editor/page.js', 'app/Preview/[[...slug]]/page.jsx', 'app/Components/live/FullPage.jsx'])('%s uses the shared list', (file) => {
   expect(readFileSync(file, 'utf8')).toMatch(/resolver=\{blocks\}/);
 });

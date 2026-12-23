@@ -1,9 +1,4 @@
 import "./globals.css";
-import { PagesProvider } from "./Components/utils/context/PagesContext";
-import { AuthProvider } from "../contexts/AuthContext";
-import { CartProvider } from "../contexts/CartContext";
-import { EditorSettingsProvider } from "./Components/utils/context/EditorSettingsContext";
-import TouchPolyfillInitializer from "./Components/utils/TouchPolyfillInitializer";
 import { brand } from "../lib/brand";
 
 export const metadata = {
@@ -11,6 +6,7 @@ export const metadata = {
   description: brand.tagline,
 };
 
+// Around our own screens and every website alike, so nothing heavy belongs here.
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
@@ -26,18 +22,7 @@ export default function RootLayout({ children }) {
           </>
         )}
       </head>
-      <body className="antialiased">
-        <AuthProvider>
-          <CartProvider>
-            <EditorSettingsProvider>
-              <PagesProvider>
-                <TouchPolyfillInitializer />
-                {children}
-              </PagesProvider>
-            </EditorSettingsProvider>
-          </CartProvider>
-        </AuthProvider>
-      </body>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }
