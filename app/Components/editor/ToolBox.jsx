@@ -10,7 +10,8 @@ import { Image } from "../user/Media/Image";
 import { useDropPositionCorrection } from '../utils/drag-drop/useDropPositionCorrection';
 
 import { 
-  AppstoreOutlined, 
+  AppstoreOutlined,
+  CalendarOutlined,
   BorderlessTableOutlined,
   FontColorsOutlined,
   PictureOutlined,
@@ -44,6 +45,7 @@ import { Video } from "../user/Media/Video";
 import { ShopFlexBox } from "../user/Advanced/ShopFlexBox";
 import { FormInput } from "../user/Input";
 import { Form } from "../user/Advanced/Form";
+import { Booking } from "../user/booking/Booking";
 import {Carousel} from "../user/Media/Carousel";
 import { NavBar } from "../user/Nav/NavBar";
 import { useSelectDrop } from '../utils/context/SelectDropContext';
@@ -69,6 +71,7 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
   const shopFlexBoxRef = useRef(null);
   const formInputRef = useRef(null);
   const formRef = useRef(null);
+  const bookingRef = useRef(null);
   const carouselRef = useRef(null);
   const navBarRef = useRef(null);
 
@@ -211,6 +214,21 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
           icon: <FileTextOutlined />,
           description: 'Form container',
           element: <Element is={Form} />
+        }
+      ]
+    },
+    {
+      id: 'booking',
+      title: 'Booking',
+      icon: <CalendarOutlined />,
+      description: 'Your services and prices from Boox, and a button to book',
+      components: [
+        {
+          ref: bookingRef,
+          name: 'Booking',
+          icon: <CalendarOutlined />,
+          description: 'Your services and prices from Boox, and a button to book',
+          element: <Element is={Booking} />
         }
       ]
     },

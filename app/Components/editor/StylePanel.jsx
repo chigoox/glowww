@@ -25,7 +25,7 @@ const TITLES = {
   effects: 'Effects', place: 'Position', name: 'Name for links'
 };
 const OPEN_AT_FIRST = ['arrange', 'text', 'background', 'size'];
-const HAS_SETTINGS = ['NavBar', 'Form', 'FormInput', 'ShopFlexBox'];
+const HAS_SETTINGS = ['NavBar', 'Form', 'FormInput', 'ShopFlexBox', 'Booking'];
 
 const WEIGHTS = [['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['900', 'Black']].map(([value, label]) => ({ value, label }));
 const SHADOWS = { none: 'none', soft: '0 2px 8px rgba(0,0,0,0.12)', medium: '0 6px 18px rgba(0,0,0,0.18)', strong: '0 14px 36px rgba(0,0,0,0.3)' };

@@ -21,8 +21,10 @@ const something = (name) => ({
 }[name] ?? (/color$/i.test(name) ? '#abcdef' : /Style$/.test(name) ? 'dotted' : '137px'));
 
 const node = (name, props) => ({ type: { resolvedName: name }, isCanvas: /^Root$|Box$|^Form$/.test(name), props, displayName: name, custom: {}, hidden: false, nodes: [], linkedNodes: {} });
+// Nobody sees a booking block until it's connected to a business.
+const CONNECTED = { shown: { name: 'Fade House', booking: 'https://boox.ed5enterprise.com/fadehouse/Booking', services: [{ name: 'Skin fade', price: '$45', time: '45 min', about: '', kind: '' }], addOns: [] } };
 function draw(name, given = {}) {
-  const block = { ...node(name, { ...blocks[name].craft.props, ...given }) };
+  const block = { ...node(name, { ...blocks[name].craft.props, ...(name === 'Booking' && CONNECTED), ...given }) };
   const page = name === 'Root' ? { ROOT: block } : { ROOT: { ...node('Root', {}), nodes: ['it'] }, it: { ...block, parent: 'ROOT' } };
   return renderToStaticMarkup(
     <AuthProvider><CartProvider><Editor enabled={false} resolver={blocks}><MultiSelectProvider><Frame data={JSON.stringify(page)} /></MultiSelectProvider></Editor></CartProvider></AuthProvider>
@@ -37,7 +39,7 @@ const named = [...new Set(Object.values(blocks))].map((block) => Object.keys(blo
 const offered = named.filter((name) => settingsFor(name).length);
 
 test('there is something to change on every block people can add', () => {
-  expect(offered).toEqual(expect.arrayContaining(['Root', 'Box', 'FlexBox', 'GridBox', 'Text', 'Paragraph', 'Button', 'Link', 'Image', 'Video', 'Carousel', 'NavBar', 'Form', 'FormInput', 'ShopFlexBox']));
+  expect(offered).toEqual(expect.arrayContaining(['Root', 'Box', 'FlexBox', 'GridBox', 'Text', 'Paragraph', 'Button', 'Link', 'Image', 'Video', 'Carousel', 'NavBar', 'Form', 'FormInput', 'ShopFlexBox', 'Booking']));
 });
 
 test.each(offered)('%s: every control shows', (name) => {

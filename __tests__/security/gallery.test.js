@@ -185,6 +185,12 @@ describe('saving a page as a template', () => {
   };
   beforeEach(() => seed({}));
 
+  it('doesn’t send its users’ customers to its maker’s bookings', async () => {
+    const block = (resolvedName, props, nodes = []) => ({ type: { resolvedName }, props, nodes, linkedNodes: {} });
+    const { templateId } = await save('ann', { jsonData: JSON.stringify({ ROOT: block('Root', {}, ['b']), b: block('Booking', { business: 'fadehouse', buttonText: 'Get a chair' }) }) });
+    expect(JSON.parse(db.read(`pageTemplates/${templateId}`).jsonData).b.props).toEqual({ business: '', buttonText: 'Get a chair' });
+  });
+
   it('keeps it for its maker alone until they share it', async () => {
     const { status, templateId } = await save('ann');
     expect(status).toBe(201);

@@ -62,7 +62,13 @@ const SLIDES = [
   { type: 'image', url: 'https://pictures.example/1.jpg', alt: 'A skin fade', caption: '<b>Skin fade</b>', captionPosition: 'top-left' },
   { type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' }, { type: 'video', url: 'https://files.example/cut.mp4' }
 ];
+const SHOWN = {
+  name: 'Fade House', behind: '#101010', booking: 'https://boox.ed5enterprise.com/fadehouse/Booking',
+  services: [{ name: 'Skin fade', price: '$45', time: '45 min', about: 'With a razor', kind: 'Cuts' }, { name: 'Shave', price: '$30', time: '', about: '', kind: 'Beards' }], addOns: [{ name: 'Eyebrows', price: '$10', time: '', about: '', kind: '' }]
+};
 test.each([
+  ['a booking block', { b: node('Booking', { ...blocks.Booking?.craft.props, shown: SHOWN }) }],
+  ['a booking block in tiles, with a look of its own', { b: node('Booking', { shown: SHOWN, layout: 'tiles', backgroundColor: '#101010', color: '#ffffff', fontSize: '24px', priceFont: 'Anton', lineWidth: 8, paddingTop: '40px', buttonColor: '#c8102e' }) }],
   ['a YouTube video', { v: node('Video', { ...blocks.Video.craft.props, videoSrc: 'https://youtu.be/dQw4w9WgXcQ', width: '100%', rotate: 3 }) }],
   ['a video file', { v: node('Video', { videoSrc: 'https://files.example/cut.mp4', poster: 'https://files.example/cut.jpg', loop: true, id: 'cut' }) }],
   ['a slideshow', { c: node('Carousel', { ...blocks.Carousel.craft.props, slides: SLIDES }) }],

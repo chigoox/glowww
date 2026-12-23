@@ -19,10 +19,12 @@ import { NEW_FORM, QUESTIONS_BOX } from '../user/form/boxStyle';
 import FormView from '../user/form/FormView';
 import { NEW_QUESTION, questionWords } from '../user/form/newQuestion';
 import QuestionView from '../user/form/QuestionView';
+import BookingView from '../user/booking/BookingView';
+import { NEW_BOOKING } from '../user/booking/bookingLook';
 import '../user/phone.css';
 
 // A finished page, drawn from its saved blocks without any of the editor. Only the menu,
-// slideshows and forms run in the visitor's browser. A page with something else in it (see `canDraw`) is
+// slideshows, forms and booking button run in the visitor's browser. A page with something else in it (see `canDraw`) is
 // still shown by the full version.
 
 const boxed = (name) => function Boxed({ given, children }) {
@@ -107,13 +109,14 @@ const Questions = ({ children }) => <div style={QUESTIONS_BOX}>{children}</div>;
 
 const DRAWN = {
   Root: Page, Box: boxed('Box'), FlexBox: boxed('FlexBox'), GridBox: boxed('GridBox'), Text: Words, Paragraph: Writing, Image: Picture, Video: Screen, Carousel: Slides, Link: LinkOut,
-  Button: Press, CraftButton: Press, NavBar: MenuView, Form: FormView, FormInput: QuestionView, FormInputDropArea: Questions
+  Button: Press, CraftButton: Press, NavBar: MenuView, Form: FormView, FormInput: QuestionView, FormInputDropArea: Questions,
+  Booking: ({ given, live }) => <BookingView given={given} shown={given.shown} live={live} />
 };
 
 // What a block has where nothing was saved for it, the same as when the editor opens it.
 const STARTS = {
   ...NEW_BLOCK, Text: NEW_TEXT, Paragraph: NEW_PARAGRAPH, Image: NEW_IMAGE, Video: NEW_VIDEO, Carousel: NEW_SLIDES, Link: NEW_LINK,
-  Button: NEW_BUTTON, CraftButton: NEW_BUTTON, NavBar: NEW_MENU, Form: NEW_FORM, FormInput: NEW_QUESTION
+  Button: NEW_BUTTON, CraftButton: NEW_BUTTON, NavBar: NEW_MENU, Form: NEW_FORM, FormInput: NEW_QUESTION, Booking: NEW_BOOKING
 };
 
 const kindOf = (block) => block.type?.resolvedName || block.type;
@@ -137,6 +140,7 @@ function draw(id, { nodes, site, livePage, live }) {
   const Drawn = DRAWN[kind];
   if (kind === 'NavBar') return <Drawn key={id} id={id} given={given} site={site} live={live} />;
   if (kind === 'Form') return <Drawn key={id} id={id} given={given} site={site} live={live} livePage={livePage} blocks={under(nodes, id)}>{all(insideOf(block))}</Drawn>;
+  if (kind === 'Booking') return <Drawn key={id} given={given} live={live} />;
   if (kind === 'FormInput') {
     const words = block.linkedNodes?.[labelName(block.linkedNodes, id)];
     return <Drawn key={id} id={id} given={given} live={live} label={nodes[words] ? all([words]) : <Words given={{ ...NEW_TEXT, ...questionWords(given) }} />} />;

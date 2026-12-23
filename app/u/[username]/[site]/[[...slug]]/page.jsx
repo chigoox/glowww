@@ -3,8 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import SitePage from '@/app/Components/live/SitePage';
 import Visit from '@/app/Components/live/Visit';
-import { withIcons } from '@/lib/buttonIcons';
-import { forVisitors } from '@/lib/forVisitors';
+import { pageForVisitors } from '@/lib/pageForVisitors';
 import { OWN_ADDRESS } from '@/lib/ownAddress';
 import { findPageByPath } from '@/lib/pagePaths';
 import { publicPart } from '@/lib/publicSites';
@@ -18,7 +17,7 @@ const open = cache(async (username, siteParam, path) => {
   const page = findPageByPath(pages, path);
   if (!page) return { site, pages };
   const ownAddress = (await headers()).has(OWN_ADDRESS);
-  return { site, pages, page, ownAddress, nodes: await withIcons(forVisitors(readPageContent(page), { ownAddress })) };
+  return { site, pages, page, ownAddress, nodes: await pageForVisitors(readPageContent(page), { ownAddress }) };
 });
 
 const asked = async (params) => {

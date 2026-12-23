@@ -2,6 +2,7 @@ import { Element } from '@craftjs/core';
 import { Root } from '../core/Root';
 import { Form, FormInputDropArea } from './Advanced/Form';
 import { ShopFlexBox, ShopImage, ShopText } from './Advanced/ShopFlexBox';
+import { Booking } from './booking/Booking';
 import { FormInput } from './Input';
 import { Button } from './Interactive/Button';
 import { Link } from './Interactive/Link';
@@ -21,5 +22,5 @@ export const blocks = {
   // that fits, so this has to stay above "Button".
   CraftButton: Button,
   Root, Box, FlexBox, GridBox, Text, Paragraph, Button, Link, Image, Video, Carousel, NavBar, NavItem,
-  Form, FormInput, FormInputDropArea, ShopFlexBox, ShopImage, ShopText, Element
+  Form, FormInput, FormInputDropArea, ShopFlexBox, ShopImage, ShopText, Booking, Element
 };
