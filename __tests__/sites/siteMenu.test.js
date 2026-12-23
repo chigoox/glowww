@@ -57,7 +57,7 @@ describe('what the menu lists', () => {
 describe('where a link goes', () => {
   const pages = menuPages(saved);
   it.each([
-    ['/u/ann/cuts', '/u/ann/cuts'], ['/u/ann/cuts/prices', '/u/ann/cuts'], ['/Preview/prices', '/Preview'], ['/', ''], ['/prices', ''], ['/user/ann', '']
+    ['/u/ann/cuts', '/u/ann/cuts'], ['/u/ann/cuts/prices', '/u/ann/cuts'], ['/Preview/prices', '/Preview'], ['/draft/ann/cuts/prices', '/draft/ann/cuts'], ['/', ''], ['/prices', ''], ['/user/ann', '']
   ])('a visitor at %s is on the site at "%s"', (at, base) => expect(siteBase(at)).toBe(base));
 
   it.each([

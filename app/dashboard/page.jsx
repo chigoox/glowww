@@ -7,8 +7,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { signOut } from '@/lib/auth';
 import { arrivalNotice, openingTab, planFor } from '@/lib/dashboard';
 import { askServer } from '@/lib/authFetch';
-import { getUserSites, updateSite } from '@/lib/sites';
-import { deleteSite } from '@/lib/siteRequests';
+import { getUserSites } from '@/lib/sites';
+import { deleteSite, publishSite, unpublishSite } from '@/lib/siteRequests';
 import LoadError from '../Components/ui/LoadError';
 import Frame from './Frame';
 import AccountPanel from './AccountPanel';
@@ -101,12 +101,12 @@ export default function Dashboard() {
   const publish = async (site) => {
     const isPublished = !site.isPublished;
     try {
-      await updateSite(uid, site.id, { isPublished, publishedAt: isPublished ? new Date() : null });
+      await (isPublished ? publishSite : unpublishSite)(site.id);
       message.success(isPublished ? `${site.name} is live` : `${site.name} is a draft again`);
       await loadSites();
     } catch (error) {
       console.error(error);
-      message.error(isPublished ? 'Your site could not be published. Try again.' : 'Your site could not be unpublished. Try again.');
+      message.error(error.code ? error.message : isPublished ? 'Your site could not be published. Try again.' : 'Your site could not be unpublished. Try again.');
     }
   };
   const remove = (site) => Modal.confirm({

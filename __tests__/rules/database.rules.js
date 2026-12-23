@@ -90,7 +90,7 @@ describe('an account cannot be', () => {
 describe('a site can be', () => {
   allows({
     'listed by its owner': () => list('ann', 'users/ann/sites'),
-    'edited and published by its owner': () => updateDoc(at('ann', 'users/ann/sites/s1'), { name: 'New', isPublished: true, seoTitle: 'x', paymentProviders: { stripe: true } }),
+    'edited by its owner': () => updateDoc(at('ann', 'users/ann/sites/s1'), { name: 'New', seoTitle: 'x', paymentProviders: { stripe: true } }),
     'given pages': () => setDoc(at('ann', 'users/ann/sites/s1/pages/about'), { name: 'About' }),
     'relieved of pages': () => deleteDoc(at('ann', 'users/ann/sites/s1/pages/home')),
     'given content': () => setDoc(at('ann', 'users/ann/sites/s1/data/globalUserProps'), { tree: {} }),
@@ -108,6 +108,8 @@ describe('a site cannot be', () => {
     'edited by someone else': () => setDoc(at('bob', 'users/ann/sites/s1/pages/home'), { name: 'Hacked' }),
     'moved to a taken address': () => updateDoc(at('ann', 'users/ann/sites/s1'), { subdomain: 'bobs' }),
     'given a domain nobody checked': () => updateDoc(at('ann', 'users/ann/sites/s1'), { customDomain: 'bank.com' }),
+    'published without a copy for visitors': () => updateDoc(at('ann', 'users/ann/sites/s1'), { isPublished: true }),
+    'given a copy in the browser': () => setDoc(at('ann', 'users/ann/sites/s1/live/home'), { name: 'Home' }),
     'given to someone else': () => updateDoc(at('ann', 'users/ann/sites/s1'), { userId: 'bob' }),
     'made in the browser, past the plan limit': () => setDoc(at('ann', 'users/ann/sites/s2'), { name: 'Two', subdomain: 'two' }),
     'deleted in the browser': () => deleteDoc(at('ann', 'users/ann/sites/s1'))

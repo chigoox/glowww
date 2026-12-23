@@ -3,12 +3,12 @@
 import React, { useCallback, useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../contexts/AuthContext';
-import { getSite, updateSite } from '../../../lib/sites';
+import { getSite } from '../../../lib/sites';
 import { Alert, Button, Dropdown, Skeleton, Tooltip, message } from 'antd';
 import {
   ArrowLeftOutlined, CheckOutlined, DragOutlined, EditOutlined, ExportOutlined, EyeOutlined, FileTextOutlined,
-  FormatPainterOutlined, HistoryOutlined, ImportOutlined, LayoutOutlined, MinusOutlined, RedoOutlined,
-  SaveOutlined, SelectOutlined, SettingOutlined, SlidersOutlined, UndoOutlined
+  FormatPainterOutlined, HistoryOutlined, ImportOutlined, LayoutOutlined, MinusOutlined, MoreOutlined, RedoOutlined,
+  SaveOutlined, SelectOutlined, SettingOutlined, SlidersOutlined, StopOutlined, UndoOutlined
 } from '@ant-design/icons';
 
 // Import existing editor components
@@ -39,7 +39,8 @@ import { PagesProvider } from '../../Components/utils/context/PagesContext';
 import { takeable } from '@/lib/blockPlaces';
 import { signInPath } from '@/lib/returnPath';
 import { shortcut } from '@/lib/shortcuts';
-import { sitePath } from '@/lib/siteAddress';
+import { draftPath, sitePath } from '@/lib/siteAddress';
+import { unpublishSite } from '@/lib/siteRequests';
 
 const time = (when) => new Date(when).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -48,12 +49,12 @@ const Tool = ({ label, ...button }) => (
 );
 const Gap = () => <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
-function SaveState({ site, opening, save }) {
+function SaveState({ site, changed, opening, save }) {
   const kept = { saving: 'Saving…', saved: `Saved ${time(save.at)}`, failed: 'Not saved' }[save.state];
   return (
-    <div className="text-xs text-ink-soft" aria-live="polite">
-      <span>{site.isPublished ? 'Published' : 'Not published'}</span>
-      {!opening && kept && <span className={`ml-3 ${save.state === 'failed' ? 'font-semibold text-bad' : ''}`}>{kept}</span>}
+    <div className="flex flex-wrap gap-x-3 text-xs text-ink-soft" aria-live="polite">
+      <span>{!site.isPublished ? 'Not published' : changed ? 'Changes not published' : 'Published'}</span>
+      {!opening && kept && <span className={save.state === 'failed' ? 'font-semibold text-bad' : ''}>{kept}</span>}
     </div>
   );
 }
@@ -92,7 +93,7 @@ const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [propsModalOpen, setPropsModalOpen] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const { enabled, blank, query, actions, canUndo, canRedo } = useEditor((state, query) => ({
     enabled: state.options.enabled,
@@ -101,7 +102,8 @@ const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
     canUndo: query.history.canUndo(),
     canRedo: query.history.canRedo()
   }));
-  const { pages, page, shown, opening, problem, save, history, dismissProblem, open, add, rename, remove, edited, saveNow } = useOpenPage({ uid: user.uid, siteId, query, actions });
+  const onPublished = useCallback((now) => setSite((before) => ({ ...before, ...now })), []);
+  const { pages, page, shown, opening, problem, save, history, changed, publish, dismissProblem, open, add, rename, remove, edited, saveNow } = useOpenPage({ uid: user.uid, siteId, site, onPublished, query, actions });
   onEdit.current = edited;
   const inMenu = useMemo(() => menuPages(pages), [pages]);
   const ready = Boolean(shown) && !opening;
@@ -163,25 +165,35 @@ const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
   const preview = async () => {
     // Opened first, because browsers block windows that open after a wait.
     const tab = window.open('', '_blank');
-    if (await saveNow()) tab.location = sitePath(user.username, site, pageKey(page) === 'home' ? '' : pageKey(page));
+    if (await saveNow()) tab.location = draftPath(user.username, site, pageKey(page) === 'home' ? '' : pageKey(page));
     else tab.close();
   };
 
-  const publish = async () => {
-    setPublishing(true);
+  const publicAddress = sitePath(user.username, site);
+  const publishing = async (work) => {
+    setBusy(true);
     try {
-      const isPublished = !site.isPublished;
-      if (isPublished && !(await saveNow())) return;
-      await updateSite(user.uid, siteId, { isPublished, publishedAt: isPublished ? new Date() : null });
-      setSite((before) => ({ ...before, isPublished }));
-      message.success(isPublished ? 'Published. Your site is live.' : 'Unpublished. Only you can see your site now.');
+      await work();
     } catch (error) {
-      console.error('Could not change whether the site is published', error);
-      message.error('That didn’t work. Check your connection and try again.');
+      console.error('Could not change what visitors see', error);
+      message.error({ content: error.code ? error.message : 'That didn’t work. Check your connection and try again.', duration: 6 });
     } finally {
-      setPublishing(false);
+      setBusy(false);
     }
   };
+  const putLive = () => publishing(async () => {
+    document.activeElement?.blur?.();
+    const wasLive = site.isPublished;
+    if (!(await publish())) return;
+    message.success({
+      content: <>{wasLive ? 'Changes published.' : 'Published. Your site is live.'} <a className="ml-2 underline!" href={publicAddress} target="_blank" rel="noreferrer">View site</a></>,
+      key: 'publish', duration: 8
+    });
+  });
+  const takeDown = () => publishing(async () => {
+    onPublished(await unpublishSite(siteId));
+    message.success({ content: 'Unpublished. Only you can see your site now.', key: 'publish', duration: 6 });
+  });
 
   const readPage = () => query.serialize();
   const replacePage = (text) => {
@@ -209,16 +221,22 @@ const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
     })).reverse()
   };
 
+  const previewButton = <Button size="large" className="h-11! shrink-0" disabled={!ready} onClick={preview}>Preview</Button>;
+
   return (
     <PagesProvider pages={inMenu} siteName={site.name} openPage={page && pageKey(page)}>
     <div className="flex h-screen w-full flex-col">
-      <div className="hidescroll relative z-40 overflow-x-auto border-b border-line bg-panel px-4 py-3">
-        <div className="flex min-w-max items-center gap-2">
+      {/* On a phone the tools get a row of their own, so publishing is never scrolled out of sight. */}
+      <div className="relative z-40 flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-3 lg:flex-nowrap">
+        <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none">
           <Tool label="Back to dashboard" type="text" icon={<ArrowLeftOutlined />} onClick={async () => { await saveNow(); window.location.href = '/dashboard'; }} />
-          <div className="mr-2 min-w-36">
+          <div className="mr-2 min-w-0 lg:min-w-36">
             <div className="max-w-56 truncate font-semibold text-ink">{site.name || 'Untitled site'}</div>
-            <SaveState site={site} opening={opening} save={save} />
+            <SaveState site={site} changed={changed} opening={opening} save={save} />
           </div>
+        </div>
+        <div className="hidescroll order-last flex w-full items-center gap-2 overflow-x-auto lg:order-none lg:w-auto lg:min-w-0 lg:flex-1">
+          <span className="contents lg:hidden">{previewButton}</span>
           <PageMenu pages={pages} page={page} disabled={opening && !shown} onOpen={open} onAdd={add} onRename={rename} onRemove={remove} />
 
           <Gap />
@@ -254,12 +272,25 @@ const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
 
           <Gap />
           <Tool label="Props manager" icon={<SlidersOutlined />} disabled={!ready} onClick={() => setPropsModalOpen(true)} />
-
-          <span className="flex-1" />
-          <Button size="large" className="h-11!" disabled={!ready} onClick={preview}>{site.isPublished ? 'View site' : 'Preview'}</Button>
-          <Button size="large" className="h-11!" type={site.isPublished ? 'default' : 'primary'} loading={publishing} disabled={!ready} onClick={publish}>
-            {site.isPublished ? 'Unpublish' : 'Publish'}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden lg:contents">{previewButton}</span>
+          <Button size="large" className="h-11!" type="primary" loading={busy} disabled={!ready || (site.isPublished && !changed)} onClick={putLive}>
+            {!site.isPublished ? 'Publish' : changed ? <span>Publish<span className="max-sm:sr-only"> changes</span></span> : 'Published'}
           </Button>
+          {site.isPublished && (
+            <Dropdown
+              menu={{
+                items: [
+                  { key: 'view', icon: <ExportOutlined />, label: <a href={publicAddress} target="_blank" rel="noreferrer">View site</a> },
+                  { key: 'unpublish', icon: <StopOutlined />, label: 'Unpublish', onClick: takeDown }
+                ]
+              }}
+              trigger={['click']} placement="bottomRight" disabled={busy}
+            >
+              <Button size="large" className="h-11! w-11! shrink-0" title="Your published site" aria-label="Your published site" icon={<MoreOutlined />} />
+            </Dropdown>
+          )}
         </div>
       </div>
 

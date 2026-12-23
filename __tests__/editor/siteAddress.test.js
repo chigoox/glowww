@@ -1,4 +1,4 @@
-import { followName, sitePath } from '@/lib/siteAddress';
+import { draftPath, followName, sitePath } from '@/lib/siteAddress';
 
 describe('a site\'s public path', () => {
   it('uses the address, or the name made safe for a link when there is none', () => {
@@ -6,6 +6,10 @@ describe('a site\'s public path', () => {
     expect(sitePath('ann', { name: 'Cuts & Co / 2' })).toBe('/u/ann/Cuts%20%26%20Co%20%2F%202');
     expect(sitePath('ann', { name: 'Fade Room', subdomain: 'fade-room' }, 'about us')).toBe('/u/ann/fade-room/about%20us');
   });
+});
+
+it('keeps a draft at an address of its own', () => {
+  expect(draftPath('ann', { name: 'Fade Room', subdomain: 'fade-room' }, 'about us')).toBe('/draft/ann/fade-room/about%20us');
 });
 
 describe('the address suggested while someone types a site name', () => {

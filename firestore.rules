@@ -44,9 +44,11 @@ service cloud.firestore {
 
       match /sites/{siteId} {
         allow read: if isUser(uid) || isAdmin();
-        // Addresses are handed out by the server, which checks nobody has them.
+        // Addresses are handed out by the server, which checks nobody has them. It also
+        // publishes, because visitors get a copy of the pages, kept in `live`.
         allow update: if isUser(uid) && !changed().hasAny([
-          'id', 'userId', 'subdomain', 'customDomain', 'isMainSite', 'createdAt'
+          'id', 'userId', 'subdomain', 'customDomain', 'isMainSite', 'createdAt',
+          'isPublished', 'publishedAt', 'liveAt', 'livePages'
         ]);
 
         match /{part}/{id} {

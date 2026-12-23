@@ -5,13 +5,16 @@ import { autosaver } from '@/lib/autosave';
 import { record, startHistory } from '@/lib/editHistory';
 import { cannotSave, editorPage, unknownBlocks } from '@/lib/editorPage';
 import { pageKey } from '@/lib/pageList';
+import { hasChanges } from '@/lib/publishing';
+import { publishSite } from '@/lib/siteRequests';
 
 const cannotOpen = (page, why) => `${page?.name ? `“${page.name}”` : 'The page'} couldn’t be opened. ${why}`;
 const refusal = (why) => Object.assign(new Error(why), { refusal: true });
 
 // The pages of a site and the one on screen: opening it, and keeping it saved.
-// `edited` has to be called whenever something on the page changes.
-export default function useOpenPage({ uid, siteId, query, actions }) {
+// `edited` has to be called whenever something on the page changes. `onPublished` hears
+// what changed about the site when visitors are given a new copy.
+export default function useOpenPage({ uid, siteId, site, onPublished, query, actions }) {
   const [pages, setPages] = useState([]);
   const [shown, setShown] = useState(null); // { id, text, turn }
   const [opening, setOpening] = useState(true);
@@ -21,16 +24,27 @@ export default function useOpenPage({ uid, siteId, query, actions }) {
   const turn = useRef(0);
   const noting = useRef(null);
   const editor = useRef({});
-  editor.current = { query, actions, pages };
+  editor.current = { query, actions, pages, site, onPublished };
+
+  // Whether there is anything visitors haven't been given yet.
+  const [changed, setChanged] = useState(false);
+  const changes = useRef(0);
+  const touch = useCallback(() => {
+    changes.current += 1;
+    setChanged(true);
+  }, []);
 
   const saver = useMemo(() => autosaver({
     read: () => {
       const page = editor.current.query.serialize();
       return page.includes('"ROOT"') ? page : null;
     },
-    save: (id, page) => updatePage(uid, siteId, id, { content: JSON.parse(page), lastModified: new Date() }),
+    save: async (id, page) => {
+      await updatePage(uid, siteId, id, { content: JSON.parse(page), lastModified: new Date() });
+      touch();
+    },
     show: (state, why) => setSave({ state, why: why && cannotSave(why), at: new Date() })
-  }), [uid, siteId]);
+  }), [uid, siteId, touch]);
 
   // The page being left stays open, and is saved, until the next one is ready.
   const open = useCallback(async (id, among = editor.current.pages) => {
@@ -69,8 +83,20 @@ export default function useOpenPage({ uid, siteId, query, actions }) {
   const edited = useCallback(() => {
     saver.edited();
     clearTimeout(noting.current);
-    noting.current = setTimeout(() => setHistory((before) => before && record(before, editor.current.query.serialize())), 300);
-  }, [saver]);
+    noting.current = setTimeout(() => {
+      if (saver.waiting()) touch();
+      setHistory((before) => before && record(before, editor.current.query.serialize()));
+    }, 300);
+  }, [saver, touch]);
+
+  // Gives visitors the site as it is now. False when what's on screen couldn't be saved first.
+  const publish = async () => {
+    if (!(await saver.saveNow())) return false;
+    const before = changes.current;
+    onPublished(await publishSite(siteId));
+    if (changes.current === before) setChanged(false);
+    return true;
+  };
 
   const start = useCallback(async () => {
     setOpening(true);
@@ -78,6 +104,14 @@ export default function useOpenPage({ uid, siteId, query, actions }) {
     try {
       let all = await getSitePages(uid, siteId);
       if (!all.length) all = [await createPage(uid, siteId, { name: 'Home', slug: 'home', isHome: true, content: editorPage() })];
+      // A site published before visitors had a copy of their own gets one first, so that
+      // nothing done here shows until it is published.
+      let { site: now } = editor.current;
+      if (now.isPublished && !now.liveAt) {
+        now = { ...now, ...(await publishSite(siteId)) };
+        editor.current.onPublished(now);
+      }
+      setChanged(hasChanges(now, all));
       setPages(all);
       await open((all.find((page) => pageKey(page) === 'home') || all[0]).id, all);
     } catch (error) {
@@ -106,16 +140,19 @@ export default function useOpenPage({ uid, siteId, query, actions }) {
     const made = await createPage(uid, siteId, { ...page, content: editorPage() });
     const all = [...pages, made];
     setPages(all);
+    touch();
     await open(made.id, all);
   };
 
   const rename = async (id, name) => {
     await updatePage(uid, siteId, id, { name });
+    touch();
     setPages((before) => before.map((page) => (page.id === id ? { ...page, name } : page)));
   };
 
   const remove = async (id) => {
     await deletePage(uid, siteId, id);
+    touch();
     const rest = pages.filter((page) => page.id !== id);
     setPages(rest);
     if (id !== shown?.id) return;
@@ -125,7 +162,7 @@ export default function useOpenPage({ uid, siteId, query, actions }) {
   };
 
   return {
-    pages, shown, opening, problem, save, history,
+    pages, shown, opening, problem, save, history, changed, publish,
     page: pages.find((page) => page.id === shown?.id),
     dismissProblem: () => setProblem(null),
     open, add, rename, remove, edited, saveNow: saver.saveNow

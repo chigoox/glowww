@@ -5,7 +5,7 @@ import { Modal, Form, Input, Button, message, Divider, Typography, Space, Tag, A
 import PaymentProvidersSettings from '@/app/dashboard/Admin/Componets/Sections/PaymentProvidersSettings';
 import { CopyOutlined, GlobalOutlined, EditOutlined, LinkOutlined, SettingOutlined, CheckOutlined, StopOutlined, EyeOutlined, ExclamationCircleOutlined, InfoCircleOutlined, CloudUploadOutlined, LinkOutlined as LinkIcon, TagsOutlined, CodeOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { updateSite } from '../../../lib/sites';
-import { moveSite } from '../../../lib/siteRequests';
+import { moveSite, publishSite, unpublishSite } from '../../../lib/siteRequests';
 import { sitePath } from '@/lib/siteAddress';
 
 const { Text, Title } = Typography;
@@ -138,8 +138,6 @@ const SiteSettingsModal = ({
       const updatedData = {
         name: values.name.trim(),
         description: values.description?.trim() || '',
-        isPublished: published,
-        publishedAt: published && !site.isPublished ? new Date() : site.publishedAt,
         // SEO
         seoTitle: values.seoTitle?.trim() || values.name.trim(),
         seoDescription: values.seoDescription?.trim() || values.description?.trim() || '',
@@ -335,13 +333,10 @@ const SiteSettingsModal = ({
                 try {
                   setPublishing(true);
                   const next = !published;
-                  await updateSite(user.uid, site.id, {
-                    isPublished: next,
-                    publishedAt: next && !site.isPublished ? new Date() : site.publishedAt,
-                  });
+                  const now = await (next ? publishSite : unpublishSite)(site.id);
                   setPublished(next);
                   message.success(next ? 'Site published' : 'Site unpublished');
-                  if (onSiteUpdated) onSiteUpdated({ ...site, isPublished: next, publishedAt: next ? new Date() : site.publishedAt });
+                  if (onSiteUpdated) onSiteUpdated({ ...site, ...now, publishedAt: next ? new Date() : null });
                 } catch (e) {
                   message.error(e.message || 'Failed to update publish state');
                 } finally {

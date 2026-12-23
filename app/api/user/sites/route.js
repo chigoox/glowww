@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readJson, refused, requireSelfOrAdmin, requireUser } from '@/lib/routeGuard';
+import { forOwner, requireSelfOrAdmin } from '@/lib/routeGuard';
 import { createSite, deleteSite, moveSite } from '@/lib/siteRecords';
 import { db, collection, getDocs } from '@/lib/serverFirestore';
 
@@ -69,17 +69,6 @@ async function getUserSites(userId) {
     return [];
   }
 }
-
-// Runs `work` for whoever is signed in, and turns a refusal into an answer.
-const forOwner = (work) => async (request) => {
-  const { user, response } = await requireUser(request);
-  if (response) return response;
-  try {
-    return NextResponse.json({ ok: true, ...await work(user.uid, await readJson(request)) });
-  } catch (error) {
-    return refused(error);
-  }
-};
 
 export const POST = forOwner(async (uid, body) => ({ site: await createSite(uid, body) }));
 export const PATCH = forOwner(async (uid, body) => ({ subdomain: await moveSite(uid, body.siteId, body.subdomain) }));
