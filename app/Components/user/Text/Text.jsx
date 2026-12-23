@@ -10,247 +10,12 @@ import PortalControls from "../support/PortalControls";
 import { useUserProps } from '../../utils/userprops/useUserProps';
 import BindSelector from '../support/BindSelector';
 import TypeHere from './TypeHere';
-import { positionalStyles, sizeStyles, normalizeUnit, shouldSkipPositionReset } from '../../utils/style/positioning';
-import { useTurned } from '../usePanelLook';
+import { shouldSkipPositionReset } from '../../utils/style/positioning';
+import { NEW_TEXT, WORDS_BOX, headingOf, letterLook, linesOf, startsAs, textAttributes, textLook, wordsIn } from './textLook';
 
-export const Text = ({
-  // Content
-  text = "Edit this text",
-  
-  // Layout & Position
-  width = "16rem",
-  height = "auto",
-  minWidth,
-  maxWidth,
-  minHeight,
-  maxHeight,
-  display = "block",
-  position = "relative",
-  top,
-  right,
-  bottom,
-  left,
-  zIndex = 1,
-  visibility = "visible",
-  float = "none",
-  clear = "none",
-  boxSizing = "content-box",
-  
-  // Overflow & Scroll
-  overflow = "visible",
-  overflowX = "visible",
-  overflowY = "visible",
-  resize = "none",
-  scrollBehavior = "auto",
-  
-  // Spacing
-  margin = "5px 0",
-  marginTop,
-  marginRight,
-  marginBottom,
-  marginLeft,
-  marginX,
-  marginY,
-  padding = "10px",
-  paddingTop,
-  paddingRight,
-  paddingBottom,
-  paddingLeft,
-  paddingX,
-  paddingY,
-  // Border defaults and individual sides
-  border = "none",
-  borderColor,
-  borderWidth,
-  borderStyle = "solid",
-  borderTopWidth,
-  borderRightWidth,
-  borderBottomWidth,
-  borderLeftWidth,
-  borderTopStyle,
-  borderRightStyle,
-  borderBottomStyle,
-  borderLeftStyle,
-  borderTopColor,
-  borderRightColor,
-  borderBottomColor,
-  borderLeftColor,
-  borderCollapse = "separate",
-  borderSpacing = "0",
-  
-  // Border Radius
-  borderRadius = 0,
-  borderTopLeftRadius,
-  borderTopRightRadius,
-  borderBottomLeftRadius,
-  borderBottomRightRadius,
-  
-  // Typography
-  fontFamily = "Arial",
-  fontSize = 16,
-  fontWeight = "400",
-  fontStyle = "normal",
-  fontVariant = "normal",
-  fontStretch = "normal",
-  lineHeight = 1.4,
-  letterSpacing = 0,
-  wordSpacing = 0,
-  textAlign = "left",
-  textDecoration = "none",
-  textTransform = "none",
-  textIndent = 0,
-  textShadow = "",
-  // Glyph stroke (text border)
-  textStrokeEnabled = false,
-  textStrokeWidth = 0,
-  textStrokeColor = '#000000',
-  verticalAlign = "baseline",
-  whiteSpace = "normal",
-  wordBreak = "normal",
-  wordWrap = "normal",
-  
-  // Colors & Backgrounds
-  color = "#000000",
-  backgroundColor = "transparent",
-  background,
-  backgroundImage = "",
-  backgroundSize = "auto",
-  backgroundRepeat = "repeat",
-  backgroundPosition = "0% 0%",
-  backgroundAttachment = "scroll",
-  backgroundClip = "border-box",
-  backgroundOrigin = "padding-box",
-  
-  // Flexbox Container Properties
-  flexDirection = "row",
-  flexWrap = "nowrap",
-  alignItems = "stretch",
-  alignContent = "stretch",
-  justifyContent = "flex-start",
-  gap = 0,
-  rowGap = 0,
-  columnGap = 0,
-  
-  // Flexbox Item Properties
-  flex,
-  flexGrow,
-  flexShrink,
-  flexBasis,
-  alignSelf,
-  order,
-  
-  // CSS Grid Container Properties
-  gridTemplateColumns,
-  gridTemplateRows,
-  gridTemplateAreas,
-  gridAutoFlow = "row",
-  gridAutoColumns,
-  gridAutoRows,
-  justifyItems = "stretch",
-  placeItems,
-  placeContent,
-  
-  // CSS Grid Item Properties
-  gridColumn,
-  gridRow,
-  gridColumnStart,
-  gridColumnEnd,
-  gridRowStart,
-  gridRowEnd,
-  gridArea,
-  justifySelf,
-  placeSelf,
-  
-  // List Properties
-  listStyleType = "disc",
-  listStylePosition = "outside",
-  listStyleImage = "none",
-  
-  // Table Properties
-  tableLayout = "auto",
-  captionSide = "top",
-  emptyCells = "show",
-  
-  // Transform & Animation
-  transform = "none",
-  transformOrigin = "50% 50%",
-  transition = "",
-  animation = "",
-  
-  // Effects & Filters
-  opacity = 1,
-  filter = "",
-  backdropFilter = "",
-  boxShadow = "none",
-  clipPath = "",
-  mask = "",
-  mixBlendMode = "normal",
-  backgroundBlendMode = "normal",
-  
-  // Interaction
-  cursor = "auto",
-  pointerEvents = "auto",
-  userSelect = "auto",
-  touchAction = "auto",
-  
-  // Content & Generated Content
-  content = "",
-  quotes = "",
-  counterReset = "",
-  counterIncrement = "",
-  
-  // Object Fitting
-  objectFit = "fill",
-  objectPosition = "50% 50%",
-  
-  // Scroll Properties
-  scrollSnapType = "none",
-  scrollSnapAlign = "none",
-  
-  // Basic HTML Properties
-  src,
-  alt,
-  href,
-  placeholder,
-  title,
-  id,
-  className = "",
-  target,
-  rel,
-  type,
-  value,
-  name,
-  
-  // Boolean Attributes
-  disabled = false,
-  required = false,
-  readonly = false,
-  multiple = false,
-  checked = false,
-  selected = false,
-  hidden = false,
-  contentEditable = false,
-  draggable = false,
-  spellCheck = true,
-  translate = true,
-  
-  // Other Attributes
-  tabIndex = 0,
-  heading,
-  accessKey = "",
-  dir = "auto",
-  lang = "",
-  role = "",
-  ariaLabel = "",
-  ariaDescribedBy = "",
-  ariaLabelledBy = "",
-  
-  // Data Attributes
-  dataAttributes = {},
-  // Binding (optional)
-  textBindingPath = '',
-  textBindingScope = 'local'
-}) => {
+export const Text = (given) => {
+  const props = startsAs(given);
+  const { text, minWidth, minHeight, fontFamily, fontSize, fontWeight, fontStyle, textShadow, textStrokeEnabled, textStrokeWidth, textStrokeColor, color, className, boxShadow, textBindingPath, textBindingScope } = props;
   const { id: nodeId, connectors: { connect, drag }, actions: { setProp }, selected: isSelected, parent, userPropsWatcherSnapshot } = useNode((node) => ({
     id: node.id,
     selected: node.events.selected,
@@ -635,111 +400,16 @@ export const Text = ({
     };
   }, [isEditing]);
 
-  // Handle data attributes
-  const dataAttrs = {};
-  Object.entries(dataAttributes).forEach(([key, value]) => {
-    dataAttrs[`data-${key}`] = value;
-  });
-
-  // Build computed styles
-  const turned = useTurned();
-  const computedStyles = {
-    ...sizeStyles({ width, height, minWidth, minHeight, maxWidth, maxHeight }),
-    display,
-    ...positionalStyles({ position, top, right, bottom, left }),
-    zIndex,
-    visibility,
-    float,
-    clear,
-    boxSizing,
-    overflow, overflowX, overflowY, resize, scrollBehavior,
-    margin: (marginTop || marginRight || marginBottom || marginLeft || marginX || marginY) ? `${normalizeUnit(marginTop,'marginTop')||0} ${normalizeUnit(marginRight,'marginRight')||0} ${normalizeUnit(marginBottom,'marginBottom')||0} ${normalizeUnit(marginLeft,'marginLeft')||0}` : normalizeUnit(margin,'margin'),
-    padding: (paddingTop || paddingRight || paddingBottom || paddingLeft || paddingX || paddingY) ? `${normalizeUnit(paddingTop,'paddingTop')||0} ${normalizeUnit(paddingRight,'paddingRight')||0} ${normalizeUnit(paddingBottom,'paddingBottom')||0} ${normalizeUnit(paddingLeft,'paddingLeft')||0}` : normalizeUnit(padding,'padding'),
-    // borders simplified remain as existing code below (unchanged) ...
-    borderWidth: (borderTopWidth!==undefined||borderRightWidth!==undefined||borderBottomWidth!==undefined||borderLeftWidth!==undefined) ? `${normalizeUnit(borderTopWidth||borderWidth,'borderWidth')} ${normalizeUnit(borderRightWidth||borderWidth,'borderWidth')} ${normalizeUnit(borderBottomWidth||borderWidth,'borderWidth')} ${normalizeUnit(borderLeftWidth||borderWidth,'borderWidth')}` : normalizeUnit(borderWidth,'borderWidth'),
-    borderStyle: (borderTopStyle||borderRightStyle||borderBottomStyle||borderLeftStyle) ? `${borderTopStyle||borderStyle} ${borderRightStyle||borderStyle} ${borderBottomStyle||borderStyle} ${borderLeftStyle||borderStyle}` : borderStyle,
-    borderColor: (borderTopColor||borderRightColor||borderBottomColor||borderLeftColor) ? `${borderTopColor||borderColor} ${borderRightColor||borderColor} ${borderBottomColor||borderColor} ${borderLeftColor||borderColor}` : borderColor,
-    border: border !== 'none' ? border : undefined,
-    borderCollapse,
-    borderSpacing,
-    borderRadius: (borderTopLeftRadius!==undefined||borderTopRightRadius!==undefined||borderBottomLeftRadius!==undefined||borderBottomRightRadius!==undefined) ? `${normalizeUnit(borderTopLeftRadius||borderRadius,'borderRadius')} ${normalizeUnit(borderTopRightRadius||borderRadius,'borderRadius')} ${normalizeUnit(borderBottomRightRadius||borderRadius,'borderRadius')} ${normalizeUnit(borderBottomLeftRadius||borderRadius,'borderRadius')}` : normalizeUnit(borderRadius,'borderRadius'),
-    fontVariant, fontStretch, lineHeight,
-    letterSpacing: normalizeUnit(letterSpacing,'letterSpacing'),
-    wordSpacing: normalizeUnit(wordSpacing,'wordSpacing'),
-    textAlign, textDecoration, textTransform, textIndent: normalizeUnit(textIndent,'textIndent'), verticalAlign, whiteSpace, wordBreak, wordWrap,
-    backgroundColor: backgroundColor !== 'transparent' ? backgroundColor : (background ? background : undefined),
-    backgroundImage: backgroundImage || undefined,
-    backgroundSize, backgroundRepeat, backgroundPosition, backgroundAttachment, backgroundClip, backgroundOrigin,
-    flexDirection, flexWrap, alignItems, justifyContent, alignContent,
-    gap: normalizeUnit(gap,'gap'), rowGap: normalizeUnit(rowGap,'rowGap'), columnGap: normalizeUnit(columnGap,'columnGap'),
-    flex, flexGrow, flexShrink, flexBasis: normalizeUnit(flexBasis,'flexBasis'), alignSelf, order,
-    gridTemplateColumns, gridTemplateRows, gridTemplateAreas, gridAutoFlow, gridAutoColumns, gridAutoRows, justifyItems, placeItems, placeContent,
-    gridColumn, gridRow, gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd, gridArea, justifySelf, placeSelf,
-    listStyleType, listStylePosition, listStyleImage: listStyleImage !== 'none' ? listStyleImage : undefined,
-    tableLayout, captionSide, emptyCells,
-    transform: transform !== 'none' ? transform : undefined,
-    transformOrigin,
-    transition: transition || undefined,
-    animation: animation || undefined,
-    opacity,
-    filter: filter || undefined,
-    backdropFilter: backdropFilter || undefined,
-    boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-    clipPath: clipPath || undefined,
-    mask: mask || undefined,
-    mixBlendMode,
-    backgroundBlendMode,
-    cursor, pointerEvents, userSelect, touchAction,
-    content: content || undefined, quotes: quotes || undefined, counterReset: counterReset || undefined, counterIncrement: counterIncrement || undefined,
-    objectFit, objectPosition,
-    scrollSnapType, scrollSnapAlign
-  };
-
-  // Remove undefined values
-  Object.keys(computedStyles).forEach(key => {
-    if (computedStyles[key] === undefined) {
-      delete computedStyles[key];
-    }
-  });
-
-  // Styles to apply specifically to the inner text element so toolbar won't inherit them
-  const contentStyles = {
-    fontFamily,
-    fontSize: normalizeUnit(fontSize, 'fontSize'),
-    fontWeight,
-    fontStyle,
-    color,
-    textShadow: textShadow || undefined,
-    WebkitTextStroke: textStrokeEnabled ? `${textStrokeWidth}px ${textStrokeColor}` : undefined
-  };
-
-  const Tag = [1, 2, 3].includes(Number(heading)) ? `h${heading}` : 'div';
-  const Words = Tag === 'div' ? 'p' : 'span'; // A heading can't hold a paragraph.
+  const letters = letterLook(props);
+  const Tag = headingOf(props);
+  const Words = wordsIn(Tag);
 
   return (
     <Tag
       className={`${isSelected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected(nodeId) ? 'ring-2 ring-purple-500 multi-selected-element' : ''} ${className || ''}`}
       ref={wrapperRef}
-      style={{
-        ...computedStyles,
-        ...turned,
-        // removed forced position override; keep cursor logic only
-        cursor: isEditing ? 'text' : 'default'
-      }}
-      id={id}
-      title={title}
-      role={role}
-      aria-label={ariaLabel}
-      aria-describedby={ariaDescribedBy}
-      aria-labelledby={ariaLabelledBy}
-      tabIndex={hideEditorUI ? tabIndex || undefined : tabIndex}
-      accessKey={accessKey}
-      draggable={false}
-      spellCheck={spellCheck}
-      translate={translate ? 'yes' : 'no'}
-      dir={dir}
-      lang={lang}
-      hidden={hidden}
+      style={{ ...textLook(props), ...(isEditing && { cursor: 'text' }) }}
+      {...textAttributes(props, hideEditorUI)}
       onDoubleClick={hideEditorUI ? undefined : startTyping}
       onClick={(e) => {
         if (!hideEditorUI) {
@@ -763,13 +433,6 @@ export const Text = ({
       }}
       onMouseLeave={hideEditorUI ? undefined : () => setIsHovered(false)}
       onContextMenu={hideEditorUI ? undefined : handleContextMenu}
-      {...dataAttrs}
-      {...(disabled && { disabled: true })}
-      {...(required && { required: true })}
-      {...(readonly && { readonly: true })}
-      {...(multiple && { multiple: true })}
-      {...(checked && { checked: true })}
-      {...(selected && { selected: true })}
     >
       {/* Portal controls rendered outside this container to avoid overflow clipping (hide in preview mode) */}
       {isSelected && !isEditing && !hideEditorUI && (
@@ -784,7 +447,7 @@ export const Text = ({
           updateBoxPosition={updateBoxPosition}
 
           onEditClick={startTyping}
-          targetRef={textRef}
+          targetRef={wrapperRef}
           editorActions={editorActions}
           craftQuery={query}
           minWidth={safeMinWidth}
@@ -800,29 +463,16 @@ export const Text = ({
           {isEditing ? (
         <Words
           ref={textRef}
-          style={{
-            display: 'block',
-            width: '100%',
-            minHeight: '1em',
-            outline: '2px dashed var(--accent-color)',
-            outlineOffset: 4,
-            borderRadius: '4px'
-          }}
+          style={{ ...WORDS_BOX, outline: '2px dashed var(--accent-color)', outlineOffset: 4, borderRadius: '4px' }}
         >
           <TypeHere
             box={contentRef} text={text} onType={handleType} onDone={() => setIsEditing(false)} onBlur={handleBlur}
-            style={{ ...contentStyles, display: 'block', minHeight: '1em', outline: 'none', whiteSpace: 'pre-wrap' }}
+            style={{ ...letters, display: 'block', minHeight: '1em', outline: 'none', whiteSpace: 'pre-wrap' }}
           />
         </Words>
       ) : (
-  <Words
-          style={{
-            display: 'block',
-            width: '100%',
-            minHeight: '1em'
-          }}
-        >
-          <span ref={contentRef} style={String(text).includes('\n') ? { ...contentStyles, whiteSpace: 'pre-line' } : contentStyles}>{text}</span>
+        <Words style={WORDS_BOX}>
+          <span ref={contentRef} style={{ ...letters, ...linesOf(text) }}>{text}</span>
         </Words>
       )}
       {/* Enhanced editing controls */}
@@ -1213,37 +863,7 @@ export const Text = ({
 // Define all supported props for the Text component
 Text.craft = {
   displayName: 'Text',
-  props: {
-    text: 'Edit this text',
-    width: '16rem',
-    height: 'auto',
-    display: 'block',
-    position: 'relative',
-    // removed default top/left so undefined distinguishes untouched
-    zIndex: 1,
-    visibility: 'visible',
-    float: 'none',
-    clear: 'none',
-    boxSizing: 'content-box',
-    overflow: 'visible', overflowX: 'visible', overflowY: 'visible', resize: 'none', scrollBehavior: 'auto',
-    margin: '5px 0', padding: '10px',
-    border: 'none', borderWidth: 0, borderStyle: 'solid', borderColor: '#000000', borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, borderLeftWidth: 0,
-    borderTopStyle: 'solid', borderRightStyle: 'solid', borderBottomStyle: 'solid', borderLeftStyle: 'solid',
-    borderTopColor: '#000000', borderRightColor: '#000000', borderBottomColor: '#000000', borderLeftColor: '#000000',
-    borderCollapse: 'separate', borderSpacing: '0', borderRadius: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
-    fontFamily: 'Arial', fontSize: 16, fontWeight: '400', fontStyle: 'normal', fontVariant: 'normal', fontStretch: 'normal', lineHeight: 1.4,
-    letterSpacing: 0, wordSpacing: 0, textAlign: 'left', textDecoration: 'none', textTransform: 'none', textIndent: 0, textShadow: '', textShadowColor: '#000000', textShadowOffsetX: 0, textShadowOffsetY: 0,
-    textStrokeEnabled: false, textStrokeWidth: 0, textStrokeColor: '#000000', boxShadowColor: '#000000', boxShadowOffsetX: 0, boxShadowOffsetY: 0,
-    verticalAlign: 'baseline', whiteSpace: 'normal', wordBreak: 'normal', wordWrap: 'normal', color: '#000000', backgroundColor: 'transparent', background: '', backgroundImage: '', backgroundSize: 'auto', backgroundRepeat: 'repeat', backgroundPosition: '0% 0%', backgroundAttachment: 'scroll', backgroundClip: 'border-box', backgroundOrigin: 'padding-box',
-    flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'stretch', alignContent: 'stretch', justifyContent: 'flex-start', gap: 0, rowGap: 0, columnGap: 0,
-    flex: '', flexGrow: 0, flexShrink: 1, flexBasis: 'auto', alignSelf: 'auto', order: 0,
-    gridTemplateColumns: '', gridTemplateRows: '', gridTemplateAreas: '', gridAutoFlow: 'row', gridAutoColumns: '', gridAutoRows: '', justifyItems: 'stretch', placeItems: 'auto', placeContent: 'auto',
-    gridColumn: '', gridRow: '', gridColumnStart: '', gridColumnEnd: '', gridRowStart: '', gridRowEnd: '', gridArea: '', justifySelf: 'auto', placeSelf: 'auto',
-    listStyleType: 'disc', listStylePosition: 'outside', listStyleImage: 'none', tableLayout: 'auto', captionSide: 'top', emptyCells: 'show',
-    transform: 'none', transformOrigin: '50% 50%', transition: '', animation: '', opacity: 1, filter: '', backdropFilter: '', boxShadow: 'none', clipPath: '', mask: '', mixBlendMode: 'normal', backgroundBlendMode: 'normal',
-    cursor: 'auto', pointerEvents: 'auto', userSelect: 'auto', touchAction: 'auto', content: '', quotes: '', counterReset: '', counterIncrement: '', objectFit: 'fill', objectPosition: '50% 50%', scrollSnapType: 'none', scrollSnapAlign: 'none',
-    src: '', alt: '', href: '', placeholder: '', title: '', id: '', className: '', target: '', rel: '', type: '', value: '', name: '', disabled: false, required: false, readonly: false, multiple: false, checked: false, selected: false, hidden: false, contentEditable: false, draggable: false, spellCheck: true, translate: true, tabIndex: 0, heading: '', accessKey: '', dir: 'auto', lang: '', role: '', ariaLabel: '', ariaDescribedBy: '', ariaLabelledBy: '', dataAttributes: {}, textBindingPath: '', textBindingScope: 'local'
-  },
+  props: NEW_TEXT,
   rules: {
     canDrag: () => true,
     canDrop: () => true, 

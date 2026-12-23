@@ -13,56 +13,13 @@ import ResizeHandles from "../support/ResizeHandles";
 import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import SnapPositionHandle from "../../editor/SnapPositionHandle";
 import PortalControls from "../support/PortalControls";
-import usePanelLook from '../usePanelLook';
+import { NEW_PARAGRAPH, paragraphLook, startsAs, writingLook } from './paragraphLook';
 
 // Only fetched when someone starts writing, so visitors never download it.
 const RichEditor = dynamic(() => import('../../ui/RichEditor'), { ssr: false, loading: () => <Skeleton active /> });
 
-export const Paragraph = ({
-  // Content
-  content = "<p>Click to edit this paragraph. You can add <strong>bold</strong>, <em>italic</em>, links, lists, and more!</p>",
-  
-  // Layout & Position
-  width = "32rem",
-  height = "auto",
-  minWidth,
-  maxWidth,
-  minHeight  = '5rem',
-  maxHeight,
-  display = "block",
-  position = "relative",
-  top,
-  right,
-  bottom,
-  left,
-  zIndex = 1,
-  
-  // Spacing
-  margin = "10px 0",
-  padding = "15px",
-  
-  // Border
-  borderWidth = 0,
-  borderStyle = "solid",
-  borderColor = "#e0e0e0",
-  borderRadius = 4,
-  
-  // Background
-  backgroundColor = "transparent",
-  
-  // Effects
-  boxShadow = "none",
-  opacity = 1,
-  filter = "none",
-  
-  // Editor Settings
-  editorHeight = 300,
-  
-  // HTML Attributes
-  className = "",
-  id,
-  title,
-}) => {
+export const Paragraph = (given) => {
+  const { content, minWidth, minHeight, editorHeight, className, id, title } = startsAs(given);
   const { id: nodeId, connectors: { connect, drag }, actions: { setProp }, selected: isSelected, parent } = useNode((node) => ({
     id: node.id,
     selected: node.events.selected,
@@ -194,33 +151,6 @@ export const Paragraph = ({
   };
 
   // Build computed styles
-  const computedStyles = {
-    width: processValue(width, 'width'),
-    height: processValue(height, 'height'),
-    minWidth: processValue(minWidth, 'minWidth'),
-    maxWidth: processValue(maxWidth, 'maxWidth'),
-    minHeight: processValue(minHeight, 'minHeight'),
-    maxHeight: processValue(maxHeight, 'maxHeight'),
-    display,
-    position,
-    top: processValue(top, 'top'),
-    right: processValue(right, 'right'),
-    bottom: processValue(bottom, 'bottom'),
-    left: processValue(left, 'left'),
-    zIndex,
-    margin: processValue(margin, 'margin'),
-    padding: processValue(padding, 'padding'),
-    borderWidth: processValue(borderWidth, 'borderWidth'),
-    borderStyle,
-    borderColor,
-    borderRadius: processValue(borderRadius, 'borderRadius'),
-    backgroundColor,
-    boxShadow: boxShadow !== "none" ? boxShadow : undefined,
-    opacity,
-    filter: filter !== "none" ? filter : undefined,
-  };
-
-  const look = usePanelLook(computedStyles);
 
   const handleEditClick = () => {
     setCurrentContent(content);
@@ -241,13 +171,9 @@ export const Paragraph = ({
           snapConnect(el);
         }
       }}
-      style={{
-        position: 'relative',
-        cursor: isEditing ? 'text' : 'default',
-        ...look
-      }}
-      id={id}
-      title={title}
+      style={{ ...paragraphLook(given), ...(isEditing && { cursor: 'text' }) }}
+      id={id || undefined}
+      title={title || undefined}
       onMouseEnter={hideEditorUI ? undefined : () => {
         setIsHovered(true);
         updateBoxPosition();
@@ -304,11 +230,7 @@ export const Paragraph = ({
         // Display content when not editing - allow clicks to pass through for selection
         <div
           dangerouslySetInnerHTML={{ __html: content }}
-          style={{
-            minHeight: '20px',
-            cursor: 'default',
-            pointerEvents: 'none' // Allow clicks to pass through to parent for selection
-          }}
+          style={writingLook(hideEditorUI)}
         />
       )}
       
@@ -330,35 +252,7 @@ export const Paragraph = ({
 // Craft configuration
 Paragraph.craft = {
   displayName: "Paragraph",
-  props: {
-    content: "<p>Click to edit this paragraph. You can add <strong>bold</strong>, <em>italic</em>, links, lists, and more!</p>",
-    width: "32rem",
-    height: "auto",
-    minWidth: "",
-    maxWidth: "",
-    minHeight: "10rem",
-    maxHeight: "",
-    display: "block",
-    position: "relative",
-    top: "",
-    right: "",
-    bottom: "",
-    left: "",
-    zIndex: 1,
-    margin: "10px 0",
-    padding: "15px",
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderColor: "#e0e0e0",
-    borderRadius: 4,
-    backgroundColor: "transparent",
-    boxShadow: "none",
-    opacity: 1,
-    editorHeight: 300,
-    className: "",
-    id: "",
-    title: "",
-  },
+  props: NEW_PARAGRAPH,
   rules: {
     canDrag: () => true,
     canDrop: () => true,

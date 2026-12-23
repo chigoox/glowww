@@ -3,6 +3,27 @@
 import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { snapGridSystem } from '../../utils/grid/SnapGridSystem';
+import { meant, pulled, sizeToKeep } from '@/lib/resizing';
+
+const HELD = ['width', 'height', 'left', 'top', 'boxSizing'];
+
+const boxOf = (element) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { left, top, width, height };
+};
+// What a share of the width is a share of: for a placed block the box inside its parent's border,
+// for the rest the space inside the padding as well.
+const paddingBox = (parent) => {
+  const element = parent || document.documentElement;
+  const { left, top } = element.getBoundingClientRect();
+  return { left: left + element.clientLeft, top: top + element.clientTop, width: element.clientWidth, height: element.clientHeight };
+};
+const contentBox = (parent) => {
+  const box = paddingBox(parent);
+  const looks = window.getComputedStyle(parent);
+  const gaps = (a, b) => parseFloat(looks[a]) + parseFloat(looks[b]);
+  return { ...box, width: box.width - gaps('paddingLeft', 'paddingRight'), height: Math.max(box.height - gaps('paddingTop', 'paddingBottom'), 1) };
+};
 
 // Utility to get unified coordinates for mouse/touch events
 const getEventCoordinates = (e) => {
@@ -53,7 +74,6 @@ const createUnifiedResizeHandler = (handler) => {
  *  - craftQuery: Craft query object (query from useEditor())
  *  - minWidth: number (default 50)
  *  - minHeight: number (default 20)
- *  - maintainAspect: boolean (optional) preserve aspect ratio when resizing diagonally
  *  - onResize: (dimensions) => void callback during resize (internal logic only)
  *  - onResizeEnd: (finalDimensions) => void after mouseup (internal logic only)
  */
@@ -75,392 +95,99 @@ export const ResizeHandles = ({
   craftQuery,
   minWidth = 50,
   minHeight = 20,
-  maintainAspect = false,
   onResize,
   onResizeEnd,
 }) => {
   if (typeof window === 'undefined') return null; // SSR guard
   if (!boxPosition) return null;
 
-  // Internal resize starter replicating Box.jsx logic
-  const internalResizeStart = useCallback((e, direction) => {
-    if (!enableInternalResize || !nodeId || !targetRef?.current || !editorActions || !craftQuery) {
-      // Fallback to legacy external handler
+  const startResize = useCallback((e, direction) => {
+    const block = targetRef?.current;
+    if (!enableInternalResize || !nodeId || !block || !editorActions || !craftQuery) {
       onResizeStart?.(e, direction);
       return;
     }
     e.stopPropagation();
     e.preventDefault();
 
-    const coords = getEventCoordinates(e);
-    const startX = coords.clientX;
-    const startY = coords.clientY;
-    const rect = targetRef.current.getBoundingClientRect();
-    const startWidth = rect.width;
-    const startHeight = rect.height;
-    let startLeft = rect.left;
-    let startTop = rect.top;
-    const parentEl = targetRef.current.offsetParent;
-    if (parentEl) {
-      const parentRect = parentEl.getBoundingClientRect();
-      startLeft = rect.left - parentRect.left;
-      startTop = rect.top - parentRect.top;
+    const { clientX: startX, clientY: startY } = getEventCoordinates(e);
+    const from = boxOf(block);
+    const least = { width: minWidth, height: minHeight };
+    const looks = window.getComputedStyle(block);
+    const placed = looks.position === 'absolute' || looks.position === 'fixed';
+    const parent = placed ? paddingBox(block.offsetParent) : contentBox(block.parentElement);
+    const inside = looks.boxSizing === 'content-box' ? block.offsetHeight - parseFloat(looks.height) : 0;
+    // While the handle is held only the picture on screen changes. The page itself changes once, on release.
+    const was = Object.fromEntries(HELD.map((name) => [name, block.style[name]]));
+    let edge = '';
+
+    const canvas = document.querySelector('[data-editor="true"]');
+    if (canvas) {
+      const { left, top } = canvas.getBoundingClientRect();
+      Object.entries(craftQuery.getNodes()).forEach(([id, node]) => {
+        if (id === nodeId || !node.dom) return;
+        const other = node.dom.getBoundingClientRect();
+        snapGridSystem.registerElement(id, node.dom, { x: other.left - left, y: other.top - top, width: other.width, height: other.height });
+      });
     }
 
-    // Register elements for snapping
-    const nodes = craftQuery.getNodes();
-    Object.entries(nodes).forEach(([id, node]) => {
-      if (id !== nodeId && node.dom) {
-        const elementRect = node.dom.getBoundingClientRect();
-        const editorRoot = document.querySelector('[data-editor="true"]');
-        if (editorRoot) {
-          const editorRect = editorRoot.getBoundingClientRect();
-          const registrationBounds = {
-            x: elementRect.left - editorRect.left,
-            y: elementRect.top - editorRect.top,
-            width: elementRect.width,
-            height: elementRect.height,
-          };
-          snapGridSystem.registerElement(id, node.dom, registrationBounds);
-        }
-      }
-    });
-
-    const aspectRatio = startWidth / startHeight;
-
-    // Track whether the pointer actually moved enough to consider this a resize
-    let hasMoved = false;
-    const MOVEMENT_THRESHOLD = 5; // Increase threshold to prevent accidental resizes
-
-    // Track initial positions to detect meaningful movement
-    let hasSignificantMovement = false;
-
-    // Only freeze visual size during drag if we detect actual movement first
-    // This prevents any visual changes for pure clicks
-    let hasSetInlineStyles = false;
-
-    const handleMouseMove = (moveEvent) => {
-      const coords = getEventCoordinates(moveEvent);
-      const deltaX = coords.clientX - startX;
-      const deltaY = coords.clientY - startY;
-
-      // Track movement early to determine if this should be treated as a resize
-      if (!hasMoved && (Math.abs(deltaX) > 1 || Math.abs(deltaY) > 1)) {
-        hasMoved = true;
-      }
-
-      // Track significant movement separately for more robust detection
-      if (!hasSignificantMovement && (Math.abs(deltaX) > MOVEMENT_THRESHOLD || Math.abs(deltaY) > MOVEMENT_THRESHOLD)) {
-        hasSignificantMovement = true;
-        
-        // Only now set inline styles to freeze size during drag
-        if (!hasSetInlineStyles) {
-          try {
-            targetRef.current.style.width = `${startWidth}px`;
-            targetRef.current.style.height = `${startHeight}px`;
-            hasSetInlineStyles = true;
-          } catch (_) {}
-        }
-      }
-
-      // If no significant movement, just return early - don't calculate any dimensions
-      if (!hasSignificantMovement) {
-        return;
-      }
-
-      let newWidth = startWidth;
-      let newHeight = startHeight;
-      let newLeft = startLeft;
-      let newTop = startTop;
-
-      switch (direction) {
-        case 'se':
-          newWidth = startWidth + deltaX;
-          newHeight = startHeight + deltaY;
-          break;
-        case 'sw':
-          newWidth = startWidth - deltaX;
-          newHeight = startHeight + deltaY;
-          newLeft = startLeft + deltaX;
-          break;
-        case 'ne':
-          newWidth = startWidth + deltaX;
-          newHeight = startHeight - deltaY;
-          newTop = startTop + deltaY;
-          break;
-        case 'nw':
-          newWidth = startWidth - deltaX;
-          newHeight = startHeight - deltaY;
-          newLeft = startLeft + deltaX;
-          newTop = startTop + deltaY;
-          break;
-        case 'e':
-          newWidth = startWidth + deltaX;
-          break;
-        case 'w':
-          newWidth = startWidth - deltaX;
-          newLeft = startLeft + deltaX;
-          break;
-        case 's':
-          newHeight = startHeight + deltaY;
-          break;
-        case 'n':
-          newHeight = startHeight - deltaY;
-          newTop = startTop + deltaY;
-          break;
-      }
-
-      // Enforce min constraints without moving box further once min reached (freeze leading edge)
-      if (direction.includes('w')) {
-        const attemptWidth = newWidth;
-        if (attemptWidth < minWidth) {
-          // Keep right edge fixed: shift left so width = min while right edge stays where it was at min threshold
-          newWidth = minWidth;
-          newLeft = startLeft + (startWidth - minWidth);
-        }
-      }
-      if (direction.includes('n')) {
-        const attemptHeight = newHeight;
-        if (attemptHeight < minHeight) {
-          newHeight = minHeight;
-          newTop = startTop + (startHeight - minHeight);
-        }
-      }
-
-      if (maintainAspect && direction.length === 2) {
-        // Diagonal resize preserving aspect
-        const ratioBasedHeight = newWidth / aspectRatio;
-        const ratioBasedWidth = newHeight * aspectRatio;
-        if (Math.abs(ratioBasedHeight - newHeight) < Math.abs(ratioBasedWidth - newWidth)) {
-          newHeight = ratioBasedHeight;
-        } else {
-          newWidth = ratioBasedWidth;
-        }
-      }
-
-      newWidth = Math.max(newWidth, minWidth);
-      newHeight = Math.max(newHeight, minHeight);
-
-      const currentRect = targetRef.current.getBoundingClientRect();
-      const editorRoot = document.querySelector('[data-editor="true"]');
-      if (editorRoot) {
-        const editorRect = editorRoot.getBoundingClientRect();
-        let intendedBounds = {
-          left: currentRect.left - editorRect.left,
-          top: currentRect.top - editorRect.top,
-          width: newWidth,
-          height: newHeight
-        };
-        if (direction.includes('w')) {
-          const widthDelta = newWidth - currentRect.width;
-            intendedBounds.left = (currentRect.left - editorRect.left) - widthDelta;
-        }
-        if (direction.includes('n')) {
-          const heightDelta = newHeight - currentRect.height;
-          intendedBounds.top = (currentRect.top - editorRect.top) - heightDelta;
-        }
-        intendedBounds.right = intendedBounds.left + intendedBounds.width;
-        intendedBounds.bottom = intendedBounds.top + intendedBounds.height;
-        intendedBounds.centerX = intendedBounds.left + intendedBounds.width / 2;
-        intendedBounds.centerY = intendedBounds.top + intendedBounds.height / 2;
-
-        const snapResult = snapGridSystem.getResizeSnapPosition(
-          nodeId,
-          direction,
-          intendedBounds,
-          newWidth,
-          newHeight
-        );
-        if (snapResult.snapped) {
-          newWidth = snapResult.bounds.width;
-          newHeight = snapResult.bounds.height;
-          if (direction.includes('w') && typeof snapResult.bounds.left === 'number') {
-            newLeft = snapResult.bounds.left;
-          }
-          if (direction.includes('n') && typeof snapResult.bounds.top === 'number') {
-            newTop = snapResult.bounds.top;
-          }
-        }
-      }
-
-      // Only commit intermediate prop updates for significant movements
-      editorActions.history.throttle(500).setProp(nodeId, (props) => {
-        props.width = Math.round(newWidth);
-        props.height = Math.round(newHeight);
-        if (direction.includes('w')) props.left = Math.round(newLeft);
-        if (direction.includes('n')) props.top = Math.round(newTop);
-        if ((direction.includes('w') || direction.includes('n')) && props.position !== 'absolute') {
-          props.position = 'absolute';
-        }
-      });
-
-      // Call onResize for preview/visual updates
-      onResize?.({ width: newWidth, height: newHeight, left: newLeft, top: newTop, direction });
+    const snapped = (now) => {
+      if (!canvas) return now;
+      const page = canvas.getBoundingClientRect();
+      const left = now.left - page.left;
+      const top = now.top - page.top;
+      const bounds = { left, top, width: now.width, height: now.height, right: left + now.width, bottom: top + now.height, centerX: left + now.width / 2, centerY: top + now.height / 2 };
+      const { snapped: caught, bounds: to } = snapGridSystem.getResizeSnapPosition(nodeId, edge, bounds, now.width, now.height);
+      if (!caught) return now;
+      const x = (to.width - from.width) * (edge.includes('w') ? -1 : 1);
+      const y = (to.height - from.height) * (edge.includes('n') ? -1 : 1);
+      return pulled({ edge, from, x, y, least });
     };
 
-    const handleMouseUp = () => {
-      snapGridSystem.clearSnapIndicators();
-      setTimeout(() => snapGridSystem.cleanupTrackedElements(), 100);
-      
-      // Restore touch actions after drag ends
+    const move = (moveEvent) => {
+      const at = getEventCoordinates(moveEvent);
+      const by = { x: at.clientX - startX, y: at.clientY - startY };
+      edge = meant({ edge: direction, ...by });
+      Object.assign(block.style, was);
+      if (!edge) return;
+      if (moveEvent.cancelable) moveEvent.preventDefault();
+
+      const now = snapped(pulled({ edge, from, ...by, least }));
+      block.style.boxSizing = 'border-box';
+      if (/[ew]/.test(edge)) block.style.width = `${now.width}px`;
+      if (/[ns]/.test(edge)) block.style.height = `${now.height}px`;
+      if (placed && edge.includes('w')) block.style.left = `${now.left - parent.left}px`;
+      if (placed && edge.includes('n')) block.style.top = `${now.top - parent.top}px`;
+      onResize?.({ ...now, direction: edge });
+    };
+
+    const letGo = () => {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', letGo);
+      document.removeEventListener('touchmove', move);
+      document.removeEventListener('touchend', letGo);
+      document.removeEventListener('touchcancel', letGo);
       document.body.style.touchAction = '';
       document.body.style.overscrollBehavior = '';
-      
-      // Use cleanup function if available, otherwise fallback to individual removes
-      if (handleMouseUp.cleanup) {
-        handleMouseUp.cleanup();
-      } else {
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-        document.removeEventListener('touchmove', handleMouseMove);
-        document.removeEventListener('touchend', handleMouseUp);
+      snapGridSystem.clearSnapIndicators();
+      setTimeout(() => snapGridSystem.cleanupTrackedElements(), 100);
+
+      const now = boxOf(block);
+      Object.assign(block.style, was);
+      if (edge) {
+        const { height } = craftQuery.node(nodeId).get().data.props;
+        const kept = sizeToKeep({ edge, now, parent, placed, inside, height });
+        editorActions.setProp(nodeId, (props) => { Object.assign(props, kept); });
       }
-      
-      if (targetRef?.current) {
-        const finalRect = targetRef.current.getBoundingClientRect();
-        
-        // If no significant movement occurred, completely abort any changes
-        if (!hasMoved || !hasSignificantMovement) {
-          // Only clear inline styles if we actually set them
-          if (hasSetInlineStyles) {
-            try { 
-              targetRef.current.style.width = ''; 
-              targetRef.current.style.height = ''; 
-            } catch (_) {}
-          }
-          
-          // Log the abort for debugging
-          if (process.env.NODE_ENV !== 'production') {
-            console.debug('[ResizeHandles] Resize aborted - no significant movement:', {
-              nodeId,
-              hasMoved,
-              hasSignificantMovement,
-              hasSetInlineStyles,
-              finalWidth: finalRect.width,
-              finalHeight: finalRect.height
-            });
-          }
-          
-          // Call onResizeEnd but with no changes indicated
-          onResizeEnd?.({ 
-            width: finalRect.width, 
-            height: finalRect.height, 
-            aborted: true // Flag to indicate this was aborted
-          });
-          
-          // Early return - no prop changes should be made
-          return;
-        }
-
-        // Log successful resize for debugging
-        if (process.env.NODE_ENV !== 'production') {
-          console.debug('[ResizeHandles] Resize completed:', {
-            nodeId,
-            startWidth,
-            startHeight,
-            finalWidth: finalRect.width,
-            finalHeight: finalRect.height
-          });
-        }
-
-        // NEW: Convert resized dimensions (and position if changed) to percentages
-        try {
-          // Prefer immediate parent element for relative % so layout containers without explicit positioning still work
-          const parentEl = targetRef.current.offsetParent || targetRef.current.parentElement;
-          if (parentEl) {
-            const parentRect = parentEl.getBoundingClientRect();
-            const parentWidth = parentRect.width || 0;
-            const parentHeight = parentRect.height || 0;
-            if (parentWidth > 0 && parentHeight > 0) {
-              const pct = (v) => (v / 1); // placeholder for clarity – we inline below
-              const widthPct = (finalRect.width / parentWidth) * 100;
-              const heightPct = (finalRect.height / parentHeight) * 100;
-              // Compute left/top relative to parent even if only width/height changed;
-              // keeps element responsive when container changes size later.
-              const relLeft = finalRect.left - parentRect.left;
-              const relTop = finalRect.top - parentRect.top;
-              const leftPct = (relLeft / parentWidth) * 100;
-              const topPct = (relTop / parentHeight) * 100;
-
-              editorActions.setProp(nodeId, (p) => {
-                p.width = parseFloat(widthPct.toFixed(4)) + '%';
-                p.height = parseFloat(heightPct.toFixed(4)) + '%';
-                // Only set left/top if element is absolutely positioned OR we modified leading edges
-                if (p.position === 'absolute' || p.left !== undefined || p.top !== undefined) {
-                  // Preserve existing pixel intent if user never moved it (rare), else convert.
-                  p.left = parseFloat(leftPct.toFixed(4)) + '%';
-                  p.top = parseFloat(topPct.toFixed(4)) + '%';
-                  if (p.position !== 'absolute') p.position = 'absolute';
-                }
-                if (process.env.NODE_ENV !== 'production') {
-                  console.debug('[ResizeHandles] Converted to % on mouseup:', {
-                    nodeId,
-                    width: p.width,
-                    height: p.height,
-                    left: p.left,
-                    top: p.top
-                  });
-                }
-              });
-
-              // Clear inline sizes we set during dragging so CSS rules can re-apply
-              try { targetRef.current.style.width = ''; targetRef.current.style.height = ''; } catch (_) {}
-
-              // Fallback: next frame verify conversion; if still numeric convert again
-              requestAnimationFrame(() => {
-                try {
-                  const nodeWrapper = craftQuery?.node(nodeId);
-                  const props = nodeWrapper?.get?.().data?.props || {};
-                  const isPercent = (val) => typeof val === 'string' && val.trim().endsWith('%');
-                  if (!isPercent(props.width) || !isPercent(props.height)) {
-                    editorActions.setProp(nodeId, (p) => {
-                      p.width = parseFloat(widthPct.toFixed(4)) + '%';
-                      p.height = parseFloat(heightPct.toFixed(4)) + '%';
-                      if (p.position === 'absolute' || p.left !== undefined || p.top !== undefined) {
-                        p.left = parseFloat(leftPct.toFixed(4)) + '%';
-                        p.top = parseFloat(topPct.toFixed(4)) + '%';
-                        if (p.position !== 'absolute') p.position = 'absolute';
-                      }
-                    });
-                    if (process.env.NODE_ENV !== 'production') {
-                      console.debug('[ResizeHandles] Post-frame enforced % conversion:', {
-                        nodeId,
-                        width: widthPct,
-                        height: heightPct
-                      });
-                    }
-                  }
-                } catch (e) {
-                  console.warn('[ResizeHandles] Post-frame conversion check failed', e);
-                }
-              });
-            }
-          }
-        } catch (err) {
-          // Swallow errors – fallback to previous pixel values already applied during drag
-          console.warn('Resize percentage conversion failed:', err);
-        }
-        onResizeEnd?.({ width: finalRect.width, height: finalRect.height });
-      }
+      onResizeEnd?.({ width: now.width, height: now.height, aborted: !edge });
     };
 
-    // Add both mouse and touch event listeners
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    document.addEventListener('touchmove', handleMouseMove, { passive: false });
-    document.addEventListener('touchend', handleMouseUp);
-    
-    // Clean up function
-    const cleanup = () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.removeEventListener('touchmove', handleMouseMove);
-      document.removeEventListener('touchend', handleMouseUp);
-    };
-    
-    // Store cleanup for use in handleMouseUp
-    handleMouseUp.cleanup = cleanup;
-  }, [enableInternalResize, nodeId, targetRef, editorActions, craftQuery, minWidth, minHeight, maintainAspect, onResize, onResizeEnd]);
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', letGo);
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('touchend', letGo);
+    document.addEventListener('touchcancel', letGo);
+  }, [enableInternalResize, nodeId, targetRef, editorActions, craftQuery, minWidth, minHeight, onResizeStart, onResize, onResizeEnd]);
 
   // Check if mobile device for larger handles
   const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
@@ -489,32 +216,32 @@ export const ResizeHandles = ({
           {/* NW */}
           <div
             style={cornerStyle(boxPosition.top, boxPosition.left, mobileCornerSize, accentColor, 'nw')}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'nw'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'nw'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'nw'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'nw'))}
             title="Resize"
             data-direction="nw"
           />
           {/* NE */}
             <div
               style={cornerStyle(boxPosition.top, boxPosition.left + boxPosition.width, mobileCornerSize, accentColor, 'ne')}
-              onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'ne'))}
-              onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'ne'))}
+              onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'ne'))}
+              onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'ne'))}
               title="Resize"
               data-direction="ne"
             />
           {/* SW */}
           <div
             style={cornerStyle(boxPosition.top + boxPosition.height, boxPosition.left, mobileCornerSize, accentColor, 'sw')}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'sw'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'sw'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'sw'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'sw'))}
             title="Resize"
             data-direction="sw"
           />
           {/* SE */}
           <div
             style={cornerStyle(boxPosition.top + boxPosition.height, boxPosition.left + boxPosition.width, mobileCornerSize, accentColor, 'se')}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'se'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'se'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'se'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'se'))}
             title="Resize"
             data-direction="se"
           />
@@ -534,8 +261,8 @@ export const ResizeHandles = ({
               cursor: 'n-resize',
               accentColor,
             })}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'n'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'n'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'n'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'n'))}
             title="Resize height"
             data-direction="n"
           />
@@ -549,8 +276,8 @@ export const ResizeHandles = ({
               cursor: 's-resize',
               accentColor,
             })}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 's'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 's'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 's'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 's'))}
             title="Resize height"
             data-direction="s"
           />
@@ -564,8 +291,8 @@ export const ResizeHandles = ({
               cursor: 'w-resize',
               accentColor,
             })}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'w'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'w'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'w'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'w'))}
             title="Resize width"
             data-direction="w"
           />
@@ -579,8 +306,8 @@ export const ResizeHandles = ({
               cursor: 'e-resize',
               accentColor,
             })}
-            onMouseDown={createUnifiedResizeHandler((e) => internalResizeStart(e, 'e'))}
-            onTouchStart={createUnifiedResizeHandler((e) => internalResizeStart(e, 'e'))}
+            onMouseDown={createUnifiedResizeHandler((e) => startResize(e, 'e'))}
+            onTouchStart={createUnifiedResizeHandler((e) => startResize(e, 'e'))}
             title="Resize width"
             data-direction="e"
           />

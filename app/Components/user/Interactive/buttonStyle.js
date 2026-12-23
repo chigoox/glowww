@@ -34,3 +34,48 @@ export function buttonStyle(given) {
   for (const name of PLAIN) if (p[name] !== undefined && p[name] !== '') style[name] = p[name];
   return { ...style, ...sidesOf({ ...p, ...edge(p) }), ...turned(p) };
 }
+
+// What every new button is saved with.
+export const NEW_BUTTON = {
+  // Content & Text
+  text: "Click Me",
+  // Visual styling
+  buttonType: "primary",
+  size: "medium",
+  ...startsAs,
+  // Interaction
+  disabled: false,
+  // Link behavior
+  href: "",
+  target: "_blank",
+  rel: "noopener noreferrer",
+  // Accessibility
+  title: "",
+  className: "",
+  id: "",
+  role: "button",
+  ariaLabel: "",
+  tabIndex: 0,
+  // Action system
+  actionType: "none",
+  targetNodeId: "",
+  scrollOffset: 0,
+  animationType: "fadeIn",
+  scriptComponentId: "",
+  confirmDialog: false,
+  confirmMessage: "Are you sure?",
+  // Icon system
+  showIcon: false,
+  iconName: "HomeOutlined",
+  iconPosition: "before",
+  // Controls system
+  controls: [],
+  // Script system
+  customScript: "",
+  // Navigation system
+  navigationType: "none",
+  navigationUrl: "",
+  navigationPage: "",
+  scrollTarget: "",
+  openInNewTab: false
+};

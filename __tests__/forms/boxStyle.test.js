@@ -1,11 +1,7 @@
-import { boxStyle, filledIn } from '@/app/Components/user/form/boxStyle';
+import { filledIn } from '@/lib/blockStyle';
+import { NEW_FORM, boxStyle } from '@/app/Components/user/form/boxStyle';
 
-jest.mock('@/lib/firebase', () => ({ __esModule: true, auth: {}, db: {}, storage: {} }));
-jest.mock('@/lib/auth', () => ({ __esModule: true }));
-jest.mock('next/navigation', () => ({ __esModule: true, usePathname: () => '/', useRouter: () => ({}), useParams: () => ({}), useSearchParams: () => new URLSearchParams() }));
-const { Form } = require('@/app/Components/user/Advanced/Form');
-
-const styled = (given) => boxStyle(filledIn(Form.craft.props, given), Form.craft.props);
+const styled = (given) => boxStyle(filledIn(NEW_FORM, given), NEW_FORM);
 
 test('a form stays where it was dropped', () => {
   expect(styled({ position: 'absolute', left: 40, top: 900 })).toMatchObject({ position: 'absolute', left: 40, top: 900 });

@@ -323,15 +323,6 @@ class SnapGridSystem {
       };
     }
 
-    const now = Date.now();
-    if (now - this.lastUpdateTime < this.updateThrottle) {
-      return this.lastSnapResult || { 
-        bounds: { ...currentBounds, width: newWidth, height: newHeight }, 
-        snapped: false 
-      };
-    }
-    this.lastUpdateTime = now;
-
     // Clear previous snap indicators
     this.clearSnapIndicators();
 

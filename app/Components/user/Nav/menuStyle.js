@@ -80,3 +80,41 @@ export function phoneRules(p, name) {
   ].filter(Boolean).join('');
   return rules && `@media (max-width:${width}px){${rules}}`;
 }
+
+// What every new menu is saved with.
+export const NEW_MENU = {
+  width: '100%', height: 'auto', minHeight: 60, position: 'sticky', top: 0, zIndex: 1000,
+  backgroundColor: '#ffffff', borderBottom: '1px solid #e0e0e0', border: '', borderRadius: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+  layout: {
+    padding: { top: 12, right: 24, bottom: 12, left: 24 }, margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    gap: 16, containerMaxWidth: 900
+  },
+  isSafeArea: false, orientation: 'horizontal', scrollBehavior: 'normal',
+
+  navMode: 'top-level', customSelectedPages: [], maxMenuDepth: 2, showHomePage: true, navItemsPosition: 'left',
+  navItemStyles: {
+    fontFamily: 'Arial, sans-serif', fontSize: 16, fontWeight: '500', color: '#333333', activeColor: '#1890ff', activeBgColor: 'rgba(24, 144, 255, 0.1)',
+    hoverBgColor: 'rgba(0,0,0,0.05)', activeFontWeight: '600', padding: '8px 16px', margin: '0 4px', borderRadius: 6, textShadow: ''
+  },
+  dropdownStyles: {
+    backgroundColor: '#ffffff', border: '1px solid #e0e0e0', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', padding: '8px', minWidth: '200px',
+    itemColor: '#333333', itemHoverColor: '#1890ff', itemHoverBgColor: 'rgba(24, 144, 255, 0.1)', itemPadding: '8px 12px', itemBorderRadius: 4,
+    itemFontSize: 14, itemFontWeight: 'normal'
+  },
+
+  logoPosition: 'left',
+  logo: { type: 'text', content: '', size: 24, fontFamily: 'Arial, sans-serif', fontWeight: '700', color: '#333333', borderRadius: 0 },
+  ctaButton: { show: false, text: 'Book now', action: '' },
+
+  mobileBreakpoint: 768, showMobileMenu: true, mobileMenuPosition: 'right', hideLogoOnMobile: false, hideCtaOnMobile: false, mobileLogoScale: 100,
+
+  cart: {
+    enabled: true,
+    trigger: { placement: 'navbar', icon: 'shopping-cart', showBadge: true, badgeMode: 'count', iconSize: 20 },
+    drawer: { side: 'right', widthDesktop: 420, openOnAdd: true },
+    content: { title: 'Your cart', emptyTitle: 'Your cart is empty', emptySubtitle: 'Keep exploring to find something you love.', showPromo: true, showNotes: false, crossSell: true },
+    style: { bg: '#ffffff', text: '#222', border: '#f0f0f0', radius: '16px', thumbShape: 'rounded', shadow: 'lg' },
+    behavior: { mobileSticky: true }
+  },
+  className: '', id: ''
+};

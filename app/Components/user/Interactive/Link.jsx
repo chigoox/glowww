@@ -23,12 +23,13 @@ import {
   Slider,
   InputNumber
 } from 'antd';
-import { EditOutlined, LinkOutlined } from '@ant-design/icons';
+import { EditOutlined } from '@ant-design/icons';
 import EditorDialog from '../../editor/EditorDialog';
 import LinkField from '../../editor/LinkField';
 import PortalControls from "../support/PortalControls";
 import TypeHere from '../Text/TypeHere';
-import usePanelLook from '../usePanelLook';
+import LinkWords from './LinkWords';
+import { NEW_LINK, linkAttributes, linkLook, startsAs } from './linkLook';
 
 // Link Settings Modal Component
 const LinkSettingsModal = ({ 
@@ -344,91 +345,9 @@ const LinkSettingsModal = ({
 
 
 
-export const Link = ({
-  // Link Content
-  text = "Click here",
-  href = "https://example.com",
-  
-  // Link Behavior
-  target = "_blank",
-  rel = "noopener noreferrer",
-  download,
-  
-  // Layout & Dimensions
-  width = "16rem",
-  height = "auto",
-  minWidth,
-  maxWidth,
-  minHeight,
-  maxHeight,
-  display = "inline-block",
-  
-  // Positioning
-  position = "relative",
-  top,
-  left,
-  right,
-  bottom,
-  zIndex = 1,
-  
-  // Spacing
-  margin = "0",
-  padding = "4px 8px",
-  
-  // Typography
-  fontFamily = "Arial",
-  fontSize = 14,
-  fontWeight = "400",
-  fontStyle = "normal",
-  lineHeight = 1.4,
-  letterSpacing = 0,
-  textAlign = "left",
-  textDecoration = "underline",
-  textTransform = "none",
-  
-  // Colors
-  color = "#1890ff",
-  colorHover = "#40a9ff",
-  colorVisited = "#722ed1",
-  colorActive = "#096dd9",
-  
-  // Background
-  backgroundColor = "transparent",
-  background,
-  backgroundHover = "rgba(24, 144, 255, 0.1)",
-  
-  // Border
-  border = "none",
-  borderRadius = 4,
-  borderWidth = 0,
-  borderStyle = "solid",
-  borderColor = "transparent",
-  
-  // Visual Effects
-  boxShadow = "none",
-  opacity = 1,
-  transform = "none",
-  transition = "all 0.3s ease",
-  
-  // HTML Attributes
-  title,
-  id,
-  className = "",
-  name,
-  
-  // Accessibility
-  role = "link",
-  ariaLabel,
-  ariaDescribedBy,
-  tabIndex = 0,
-  
-  // Link States
-  underlineStyle = "solid", // solid, dotted, dashed, wavy
-  showIcon = true,
-  iconPosition = "after", // before, after
-  
-  children,
-}) => {
+export const Link = (given) => {
+  const props = startsAs(given);
+  const { text, minWidth, minHeight, className } = props;
   /*
    * 🎯 MULTI-SELECTION FEATURES:
    * - Ctrl+Click: Add/remove from multi-selection
@@ -455,7 +374,8 @@ export const Link = ({
   const { hideEditorUI, isPreviewMode } = useEditorDisplay();
   
   // Multi-selection hook
-  const { isSelected: isMultiSelected, toggleSelection } = useMultiSelect();
+  const { isSelected: isPicked, addToSelection, removeFromSelection } = useMultiSelect();
+  const isMultiSelected = isPicked(nodeId);
 
   // Use snap functionality
   const { connectors: { connect: snapConnect, drag: snapDrag } } = useCraftSnap(nodeId);
@@ -546,7 +466,7 @@ export const Link = ({
     // Ensure hideEditorUI is defined before proceeding
     if (hideEditorUI === undefined) return;
     
-    if (!hideEditorUI && (isHovered || isMultiSelected)) {
+    if (!hideEditorUI && (isHovered || selected || isMultiSelected)) {
       // Defer position update to avoid render cycle issues
       const timer = setTimeout(() => updateLinkPosition(), 0);
       
@@ -563,41 +483,7 @@ export const Link = ({
         window.removeEventListener('resize', handleResize);
       };
     }
-  }, [hideEditorUI, isHovered, isMultiSelected, updateLinkPosition]);
-
-  // Handle drag start for position changes
-  const handleDragStart = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const currentTop = parseInt(top) || 0;
-    const currentLeft = parseInt(left) || 0;
-    
-    setIsDragging(true);
-
-    const handleMouseMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const deltaY = moveEvent.clientY - startY;
-      
-      // Update position using Craft.js setProp
-      setProp(props => {
-        props.position = 'absolute';
-        props.left = currentLeft + deltaX;
-        props.top = currentTop + deltaY;
-      });
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-  };
+  }, [hideEditorUI, isHovered, selected, isMultiSelected, updateLinkPosition]);
 
   // Handle resize start
   const handleResizeStart = (e, direction) => {
@@ -796,8 +682,7 @@ export const Link = ({
   };
 
   const { pages, base } = usePages();
-  const goesTo = siteLink(href, { base, pages });
-  const inside = goesTo.startsWith('/') || goesTo.startsWith('#');
+  const attributes = linkAttributes(props, { base, pages });
 
   // Handle link click. On a live page the browser follows the link by itself.
   const handleClick = (e) => {
@@ -805,189 +690,26 @@ export const Link = ({
     e.preventDefault();
     if (!isEditing && (e.ctrlKey || e.metaKey)) {
       e.stopPropagation();
-      toggleSelection(nodeId);
+      (isMultiSelected ? removeFromSelection : addToSelection)(nodeId);
     }
   };
 
-  // Helper function to process values
-  const processValue = (value, property) => {
-    if (typeof value === 'number' && !['opacity', 'zIndex'].includes(property)) {
-      return `${value}px`;
-    }
-    return value;
+  // Shown while editing only.
+  const ring = selected ? '#1890ff' : isMultiSelected ? '#722ed1' : null;
+  const look = {
+    ...linkLook(given),
+    ...(isEditing && { cursor: 'text' }),
+    ...(ring && !hideEditorUI && { outline: `2px solid ${ring}`, outlineOffset: '2px' })
   };
 
-  // Get link icon
-  const getLinkIcon = () => {
-    if (!showIcon) return null;
-    
-    // Determine if link is external or internal
-    // External: starts with http/https or //
-    // Internal: starts with / but not with //
-    const isExternal = /^https?:/i.test(goesTo);
-    const isInternal = inside;
-    
-    if (isExternal) {
-      // External link - custom SVG icon with link color
-      return (
-        <svg 
-          width="0.8em" 
-          height="0.8em" 
-          viewBox="0 0 24 24" 
-          fill="none" 
-          stroke="currentColor" 
-          strokeWidth="2"
-          style={{ 
-            marginLeft: iconPosition === 'after' ? '4px' : '0',
-            marginRight: iconPosition === 'before' ? '4px' : '0',
-            color: isHovered ? colorHover : color,
-          }}
-          aria-hidden="true"
-        >
-          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-          <polyline points="15,3 21,3 21,9"></polyline>
-          <line x1="10" y1="14" x2="21" y2="3"></line>
-        </svg>
-      );
-    } else if (isInternal) {
-      // Internal page link - different icon
-      return (
-        <svg 
-          width="0.8em" 
-          height="0.8em" 
-          viewBox="0 0 24 24" 
-          fill="none" 
-          stroke="currentColor" 
-          strokeWidth="2"
-          style={{ 
-            marginLeft: iconPosition === 'after' ? '4px' : '0',
-            marginRight: iconPosition === 'before' ? '4px' : '0',
-            color: isHovered ? colorHover : color,
-          }}
-          aria-hidden="true"
-        >
-          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-        </svg>
-      );
-    }
-    
-    // Default link icon
-    return (
-      <LinkOutlined 
-        style={{ 
-          fontSize: '0.8em', 
-          marginLeft: iconPosition === 'after' ? '4px' : '0',
-          marginRight: iconPosition === 'before' ? '4px' : '0',
-          color: isHovered ? colorHover : color,
-        }} 
-      />
-    );
-  };
-
-  const computedStyles = {
-    // Layout & Dimensions
-    width: processValue(width, 'width'),
-    height: processValue(height, 'height'),
-    minWidth: minWidth && processValue(minWidth, 'minWidth'),
-    maxWidth: maxWidth && processValue(maxWidth, 'maxWidth'),
-    minHeight: minHeight && processValue(minHeight, 'minHeight'),
-    maxHeight: maxHeight && processValue(maxHeight, 'maxHeight'),
-    display,
-    
-    // Positioning
-    position,
-    top: top !== undefined ? processValue(top, 'top') : undefined,
-    left: left !== undefined ? processValue(left, 'left') : undefined,
-    right: right !== undefined ? processValue(right, 'right') : undefined,
-    bottom: bottom !== undefined ? processValue(bottom, 'bottom') : undefined,
-    zIndex,
-    
-    // Spacing
-    margin: processValue(margin, 'margin'),
-    padding: processValue(padding, 'padding'),
-    
-    // Typography
-    fontFamily,
-    fontSize: processValue(fontSize, 'fontSize'),
-    fontWeight,
-    fontStyle,
-    lineHeight,
-    letterSpacing: processValue(letterSpacing, 'letterSpacing'),
-    textAlign,
-    textDecoration: textDecoration === 'none' ? 'none' : `${textDecoration} ${underlineStyle}`,
-    textTransform,
-    
-    // Colors - dynamic based on state
-    color: isHovered ? colorHover : color,
-    
-    // Background
-    backgroundColor: isHovered ? backgroundHover : backgroundColor,
-    background,
-    
-    // Border
-    border,
-    borderRadius: processValue(borderRadius, 'borderRadius'),
-    
-    // Visual Effects
-    boxShadow: isHovered && boxShadow !== 'none' ? `${boxShadow}, 0 2px 8px rgba(0,0,0,0.15)` : boxShadow,
-    opacity,
-    transform: isHovered && transform !== 'none' ? `${transform} scale(1.02)` : transform,
-    transition,
-    
-    // Interaction
-    cursor: isEditing ? 'text' : 'pointer',
-    outline: (selected && !hideEditorUI) ? '2px solid #1890ff' : 
-             (isMultiSelected && !hideEditorUI) ? '2px solid #722ed1' : undefined,
-    outlineOffset: ((selected || isMultiSelected) && !hideEditorUI) ? '2px' : undefined,
-    
-    // Link specific
-    textDecorationColor: isHovered ? colorHover : color,
-  };
-  const look = usePanelLook(computedStyles);
-
-  // Get current props for modal
-  const currentProps = {
-    text,
-    href,
-    target,
-    rel,
-    showIcon,
-    iconPosition,
-    fontFamily,
-    fontSize,
-    fontWeight,
-    color,
-    colorHover,
-    backgroundColor,
-    backgroundHover,
-    textDecoration,
-    underlineStyle,
-    borderRadius,
-    padding,
-    boxShadow,
-    transition,
-    opacity,
-    transform,
-  };
 
   return (
     <>
       <a
-        className={`${selected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isMultiSelected && !hideEditorUI ? 'ring-2 ring-purple-500' : ''} ${className}`}
+        className={`site-link ${selected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isMultiSelected && !hideEditorUI ? 'ring-2 ring-purple-500' : ''} ${className}`}
         ref={linkRef}
         style={look}
-        href={goesTo || undefined}
-        target={inside ? undefined : target}
-        rel={inside ? undefined : rel}
-        download={download || undefined}
-        title={title || undefined}
-        id={id}
-        name={name}
-        role={role}
-        aria-label={ariaLabel || undefined}
-        aria-describedby={ariaDescribedBy}
-        tabIndex={tabIndex}
+        {...attributes}
         onClick={handleClick}
         onDoubleClick={hideEditorUI ? undefined : handleDoubleClick}
         onMouseEnter={() => setTimeout(() => setIsHovered(true), 0)}
@@ -995,21 +717,14 @@ export const Link = ({
         onContextMenu={hideEditorUI ? undefined : handleContextMenu}
         data-craft-id={nodeId}
       >
-        {/* Link content */}
-        <span style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'inherit' }}>
-          {iconPosition === 'before' && getLinkIcon()}
-          
-          {isEditing ? (
+        <LinkWords look={props} goesTo={attributes.href}>
+          {isEditing && (
             <TypeHere
               text={text} onType={(words) => setProp((props) => { props.text = words; }, 1000)} onDone={() => setIsEditing(false)} onBlur={() => setIsEditing(false)}
               style={{ minHeight: '1em', minWidth: '1ch', outline: '2px dashed var(--accent-color)', outlineOffset: 2, whiteSpace: 'pre-wrap' }}
             />
-          ) : <span style={{ minHeight: '1em' }}>{text}</span>}
-
-          {iconPosition === 'after' && getLinkIcon()}
-        </span>
-        
-        {children}
+          )}
+        </LinkWords>
       </a>
 
       {/* Link Portal Controls - show only on hover or multi-selection */}
@@ -1040,7 +755,7 @@ export const Link = ({
         <LinkSettingsModal
           onClose={() => setModalVisible(false)}
           nodeId={nodeId}
-          currentProps={currentProps}
+          currentProps={props}
         />
       )}
       
@@ -1061,64 +776,7 @@ export const Link = ({
 // CraftJS configuration
 Link.craft = {
   displayName: "Link",
-  props: {
-    text: "Click here",
-    href: "https://example.com",
-    target: "_blank",
-    rel: "noopener noreferrer",
-    download: "",
-    width: "16rem",
-    height: "auto",
-    minWidth: "",
-    maxWidth: "",
-    minHeight: "",
-    maxHeight: "",
-    display: "inline-block",
-    position: "relative",
-    top: "",
-    left: "",
-    right: "",
-    bottom: "",
-    zIndex: 1,
-    margin: "0",
-    padding: "4px 8px",
-    fontFamily: "Arial",
-    fontSize: 14,
-    fontWeight: "400",
-    fontStyle: "normal",
-    lineHeight: 1.4,
-    letterSpacing: 0,
-    textAlign: "left",
-    textDecoration: "underline",
-    textTransform: "none",
-    color: "#1890ff",
-    colorHover: "#40a9ff",
-    colorVisited: "#722ed1",
-    colorActive: "#096dd9",
-    backgroundColor: "transparent",
-    background: "",
-    backgroundHover: "rgba(24, 144, 255, 0.1)",
-    border: "none",
-    borderRadius: 4,
-    borderWidth: 0,
-    borderStyle: "solid",
-    borderColor: "transparent",
-    boxShadow: "none",
-    opacity: 1,
-    transform: "none",
-    transition: "all 0.3s ease",
-    title: "",
-    id: "",
-    className: "",
-    name: "",
-    role: "link",
-    ariaLabel: "",
-    ariaDescribedBy: "",
-    tabIndex: 0,
-    underlineStyle: "solid",
-    showIcon: true,
-    iconPosition: "after",
-  },
+  props: NEW_LINK,
   rules: {
     canDrag: () => true,
     canDrop: () => true,

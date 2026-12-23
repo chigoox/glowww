@@ -1,0 +1,6 @@
+@media (hover: hover) {
+  .site-link:hover {
+    color: var(--hover-color) !important;
+    background-color: var(--hover-background) !important;
+  }
+}

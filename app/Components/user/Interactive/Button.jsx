@@ -16,7 +16,7 @@ import { useCraftSnap } from '../../utils/craft/useCraftSnap';
 import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
 import PortalControls from "../support/PortalControls";
-import { buttonStyle, startsAs } from './buttonStyle';
+import { NEW_BUTTON, buttonStyle } from './buttonStyle';
 // Corrected relative path to userProps hook
 import { useUserProps } from '../../utils/userprops/useUserProps';
 
@@ -673,59 +673,7 @@ export const Button = ButtonSafetyWrapper;
 // Attach craft configuration to the wrapper
 Button.craft = {
   displayName: "Button",
-  props: {
-    // Content & Text
-    text: "Click Me",
-    
-    // Visual styling
-    buttonType: "primary",
-    size: "medium",
-    
-    ...startsAs,
-
-    // Interaction
-    disabled: false,
-    
-    // Link behavior
-    href: "",
-    target: "_blank",
-    rel: "noopener noreferrer",
-    
-    // Accessibility
-    title: "",
-    className: "",
-    id: "",
-    role: "button",
-    ariaLabel: "",
-    tabIndex: 0,
-    
-    // Action system
-    actionType: "none",
-    targetNodeId: "",
-    scrollOffset: 0,
-    animationType: "fadeIn",
-    scriptComponentId: "",
-    confirmDialog: false,
-    confirmMessage: "Are you sure?",
-
-    // Icon system
-    showIcon: false,
-    iconName: "HomeOutlined",
-    iconPosition: "before",
-
-    // Controls system
-    controls: [],
-    
-    // Script system
-    customScript: "",
-    
-    // Navigation system
-    navigationType: "none",
-    navigationUrl: "",
-    navigationPage: "",
-    scrollTarget: "",
-    openInNewTab: false
-  },
+  props: NEW_BUTTON,
   rules: {
     canDrag: () => true,
     canDrop: () => true,

@@ -11,57 +11,12 @@ import SnapPositionHandle from "../../editor/SnapPositionHandle";
 import { useMultiSelect } from '../../utils/context/MultiSelectContext';
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from "../support/PortalControls";
-import { positionalStyles, sizeStyles, normalizeUnit, shouldSkipPositionReset } from '../../utils/style/positioning';
-import usePanelLook from '../usePanelLook';
+import { shouldSkipPositionReset } from '../../utils/style/positioning';
+import { NEW_IMAGE, imageLook, pictureLook, startsAs } from './imageLook';
 
-const placeholderURL = 'https://images.unsplash.com/photo-1750797490751-1fc372fdcf88?q=80&w=764&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D';
-
-export const Image = ({
-  // Basic Image Properties
-  src = placeholderURL,
-  alt = "Image",
-  
-  // Layout & Dimensions
-  width = 300,
-  height = 200,
-  minWidth = 50,
-  maxWidth,
-  minHeight = 50,
-  maxHeight,
-  display = "block",
-  
-  // Positioning
-  position = "relative",
-  top,
-  right,
-  bottom,
-  left,
-  zIndex = 1,
-  
-  // Spacing
-  margin = 0,
-  padding = 0,
-  
-  // Border
-  borderWidth = 0,
-  borderStyle = "solid", 
-  borderColor = "#e0e0e0",
-  borderRadius = 4,
-  
-  // Effects
-  boxShadow = "none",
-  opacity = 1,
-  filter = "none",
-  
-  // Image Specific
-  objectFit = "cover",
-  objectPosition = "center",
-  
-  // HTML Attributes
-  className = "",
-  id,
-  title,
-}) => {
+export const Image = (given) => {
+  const props = startsAs(given);
+  const { src, alt, minWidth, minHeight, id, title, className } = props;
   const { id: nodeId, connectors: { connect, drag }, actions: { setProp }, selected: isSelected, parent } = useNode((node) => ({
     id: node.id,
     selected: node.events.selected,
@@ -242,37 +197,11 @@ export const Image = ({
   };
 
   // Build computed styles with better handling for percentage values
-  const computedStyles = {
-    ...sizeStyles({ width, height, minWidth, minHeight, maxWidth, maxHeight }),
-    display,
-    ...positionalStyles({ position, top, right, bottom, left }),
-    zIndex,
-    margin: normalizeUnit(margin,'margin'),
-    padding: normalizeUnit(padding,'padding'),
-    borderWidth: normalizeUnit(borderWidth,'borderWidth'),
-    borderStyle,
-    borderColor,
-    borderRadius: normalizeUnit(borderRadius,'borderRadius'),
-    boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
-    opacity,
-    filter: filter !== 'none' ? filter : undefined,
-    objectFit,
-    objectPosition,
-  };
-
-  const look = usePanelLook(computedStyles);
-
   return (
     <div
       className={`${isSelected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected(nodeId) ? 'ring-2 ring-purple-500 multi-selected-element' : ''} ${className || ''}`}
       ref={imageRef}
-      style={{
-        // removed hard-coded position: 'relative' so absolute from props is honored
-        cursor: 'default',
-        userSelect: 'none',
-        pointerEvents: 'auto',
-        ...look
-      }}
+      style={imageLook(given)}
       id={id}
       title={title}
       onMouseEnter={hideEditorUI ? undefined : () => {
@@ -330,21 +259,7 @@ export const Image = ({
       <img
         src={src}
         alt={alt}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit,
-          objectPosition,
-          display: 'block',
-          pointerEvents: 'none', // Allow clicks to pass through to parent for selection,
-          borderRadius: borderRadius,
-          opacity: opacity,
-
-        }}
-        onError={(e) => {
-          // Fallback to placeholder if image fails to load
-          e.target.src = placeholderURL;
-        }}
+        style={pictureLook(props)}
       />
 
       {/* Media Library Modal */}
@@ -374,31 +289,7 @@ export const Image = ({
 // CraftJS configuration
 Image.craft = {
   displayName: "Image",
-  props: {
-    src: placeholderURL,
-    alt: 'Image',
-    width: 300,
-    height: 200,
-    minWidth: 50,
-    maxWidth: 10000,
-    minHeight: 50,
-    maxHeight: 10000,
-    position: 'relative',
-    // removed default top/left to allow undefined meaningfully
-    zIndex: 1,
-    margin: 0,
-    padding: 0,
-    borderWidth: 0,
-    borderStyle: 'solid',
-    borderColor: '#e0e0e0',
-    borderRadius: 4,
-    boxShadow: 'none',
-    opacity: 1,
-    objectFit: 'cover',
-    objectPosition: 'center',
-    title: '',
-    className: ''
-  },
+  props: NEW_IMAGE,
   rules: {
     canDrag: () => true,
     canDrop: () => true,
