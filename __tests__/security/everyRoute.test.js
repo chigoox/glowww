@@ -21,7 +21,6 @@ const PUBLIC = {
   'GET public/site': 'shows a published site to visitors',
   'GET subdomain-lookup': 'finds the site for a web address',
   'GET subdomain-available': 'says whether an address is free',
-  'GET account/username': 'says whether a username is free, for the sign-up form',
   'POST account/sign-in': 'is how someone signs in',
   'POST forms': 'sends a contact form to the owner of a site',
   'POST sites/[username]/[site]/analytics/collect': 'counts a visit',

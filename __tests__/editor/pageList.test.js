@@ -23,7 +23,7 @@ describe('adding a page', () => {
   const pages = [home, about, team];
 
   it('makes the address from the name', () => {
-    expect(pageToAdd({ name: " What's new? " }, pages)).toMatchObject({ name: "What's new?", slug: 'what-s-new', path: '/what-s-new', parentKey: 'home', isHome: false });
+    expect(pageToAdd({ name: " What's new? " }, pages)).toMatchObject({ name: "What's new?", slug: 'whats-new', path: '/whats-new', parentKey: 'home', isHome: false });
   });
 
   it('puts it under another page', () => {

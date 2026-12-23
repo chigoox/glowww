@@ -5,7 +5,7 @@ jest.mock('@/lib/firebase', () => ({ auth: { currentUser: null, authStateReady: 
 jest.mock('@/lib/firestoreDebug', () => require('../support/browserFirestore'));
 jest.mock('firebase/auth', () => ({
   createUserWithEmailAndPassword: jest.fn(), signInWithEmailAndPassword: jest.fn(), signInWithPopup: jest.fn(),
-  signInWithCustomToken: jest.fn(), signOut: jest.fn(), updateProfile: jest.fn()
+  signInWithCustomToken: jest.fn(), signOut: jest.fn(), updateProfile: jest.fn(), sendPasswordResetEmail: jest.fn()
 }));
 
 const login = require('firebase/auth');
@@ -14,7 +14,7 @@ const { auth } = require('@/lib/firebase');
 const { createFakeFirestore } = require('../support/fakeFirestore');
 const { createFakeAuth } = require('../support/http');
 const { serveRoutes } = require('../support/serveRoutes');
-const { changeUsername, checkUsernameExists, createUser, signInWithEmail, signInWithGoogle, signInWithUsername } = require('@/lib/auth');
+const { changeUsername, createUser, sendResetLink, signInWithEmail, signInWithGoogle, signInWithUsername } = require('@/lib/auth');
 
 let db, removed;
 const person = (uid) => ({ uid, email: `${uid}@example.test`, getIdToken: async () => `token-${uid}`, delete: async () => { removed.push(uid); } });
@@ -30,30 +30,23 @@ beforeEach(() => {
   require('../support/browserFirestore').use(db);
   global.fetch = serveRoutes({
     '/api/account': require('@/app/api/account/route'),
-    '/api/account/username': require('@/app/api/account/username/route'),
     '/api/account/sign-in': require('@/app/api/account/sign-in/route')
   }, { 'identitytoolkit.googleapis.com': () => Response.json({ localId: 'ann' }) });
 });
 afterEach(() => { global.fetch = realFetch; });
 
+const bob = { email: 'bob@example.test', password: 'secret12', name: 'Bob Cuts' };
+
 it('signs someone up', async () => {
   login.createUserWithEmailAndPassword.mockImplementation(enters('bob'));
-  expect((await createUser('bob@example.test', 'secret1', 'BobCuts', 'Bob', '555')).uid).toBe('bob');
-  expect(db.read('users/bob')).toMatchObject({ username: 'bobcuts', fullName: 'Bob', phone: '555', subscriptionTier: 'free' });
-});
-
-it('says a username is taken before making a login', async () => {
-  login.createUserWithEmailAndPassword.mockClear();
-  await expect(createUser('bob@example.test', 'secret1', 'Ann', 'Bob')).rejects.toThrow('already exists');
-  expect(login.createUserWithEmailAndPassword).not.toHaveBeenCalled();
+  expect((await createUser(bob)).uid).toBe('bob');
+  expect(db.read('users/bob')).toMatchObject({ username: 'bob-cuts', fullName: 'Bob Cuts', subscriptionTier: 'free' });
 });
 
 it('takes the login back when the account could not be made, so the person can try again', async () => {
-  login.createUserWithEmailAndPassword.mockImplementation(async () => {
-    db.doc('users/fast').set({ username: 'bobcuts' }); // someone takes the name meanwhile
-    return enters('bob')();
-  });
-  await expect(createUser('bob@example.test', 'secret1', 'bobcuts', 'Bob')).rejects.toThrow('already exists');
+  login.createUserWithEmailAndPassword.mockImplementation(enters('bob'));
+  jest.spyOn(db, 'runTransaction').mockRejectedValueOnce(new Error('database is away'));
+  await expect(createUser(bob)).rejects.toThrow();
   expect(removed).toEqual(['bob']);
 });
 
@@ -78,10 +71,22 @@ it('signs in with a username without learning the email address', async () => {
   await expect(signInWithUsername('nobody', 'right')).rejects.toThrow('Wrong username or password');
 });
 
-it('checks and changes usernames', async () => {
-  expect(await checkUsernameExists('ANN')).toBe(true);
-  expect(await checkUsernameExists('free-name')).toBe(false);
+it('changes a username', async () => {
   auth.currentUser = person('ann');
   expect(await changeUsername('Annie')).toBe('annie');
   expect(db.read('users/ann').username).toBe('annie');
+});
+
+describe('asking for a new password', () => {
+  const refuses = (code) => async () => { throw Object.assign(new Error(code), { code: `auth/${code}` }); };
+
+  it('does not give away whether an email has an account', async () => {
+    login.sendPasswordResetEmail.mockImplementation(refuses('user-not-found'));
+    await expect(sendResetLink('nobody@example.test')).resolves.toBeUndefined();
+  });
+
+  it('says so when the email could not be sent', async () => {
+    login.sendPasswordResetEmail.mockImplementation(refuses('too-many-requests'));
+    await expect(sendResetLink('ann@example.test')).rejects.toMatchObject({ code: 'auth/too-many-requests' });
+  });
 });

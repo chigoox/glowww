@@ -58,7 +58,7 @@ function Lines({ list, name, blank, add, onChange, line }) {
 function Looks({ details, change }) {
   const picked = lookFor(details);
   return (
-    <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="sr-only">Look</legend>
       {Object.entries(LOOKS).map(([key, look]) => {
         const on = look.paint(key === picked && details.color ? details.color : look.color);

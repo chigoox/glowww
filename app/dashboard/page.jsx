@@ -156,7 +156,7 @@ export default function Dashboard() {
           : <Skeleton active paragraph={{ rows: 8 }} className="mx-auto max-w-6xl" />}
 
       <AccountPanel open={panel === 'account'} onClose={() => setPanel(null)} user={user} userData={userData} plan={plan} siteCount={sites?.length || 0} onChangePlan={() => seePlans()} />
-      <CreateSite open={panel === 'create'} template={template} onClose={() => setPanel(null)} onCreated={({ id }) => router.push(`/Editor/site?site=${id}&start=1`)} onLimit={full} />
+      <CreateSite open={panel === 'create'} template={template} called={sites?.length ? '' : userData?.fullName} onClose={() => setPanel(null)} onCreated={({ id }) => router.push(`/Editor/site?site=${id}&start=1`)} onLimit={full} />
       <PlanPicker open={panel === 'plans'} onClose={() => setPanel(null)} currentPlan={plan} reason={planReason} />
       {settingsFor && <SiteSettingsModal site={settingsFor} visible user={user} onClose={() => setSettingsFor(null)} onSiteUpdated={loadSites} />}
     </Frame>

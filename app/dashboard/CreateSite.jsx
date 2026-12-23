@@ -7,8 +7,8 @@ import { createSite } from '@/lib/siteRequests';
 const ADDRESS = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 // `template` is what the new site starts from; without one it starts empty.
-// `onLimit` runs when the server says this plan has no room for another site.
-export default function CreateSite({ open, template, onClose, onCreated, onLimit }) {
+// `called` is the name to suggest. `onLimit` runs when the server says this plan has no room for another site.
+export default function CreateSite({ open, template, called, onClose, onCreated, onLimit }) {
   const [form] = Form.useForm();
   const [creating, setCreating] = useState(false);
   const nameBefore = useRef('');
@@ -17,6 +17,14 @@ export default function CreateSite({ open, template, onClose, onCreated, onLimit
   const nameTyped = ({ target }) => {
     form.setFieldsValue({ subdomain: followName(form.getFieldValue('subdomain'), nameBefore.current, target.value) });
     nameBefore.current = target.value;
+  };
+
+  const opened = () => {
+    if (called) {
+      form.setFieldsValue({ siteName: called });
+      nameTyped({ target: { value: called } });
+    }
+    form.getFieldInstance('siteName')?.focus();
   };
 
   const create = async ({ siteName, description, subdomain }) => {
@@ -42,7 +50,7 @@ export default function CreateSite({ open, template, onClose, onCreated, onLimit
       onOk={form.submit}
       okText="Create site"
       confirmLoading={creating}
-      afterOpenChange={(shown) => shown && form.getFieldInstance('siteName')?.focus()}
+      afterOpenChange={(shown) => shown && opened()}
       afterClose={() => { form.resetFields(); nameBefore.current = ''; }}
       width={480}
     >

@@ -363,7 +363,7 @@ function SiteEditor() {
         {trouble === 'missing'
           ? <p role="alert" className="m-0 text-lg text-ink">There&rsquo;s no site here. It may have been deleted, or it belongs to a different account.</p>
           : <LoadError onRetry={load}>Your site could not be opened. Check your connection.</LoadError>}
-        <Button size="large" href="/dashboard?tab=websites">Go to your websites</Button>
+        <Button size="large" href="/dashboard?tab=sites">Go to your websites</Button>
       </div>
     );
   }

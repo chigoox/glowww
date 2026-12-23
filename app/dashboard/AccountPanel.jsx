@@ -1,9 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { Button, Drawer, Form, Input, Progress, Tabs, message } from 'antd';
-import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
+import { updateProfile } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { changeUsername, updateUserData } from '@/lib/auth';
+import { changeUsername, sendResetLink, updateUserData } from '@/lib/auth';
 import useIsMobile from '../Hooks/useIsMobile';
 
 function Profile({ user, userData, onClose }) {
@@ -34,7 +34,7 @@ function Profile({ user, userData, onClose }) {
 
   return (
     <Form layout="vertical" initialValues={before} onValuesChange={() => setChanged(true)} onFinish={save}>
-      <Form.Item label="Full name" name="fullName" rules={[{ required: true, whitespace: true, message: 'Enter your name' }]}>
+      <Form.Item label="Name" name="fullName" extra="You or your business. Shown on templates you share." rules={[{ required: true, whitespace: true, message: 'Enter your name' }]}>
         <Input autoComplete="name" />
       </Form.Item>
       <Form.Item
@@ -60,8 +60,8 @@ function Password({ email }) {
   const send = async () => {
     setSending(true);
     try {
-      await sendPasswordResetEmail(auth, email);
-      message.success('Password reset email sent! Check your inbox.');
+      await sendResetLink(email);
+      message.success('Reset link sent. Check your email.');
     } catch (error) {
       console.error(error);
       message.error('The email could not be sent. Try again in a minute.');

@@ -6,7 +6,6 @@ const firebase = require('@/lib/firebaseAdmin');
 const { createFakeFirestore } = require('../support/fakeFirestore');
 const { call, createFakeAuth } = require('../support/http');
 const account = require('@/app/api/account/route');
-const username = require('@/app/api/account/username/route');
 const signIn = require('@/app/api/account/sign-in/route');
 
 const PASSWORDS = { 'ann@example.test': ['ann', 'correct horse'] };
@@ -38,7 +37,6 @@ afterEach(() => { global.fetch = realFetch; });
 
 const open = (as, body = {}) => account.POST(call('/api/account', { method: 'POST', as, body }));
 const rename = (as, body) => account.PATCH(call('/api/account', { method: 'PATCH', as, body }));
-const isFree = (name) => username.GET(call(`/api/account/username?name=${encodeURIComponent(name)}`)).then((r) => r.json());
 const enter = (body, headers) => signIn.POST(call('/api/account/sign-in', { method: 'POST', body, headers }));
 
 describe('opening an account', () => {
@@ -82,6 +80,17 @@ describe('opening an account', () => {
     expect(saved).toMatchObject({ provider: 'google', fullName: 'Zoe Q', photoURL: 'https://img.test/zoe.png' });
   });
 
+  it('names somebody after their business, never their email address, when they gave its name', async () => {
+    await open('bob', { fullName: ' Tony’s Café ' });
+    expect(db.read('users/bob')).toMatchObject({ username: 'tonys-cafe', fullName: 'Tony’s Café' });
+    await open('pat', { fullName: "Tony's Cafe" });
+    expect(db.read('users/pat').username).toMatch(/^tonys-cafe-\d{4}$/);
+    await open('kim', { fullName: '美容室' });
+    expect(db.read('users/kim')).toMatchObject({ username: 'kim', fullName: '美容室' });
+    await open('lee', { fullName: 'The Longest Running Barber Shop In All Of Newark' });
+    expect(db.read('users/lee').username).toMatch(/^the-longest[a-z-]*[a-z]$/);
+  });
+
   it('needs a login', async () => {
     expect((await open(undefined, { username: 'bob' })).status).toBe(401);
   });
@@ -108,15 +117,6 @@ describe('changing a username', () => {
 
   it('needs an account to rename', async () => {
     expect((await rename('nobody', { username: 'someone' })).status).toBe(404);
-  });
-});
-
-describe('checking a username', () => {
-  it('says free or not, and nothing about the person', async () => {
-    expect(await isFree('ANN')).toEqual({ ok: true, available: false, reason: 'taken' });
-    expect(await isFree('fresh')).toEqual({ ok: true, available: true });
-    expect(await isFree('admin')).toEqual({ ok: true, available: false, reason: 'reserved' });
-    expect(await isFree('no way')).toEqual({ ok: true, available: false, reason: 'invalid' });
   });
 });
 

@@ -51,7 +51,21 @@ describe('creating a site', () => {
 
   it('makes an address from the name when none is given', async () => {
     const { site } = await (await create('bob', { name: "Bob's Cuts!" })).json();
-    expect(site.subdomain).toBe('bob-s-cuts');
+    expect(site.subdomain).toBe('bobs-cuts');
+  });
+
+  it('finds a free address when none is given and the obvious one is gone', async () => {
+    const { site } = await (await create('bob', { name: 'Ann Shop!', subdomain: undefined })).json();
+    expect(site.subdomain).toBe('ann-shop');
+    const second = await create('pat', { name: 'Annshop' });
+    expect(second.status).toBe(200);
+    expect((await second.json()).site.subdomain).toMatch(/^annshop-\d+$/);
+  });
+
+  it.each(['美容室', 'Admin', 'x'.repeat(90)])('gives %s an address too', async (name) => {
+    const response = await create('bob', { name });
+    expect(response.status).toBe(200);
+    expect((await response.json()).site.subdomain).toMatch(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
   });
 
   it('counts the real sites, not the number on the account', async () => {
@@ -71,7 +85,7 @@ describe('creating a site', () => {
     for (const subdomain of ['admin', '-bob', 'bob.cuts', 'x'.repeat(64), 7]) {
       expect((await create('bob', { name: 'Bob', subdomain })).status).toBe(400);
     }
-    for (const name of ['', '   ', undefined, {}, '!!!']) expect((await create('bob', { name })).status).toBe(400);
+    for (const name of ['', '   ', undefined, {}]) expect((await create('bob', { name })).status).toBe(400);
     expect(await sitesOf('bob')).toHaveLength(0);
   });
 
