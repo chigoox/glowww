@@ -1,8 +1,7 @@
 # What Boox and VoidCard would need to change
 
-Found by reading Boox's and VoidCard's code, not by trying the live apps. None of this has been
-changed: each needs a yes from the owner first. The first two and the last affect
-people using Boox and VoidCard today.
+Found by reading Boox's and VoidCard's code, not by trying the live apps. Each change needs a yes
+from the owner before it goes live. This repo is public, so security findings are not described here.
 
 ## 1. Paying from a booking page shown inside another page
 
@@ -23,27 +22,13 @@ answers, show a "Pay the deposit" link to press instead.
 **In Site Studio afterwards.** Set `NEXT_PUBLIC_BOOX_IN_PAGE=1`. Until then "Book now" goes to the
 full Boox page.
 
-## 2. Owners' email addresses and phone numbers are public
+## 2. Owner details in Boox
 
-**Today.** Sign-up (`app/Signup/page.jsx`, line 253) saves the form into the owner's record: first
-and last name, email and phone number. `firestore.rules` (line 24) lets anyone read those records
-without signing in.
+Being handled in the Boox repo.
 
-**Change.** Keep contact details in a separate record only the owner and the server can read, and
-move the existing ones. The booking page now passes the owner's email and phone to the payment
-step, so the server should look them up there instead.
+## 3. Photo uploads in Boox
 
-## 3. A photo can replace another business's photo
-
-**Today.** `app/[owner]/Admin/Componets/Pages/WebsiteEditor.jsx` (line 489) stores every
-business's portfolio photos in one shared folder, `categories/{file name}`. If two businesses
-upload a file with the same name, such as `IMG_0001.jpg`, the second takes the place of the first,
-and the first business's page shows somebody else's photo.
-
-**Change.** Store new uploads under `categories/{owner id}/{unique name}`. Photos already there keep
-their addresses, so nothing needs moving.
-
-Site Studio copies photos when a page is filled in, so later mix-ups don't reach sites built here.
+Being handled with the owner. Photos already on a Site Studio page are copies, so they are not affected.
 
 ## 4. Booking inside customers' own websites
 
@@ -73,17 +58,6 @@ prices, times, hours, contact details and photos.
 
 **In Site Studio afterwards.** Only `lib/boox.js` changes.
 
-## 7. VoidCard: a card locked with a password can still be read
+## 7. Cards in VoidCard
 
-**Today.** The shared database lets anyone read every column of `vcard_profiles` for any published
-card (`supabase/migrations/0036_vcard_profiles.sql`, line 58), and no later migration narrows it.
-The password is only checked by VoidCard's own pages. Someone who asks the database directly, with
-the public key that is in every visitor's browser, would get a locked card's contents, its scrambled
-password, its owner's id and the changes its owner hasn't published yet.
-
-**Change.** Read cards on the server only: drop the `vcard_profiles_public_read` policy once every
-public page uses the server's key, or keep it and only allow the columns a visitor may see, for
-cards with no password. People with a locked card should pick a new password afterwards.
-
-**Check.** With the public key, ask for `password_hash` and `sections_draft` of a locked test card.
-Both should be refused.
+Being handled in the VoidCard repo.
