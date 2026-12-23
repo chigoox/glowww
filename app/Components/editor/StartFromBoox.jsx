@@ -69,7 +69,7 @@ export default function StartFromBoox({ details, change, siteName }) {
   }
   return (
     <Setting id="page-boox" label="Your Boox booking page">
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           id="page-boox" size="large" value={typed} status={error ? 'error' : undefined} aria-describedby="page-boox-said" inputMode="url" autoCapitalize="none" autoCorrect="off"
           placeholder="Paste its link" onChange={(event) => setTyped(event.target.value)} onPressEnter={fill}

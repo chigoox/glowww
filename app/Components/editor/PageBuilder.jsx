@@ -310,7 +310,7 @@ export default function PageBuilder({ siteId, siteName, plan, onPick }) {
   return (
     <div className="flex h-[calc(100dvh-13rem)] min-h-96 flex-col gap-3">
       {!wide && <Segmented block size="large" aria-label="Show" value={showing} onChange={setShowing} options={[{ value: 'details', label: 'Details' }, { value: 'preview', label: 'Preview' }]} />}
-      <div className="grid min-h-0 flex-1 gap-8 lg:grid-cols-[27rem_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-8 lg:grid-cols-[27rem_minmax(0,1fr)]">
         <div className={`min-h-0 flex-col ${wide || showing === 'details' ? 'flex' : 'hidden'}`}>
           <div ref={form} className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
             <p className="mb-4 mt-0 text-ink-soft">Fill in what you like. Anything you skip is left off the page.</p>
