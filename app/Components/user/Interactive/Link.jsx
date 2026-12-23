@@ -996,7 +996,7 @@ export const Link = ({
         data-craft-id={nodeId}
       >
         {/* Link content */}
-        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'inherit' }}>
           {iconPosition === 'before' && getLinkIcon()}
           
           {isEditing ? (

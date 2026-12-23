@@ -3,6 +3,7 @@
 import React from 'react';
 import { ConfigProvider } from 'antd';
 import './antdOnReact19';
+import '@/app/fonts/fonts.css';
 
 const neutral = { inherit: false };
 

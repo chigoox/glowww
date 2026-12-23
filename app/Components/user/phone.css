@@ -17,5 +17,8 @@
   .site-row { flex-wrap: wrap !important; }
   .site-grid { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)) !important; }
   .site-grid-pictures { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .site-big-words { font-size: min(40px, 11vw) !important; line-height: 1.15 !important; overflow-wrap: break-word; }
+  .site-grid-pictures > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* A text block's words sit in a span of their own, with their size on it. */
+  .site-big-words, .site-big-words span { font-size: min(40px, 11vw) !important; line-height: 1.15 !important; overflow-wrap: break-word; }
+  .site-huge-words, .site-huge-words span { font-size: min(68px, 17vw) !important; line-height: 0.95 !important; overflow-wrap: break-word; }
 }

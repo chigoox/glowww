@@ -37,3 +37,27 @@ test.each(['Box', 'FlexBox', 'GridBox'])('a %s as wide as its place stays inside
   expect(styleOf(name, { width: '100%', padding: 20 })['box-sizing']).toBe('border-box');
   expect(styleOf(name, { width: 300, padding: 20 })['box-sizing']).toBe('content-box');
 });
+
+// What a visitor gets for one block, with whatever is saved on it.
+const drawn = (name, props) => {
+  const block = name === 'Text' ? require('@/app/Components/user/Text/Text').Text : resolver[name];
+  const everything = { ...resolver, Text: require('@/app/Components/user/Text/Text').Text };
+  const content = { ROOT: node('Root', resolver.Root.craft.props, { nodes: ['block'] }), block: node(name, { ...block.craft.props, ...props, className: 'the-block' }, { parent: 'ROOT' }) };
+  const html = renderToStaticMarkup(React.createElement(Editor, { enabled: false, resolver: everything }, React.createElement(MultiSelectProvider, null, React.createElement(Frame, { data: JSON.stringify(content) }))));
+  return { page: html, tag: html.match(/<[^>]*class="[^"]*the-block[^>]*>/)[0] };
+};
+
+test.each(['Text', 'Box', 'FlexBox', 'GridBox'])('the Tab key passes a %s by, as there is nothing in it to press', (name) => {
+  expect(drawn(name).page).not.toMatch(/tabindex/i);
+});
+
+test('words can be a heading, which is how search engines and screen readers find their way', () => {
+  expect(drawn('Text', { text: 'Fade & Co', heading: 1 }).tag).toMatch(/^<h1 /);
+  expect(drawn('Text', { text: 'Prices', heading: 2 }).page).toMatch(/<h2 [^>]*>.*Prices.*<\/h2>/s);
+  expect(drawn('Text', { text: 'Open late' }).tag).toMatch(/^<div /);
+  expect(drawn('Text', { text: 'Open late', heading: 'script' }).tag).toMatch(/^<div /);
+});
+
+test('a heading holds only its words, not a paragraph', () => {
+  expect(drawn('Text', { text: 'Prices', heading: 2 }).page).not.toMatch(/<h2[^>]*>\s*<(p|div)/);
+});

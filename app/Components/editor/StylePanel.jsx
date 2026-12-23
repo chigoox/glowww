@@ -137,13 +137,16 @@ function Layout({ now, set, id }) {
 const WEIGHT_WORDS = { normal: '400', bold: '700' };
 const amountOf = (value) => (Number.isFinite(parseFloat(value)) ? parseFloat(value) : null);
 
-function Words({ now, set, id, page }) {
+const USES = [{ value: '', label: 'Plain words' }, { value: 1, label: 'Page heading' }, { value: 2, label: 'Section heading' }, { value: 3, label: 'Small heading' }];
+
+function Words({ now, set, id, page, canHead }) {
   const font = now((props) => fontNow(props.fontFamily) || '');
   const line = now((props) => props.textDecoration || 'none');
   const slanted = now((props) => props.fontStyle === 'italic') === true;
   const decorate = (to) => set(() => ({ textDecoration: line === to ? 'none' : to }));
   return (
     <>
+      {canHead && <Line label="Used as" id={`${id}-use`} help="For Google and screen readers."><Select className="w-36!" id={`${id}-use`} value={now((props) => Number(props.heading) || '')} placeholder="Mixed" options={USES} onChange={(heading) => set(() => ({ heading }))} /></Line>}
       <Under label="Font" id={`${id}-font`}>
         <Select
           aria-labelledby={`${id}-font-label`} value={font || undefined} placeholder={font === undefined ? 'Mixed' : 'Same as the page'}
@@ -336,7 +339,7 @@ export function StyleControls({ blocks, change, page, opened = OPEN_AT_FIRST, on
                 {TITLES[part]}<DownOutlined aria-hidden="true" className={`text-xs text-ink-soft ${open ? 'rotate-180' : ''}`} />
               </button>
             </h3>
-            {open && <div id={`${base}-${part}`} className="px-3 pb-3"><View now={now} set={change} page={page} id={`${base}-${part}-is`} takesPicture={shows('picture')} /></div>}
+            {open && <div id={`${base}-${part}`} className="px-3 pb-3"><View now={now} set={change} page={page} id={`${base}-${part}-is`} takesPicture={shows('picture')} canHead={shows('heading')} /></div>}
           </section>
         );
       })}

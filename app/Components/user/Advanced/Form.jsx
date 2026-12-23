@@ -106,7 +106,7 @@ export const Form = (given) => {
         <button
           type="submit"
           className={`site-form-send ${SIZES[props.submitButtonSize] || ''}`}
-          style={{ width: props.submitButtonWidth, backgroundColor: props.submitButtonColor, color: wordsOn(props.submitButtonColor), marginTop: 24 }}
+          style={{ width: props.submitButtonWidth, backgroundColor: props.submitButtonColor, color: wordsOn(props.submitButtonColor), marginTop: 24, borderRadius: /^\d+px$/.test(props.borderRadius) ? `min(6px, ${props.borderRadius})` : undefined }}
           aria-disabled={sending || undefined}
         >
           {sending ? 'Sending…' : props.submitButtonText || 'Send'}

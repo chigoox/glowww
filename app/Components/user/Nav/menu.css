@@ -39,7 +39,7 @@
 .site-menu-under a { display: block; padding: var(--under-link-padding); border-radius: var(--under-link-radius); color: var(--under-color); text-decoration: none; font-size: var(--under-size); font-weight: var(--under-weight); line-height: 1.5; }
 .site-menu-under a:hover, .site-menu-under a[aria-current] { background: var(--under-hover-bg); color: var(--under-hover); }
 
-.site-menu-button { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 6px 18px; border-radius: 6px; background: var(--button-bg); color: var(--button-color); text-decoration: none; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.site-menu-button { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 6px 18px; border-radius: var(--link-radius, 6px); background: var(--button-bg); color: var(--button-color); text-decoration: none; font-size: 16px; font-weight: 600; line-height: 1.3; }
 .site-menu-button:hover { filter: brightness(0.92); }
 
 .site-menu-open, .site-menu-close { align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--link-color); cursor: pointer; }

@@ -1,4 +1,6 @@
 // The menu of a published site, as a visitor and a search engine get it.
+const { readFileSync } = require('fs');
+const { join } = require('path');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { Editor, Frame } = require('@craftjs/core');
@@ -96,6 +98,11 @@ describe('the button beside the pages', () => {
   test('waits for somewhere to go before visitors see it', () => {
     expect(button('')).toEqual([]);
     expect(button('javascript:alert(1)')).toEqual([]);
+  });
+  test('has the same corners as the links beside it', () => {
+    const corners = (borderRadius) => /--link-radius:([^;"]*)/.exec(show('NavBar', { navItemStyles: { borderRadius } }))?.[1];
+    expect([corners(0), corners(6)]).toEqual(['0px', '6px']);
+    expect(readFileSync(join(process.cwd(), 'app/Components/user/Nav/menu.css'), 'utf8')).toMatch(/\.site-menu-button {[^}]*border-radius: var\(--link-radius/);
   });
 });
 

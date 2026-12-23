@@ -136,6 +136,14 @@ it('brings very large words down to a size a phone can hold', () => {
   expect([classes(ready, 'title'), classes(ready, 'rem'), classes(ready, 'body')]).toEqual([['site-big-words'], ['site-big-words'], []]);
 });
 
+it('lets very large short words stay larger on a phone, as long as each fits across it', () => {
+  const marks = (text, props) => classes(phoneReady(page({ title: block('Text', { text, fontSize: 160, fontFamily: 'Archivo, Arial', ...props }) })), 'title');
+  expect(marks('Iron Yard')).toEqual(['site-huge-words']);
+  expect(marks('Featherstone')).toEqual(['site-big-words']);
+  expect(marks('Barbershops', { fontFamily: 'Big Shoulders, Impact' })).toEqual(['site-huge-words']);
+  expect(marks('Iron Yard', { fontSize: 60 })).toEqual(['site-big-words']);
+});
+
 it('keeps a menu against the top and sides of a phone', () => {
   const marks = (name) => phoneReady({
     ROOT: { type: { resolvedName: 'Root' }, props: {}, nodes: ['it'] },
@@ -143,4 +151,9 @@ it('keeps a menu against the top and sides of a phone', () => {
   }).it.props.className;
   expect(marks('NavBar')).toContain('site-placed-flush');
   expect(marks('Box')).not.toContain('site-placed-flush');
+});
+
+it('leaves no gap in a grid with an odd number of pictures', () => {
+  const css = require('fs').readFileSync(require('path').join(process.cwd(), 'app/Components/user/phone.css'), 'utf8');
+  expect(css).toMatch(/\.site-grid-pictures > :last-child:nth-child\(odd\) { grid-column: 1 \/ -1/);
 });

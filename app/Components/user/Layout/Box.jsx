@@ -551,7 +551,7 @@ placeContent,
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       aria-labelledby={ariaLabelledBy}
-      tabIndex={tabIndex}
+      tabIndex={hideEditorUI ? tabIndex || undefined : tabIndex}
       accessKey={accessKey}
       contentEditable={contentEditable}
       draggable={draggable}

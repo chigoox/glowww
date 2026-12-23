@@ -40,3 +40,21 @@ it.each(Object.keys(resolver).filter((name) => !name.startsWith('FormInput')))('
   // Everything but the shop's products is there from the start, for people on slow phones and for Google.
   expect(html).not.toMatch(/Loading(?! products)/);
 });
+
+const drawn = (name, props) => renderToStaticMarkup([AuthProvider, CartProvider, PagesProvider].reduceRight((inside, Provider) => React.createElement(Provider, null, inside),
+  React.createElement(Editor, { enabled: false, resolver }, React.createElement(MultiSelectProvider, null, React.createElement(Frame, {
+    data: JSON.stringify(phoneReady({ ROOT: node('Box', {}, { isCanvas: true, nodes: ['block'] }), block: node(name, props, { parent: 'ROOT' }) }))
+  })))));
+
+it('the phone size for large words reaches the element that sets their size', () => {
+  const css = require('fs').readFileSync(require('path').join(process.cwd(), 'app/Components/user/phone.css'), 'utf8');
+  for (const [fontSize, mark] of [['60px', 'site-big-words'], ['120px', 'site-huge-words']]) {
+    const html = drawn('Text', { text: 'Hello', fontSize });
+    expect(html).toMatch(new RegExp(`class="[^"]*\\b${mark}\\b.*<span style="[^"]*font-size:${fontSize}`));
+    expect(css).toMatch(new RegExp(`\\.${mark},\\s*\\.${mark} span\\s*{[^}]*font-size:[^;}]*!important`));
+  }
+});
+
+it('a link’s underline reaches its words', () => {
+  expect(drawn('Link', { text: 'Directions', href: '/x', textDecoration: 'underline' })).toMatch(/<a [^>]*text-decoration:underline[^>]*><span style="[^"]*text-decoration:inherit/);
+});

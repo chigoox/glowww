@@ -71,6 +71,11 @@ it('shows what is already filled in, and names a question whose words are hidden
   expect(html).toMatch(/value="Ann"/);
 });
 
+it('has a send button with square corners when the form has them', () => {
+  const corners = (borderRadius) => /<button[^>]*border-radius:([^;"]*)/.exec(show(page({ borderRadius })))?.[1];
+  expect([corners('0px'), corners('24px'), corners('10%')]).toEqual(['min(6px, 0px)', 'min(6px, 24px)', undefined]);
+});
+
 it.each([['#dc143c', '#ffffff'], ['#ffe58f', '#171717']])('writes words that can be read on a %s button', (submitButtonColor, words) => {
   expect(show(page({ submitButtonColor }))).toMatch(new RegExp(`<button[^>]*style="[^"]*;color:${words}`));
 });

@@ -39,3 +39,9 @@ test('a question’s own settings are a click away, and a part of another block 
   expect(words(draw({ name: 'FormInput' }))).toContain('EDIT');
   expect(words(draw({ name: 'ShopText' }))).toContain('takes its look from the one around it');
 });
+
+test('words can be made a heading, and a box cannot', () => {
+  expect(words(draw({ name: 'Text', props: { heading: 1 } }))).toMatch(/\|Used as\|[^|]+\|Page heading\|/);
+  expect(words(draw({ name: 'Text' }))).toMatch(/\|Used as\|[^|]+\|Plain words\|/);
+  expect(words(draw({ name: 'Text' }, { name: 'Box' }))).not.toContain('Used as');
+});

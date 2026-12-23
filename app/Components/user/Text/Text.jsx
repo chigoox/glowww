@@ -236,6 +236,7 @@ export const Text = ({
   
   // Other Attributes
   tabIndex = 0,
+  heading,
   accessKey = "",
   dir = "auto",
   lang = "",
@@ -712,8 +713,11 @@ export const Text = ({
     WebkitTextStroke: textStrokeEnabled ? `${textStrokeWidth}px ${textStrokeColor}` : undefined
   };
 
+  const Tag = [1, 2, 3].includes(Number(heading)) ? `h${heading}` : 'div';
+  const Words = Tag === 'div' ? 'p' : 'span'; // A heading can't hold a paragraph.
+
   return (
-    <div
+    <Tag
       className={`${isSelected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected(nodeId) ? 'ring-2 ring-purple-500 multi-selected-element' : ''} ${className || ''}`}
       ref={wrapperRef}
       style={{
@@ -728,7 +732,7 @@ export const Text = ({
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       aria-labelledby={ariaLabelledBy}
-      tabIndex={tabIndex}
+      tabIndex={hideEditorUI ? tabIndex || undefined : tabIndex}
       accessKey={accessKey}
       draggable={false}
       spellCheck={spellCheck}
@@ -794,7 +798,7 @@ export const Text = ({
       
       {/* Text content - editable span */}
           {isEditing ? (
-        <p
+        <Words
           ref={textRef}
           style={{
             display: 'block',
@@ -809,9 +813,9 @@ export const Text = ({
             box={contentRef} text={text} onType={handleType} onDone={() => setIsEditing(false)} onBlur={handleBlur}
             style={{ ...contentStyles, display: 'block', minHeight: '1em', outline: 'none', whiteSpace: 'pre-wrap' }}
           />
-        </p>
+        </Words>
       ) : (
-  <p
+  <Words
           style={{
             display: 'block',
             width: '100%',
@@ -819,7 +823,7 @@ export const Text = ({
           }}
         >
           <span ref={contentRef} style={String(text).includes('\n') ? { ...contentStyles, whiteSpace: 'pre-line' } : contentStyles}>{text}</span>
-        </p>
+        </Words>
       )}
       {/* Enhanced editing controls */}
           {isEditing && (
@@ -1201,7 +1205,7 @@ export const Text = ({
           targetNodeId={nodeId}
         />
       )}
-    </div>
+    </Tag>
   );
 };
 
@@ -1238,7 +1242,7 @@ Text.craft = {
     listStyleType: 'disc', listStylePosition: 'outside', listStyleImage: 'none', tableLayout: 'auto', captionSide: 'top', emptyCells: 'show',
     transform: 'none', transformOrigin: '50% 50%', transition: '', animation: '', opacity: 1, filter: '', backdropFilter: '', boxShadow: 'none', clipPath: '', mask: '', mixBlendMode: 'normal', backgroundBlendMode: 'normal',
     cursor: 'auto', pointerEvents: 'auto', userSelect: 'auto', touchAction: 'auto', content: '', quotes: '', counterReset: '', counterIncrement: '', objectFit: 'fill', objectPosition: '50% 50%', scrollSnapType: 'none', scrollSnapAlign: 'none',
-    src: '', alt: '', href: '', placeholder: '', title: '', id: '', className: '', target: '', rel: '', type: '', value: '', name: '', disabled: false, required: false, readonly: false, multiple: false, checked: false, selected: false, hidden: false, contentEditable: false, draggable: false, spellCheck: true, translate: true, tabIndex: 0, accessKey: '', dir: 'auto', lang: '', role: '', ariaLabel: '', ariaDescribedBy: '', ariaLabelledBy: '', dataAttributes: {}, textBindingPath: '', textBindingScope: 'local'
+    src: '', alt: '', href: '', placeholder: '', title: '', id: '', className: '', target: '', rel: '', type: '', value: '', name: '', disabled: false, required: false, readonly: false, multiple: false, checked: false, selected: false, hidden: false, contentEditable: false, draggable: false, spellCheck: true, translate: true, tabIndex: 0, heading: '', accessKey: '', dir: 'auto', lang: '', role: '', ariaLabel: '', ariaDescribedBy: '', ariaLabelledBy: '', dataAttributes: {}, textBindingPath: '', textBindingScope: 'local'
   },
   rules: {
     canDrag: () => true,
