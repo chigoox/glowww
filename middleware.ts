@@ -100,5 +100,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|api|static|public|favicon.ico).*)'],
+  matcher: ['/((?!_next|api|static|public|favicon.ico|robots.txt|sitemap.xml).*)'],
 };

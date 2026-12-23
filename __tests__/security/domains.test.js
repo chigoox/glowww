@@ -105,3 +105,15 @@ it('disconnects the owner\'s domain', async () => {
   expect(db.read('domains/ann.com')).toBeUndefined();
   expect(vercelCalls).toEqual(['DELETE /v10/projects/prj/domains/ann.com']);
 });
+
+it('stops a site claiming a domain that was removed', async () => {
+  await db.doc('users/ann/sites/s1').update({ customDomain: 'ann.com' });
+  expect((await remove('ann', 'ann.com', { siteId: 's1' })).status).toBe(200);
+  expect(db.read('users/ann/sites/s1').customDomain).toBeNull();
+});
+
+it('leaves the site’s main domain alone when another one is removed', async () => {
+  await db.doc('users/ann/sites/s1').update({ customDomain: 'main.com' });
+  expect((await remove('ann', 'ann.com', { siteId: 's1' })).status).toBe(200);
+  expect(db.read('users/ann/sites/s1').customDomain).toBe('main.com');
+});

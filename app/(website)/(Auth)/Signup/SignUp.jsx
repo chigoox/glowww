@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Form, Input } from 'antd';
 import { createUser } from '@/lib/auth';
+import { firstPage } from '@/lib/pageDetails';
 import { createSite } from '@/lib/siteRequests';
 import AuthScreen from '../_parts/AuthScreen';
 import WithGoogle from '../_parts/WithGoogle';
@@ -29,13 +31,22 @@ export default function SignUp() {
   const signIn = useKept('/Login');
   const [form] = Form.useForm();
   const name = Form.useWatch('name', form) || '';
+  const [started, setStarted] = useState(null);
+
+  useEffect(() => {
+    const page = firstPage(window.localStorage);
+    if (!page) return;
+    setStarted(page);
+    form.setFieldsValue({ name: page.name });
+  }, [form]);
 
   return (
     <AuthScreen
       title="Create your account"
-      intro="Your name goes up in five looks as you type. Pick one next."
+      intro={started ? 'The page you started is waiting. You add your prices and photos next.' : 'Your name goes up in five looks as you type. Pick one next.'}
       problem={problem}
       shopName={name}
+      started={started}
       footer={<>Already have an account? <Link href={signIn} className="font-medium text-link">Sign in</Link></>}
     >
       <WithGoogle enter={enter} way={way} />

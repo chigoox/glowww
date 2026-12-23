@@ -5,12 +5,13 @@ const poleOf = (colors) => `repeating-linear-gradient(135deg, ${colors.map((colo
 
 // The looks a website can start in, painted like the front of a shop. Each shows
 // `name` in its own lettering, or the work it suits best while there is no name.
-export default function Signboards({ name, only, className = '' }) {
+// `only` one of them can be shown, in a `color` of its own.
+export default function Signboards({ name, only, color, className = '' }) {
   const looks = Object.entries(LOOKS).filter(([key]) => !only || key === only);
   return (
     <div aria-hidden="true" className={`auto-rows-fr overflow-hidden ${className}`}>
       {looks.map(([key, look]) => {
-        const { top, pole } = look.paint(look.color);
+        const { top, pole } = look.paint(color || look.color);
         const { most, wide, ...lettering } = look.title;
         const words = name?.trim() || TRADES.find((trade) => trade.look === key).label;
         return (

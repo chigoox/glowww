@@ -1,4 +1,4 @@
-export const metadata = { title: 'Privacy - Glow' };
+export const metadata = { title: 'Privacy | ED5 Site Studio', robots: { index: false } };
 
 export default function PrivacyPage() {
   return (
