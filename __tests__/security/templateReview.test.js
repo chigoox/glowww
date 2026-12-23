@@ -7,7 +7,7 @@ jest.mock('@/lib/firebaseAdmin', () => ({ adminDb: null, adminAuth: null }));
 const firebase = require('@/lib/firebaseAdmin');
 const review = require('@/app/api/admin/templates/route');
 const gallery = require('@/app/api/templates/route');
-const suggestions = require('@/app/api/recommendations/route');
+const { GET: openGallery } = require('@/app/api/gallery/route');
 
 const day = (n) => new Date(Date.UTC(2026, 5, n));
 const template = (more) => ({
@@ -130,11 +130,11 @@ describe('a decision', () => {
   });
 
   it('puts featured templates in front of people first', async () => {
-    seed({ 'pageTemplates/popular': template({ downloadCount: 500, usageCount: 500, averageRating: 5 }), 'pageTemplates/pick': template({ downloadCount: 0, usageCount: 0, averageRating: 0 }) });
-    const first = async () => (await (await suggestions.GET(call('/api/recommendations', { as: 'ann' }))).json()).recommendations[0];
+    seed({ 'pageTemplates/popular': template({ jsonData: page, usageCount: 500, averageRating: 5 }), 'pageTemplates/pick': template({ jsonData: page, usageCount: 0, averageRating: 0 }) });
+    const first = async () => (await (await openGallery(call('/api/gallery', { as: 'ann' }))).json()).templates[0];
     expect((await first()).id).toBe('popular');
     await decide('pick', 'feature');
-    expect(await first()).toMatchObject({ id: 'pick', recommendationReason: 'Picked by our team' });
+    expect(await first()).toMatchObject({ id: 'pick', why: 'Picked by our team' });
     await decide('pick', 'unfeature');
     expect((await first()).id).toBe('popular');
   });

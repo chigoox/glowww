@@ -1052,9 +1052,8 @@ Requirements:
           }
         };
 
+        let abortTimeout;
         try {
-          let abortTimeout;
-          
           // Send initial status
           safeEnqueue(encoder.encode(`data: ${JSON.stringify({ 
             type: 'status', 

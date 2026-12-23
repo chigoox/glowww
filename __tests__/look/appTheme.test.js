@@ -1,5 +1,5 @@
 // The ED5 look: one place decides every colour, in the dark and in the light.
-import { antTheme, chosenMode, cssVariables, isDark } from '@/lib/appTheme';
+import { antTheme, chosenMode, cssVariables, isDark, lookToShow } from '@/lib/appTheme';
 import { brand } from '@/lib/brand';
 
 const channel = (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
@@ -17,6 +17,16 @@ describe('light or dark', () => {
 
   it('keeps a choice, made before or since', () => {
     expect([{ mode: 'auto' }, { mode: 'light', look: 'light' }, { mode: 'auto', look: 'dark' }].map(chosenMode)).toEqual(['auto', 'light', 'dark']);
+  });
+
+  it('stays as this browser last had it while nobody is signed in', () => {
+    expect(lookToShow({ theme: {}, remembered: 'light', signedIn: false })).toBe('light');
+    expect(lookToShow({ theme: {}, remembered: null, signedIn: false })).toBe('dark');
+  });
+
+  it('is what the account says once somebody is signed in', () => {
+    expect(lookToShow({ theme: { look: 'auto' }, remembered: 'light', signedIn: true })).toBe('auto');
+    expect(lookToShow({ theme: {}, remembered: 'light', signedIn: true })).toBe('dark');
   });
 });
 

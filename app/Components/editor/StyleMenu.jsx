@@ -709,7 +709,7 @@ export function StyleMenu({
     // Effects & Filters
     opacity: props?.opacity || 1, filter: props?.filter || "",
     backdropFilter: props?.backdropFilter || "", boxShadow: props?.boxShadow || "",
-    textShadow: props?.textShadow || "", clipPath: props?.clipPath || "",
+    clipPath: props?.clipPath || "",
     mask: props?.mask || "", mixBlendMode: props?.mixBlendMode || "normal",
     backgroundBlendMode: props?.backgroundBlendMode || "normal",
     

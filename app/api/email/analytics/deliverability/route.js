@@ -375,8 +375,8 @@ function calculateReputationScore(metrics) {
   
   // Authentication failures (10% weight)
   const totalAuth = metrics.authenticationStatus.spf.pass + metrics.authenticationStatus.spf.fail + metrics.authenticationStatus.spf.unknown;
+  const authFailRate = totalAuth > 0 ? (metrics.authenticationStatus.spf.fail / totalAuth) * 100 : 0;
   if (totalAuth > 0) {
-    const authFailRate = (metrics.authenticationStatus.spf.fail / totalAuth) * 100;
     const authPenalty = Math.max(0, authFailRate - 5) * 0.1;
     score -= authPenalty;
   }
@@ -394,7 +394,7 @@ function calculateReputationScore(metrics) {
       delivery: Math.max(0, 100 - deliveryPenalty * 2.5),
       bounces: Math.max(0, 100 - bouncePenalty * 4),
       complaints: Math.max(0, 100 - complaintPenalty * 5),
-      authentication: totalAuth > 0 ? Math.max(0, 100 - (authFailRate * 2)) : 100,
+      authentication: Math.max(0, 100 - (authFailRate * 2)),
       engagement: metrics.engagementMetrics.engagementScore
     },
     grade: score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F'

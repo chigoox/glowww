@@ -1,5 +1,5 @@
 import { ADMIN_TABS, adminTab, showing } from '@/lib/platformAdmin';
-import { afterSignIn } from '@/lib/returnPath';
+import { afterSignIn, keepReturn } from '@/lib/returnPath';
 
 const people = [
   { uid: '1', username: 'ann', displayName: 'Ann Barber', email: 'ann@example.test', tier: 'pro' },
@@ -30,4 +30,17 @@ it('takes people back to the page that asked them to sign in', () => {
   expect(at('')).toBe('/dashboard');
   expect(at('?redirect=https%3A%2F%2Fevil.test%2Fx')).toBe('/dashboard');
   expect(at('?redirect=%2F%2Fevil.test')).toBe('/dashboard');
+});
+
+describe('keepReturn', () => {
+  it('carries where someone was going from signing in to signing up', () => {
+    const search = `?redirect=${encodeURIComponent('/dashboard?tab=templates&use=fade')}`;
+    const link = keepReturn('/Signup', search);
+    expect(afterSignIn({ search: link.slice(link.indexOf('?')), origin: 'https://site.studio' })).toBe('/dashboard?tab=templates&use=fade');
+  });
+
+  it('leaves the link alone when they were going nowhere', () => {
+    expect(keepReturn('/Signup', '')).toBe('/Signup');
+    expect(keepReturn('/Signup', '?utm=x')).toBe('/Signup');
+  });
 });

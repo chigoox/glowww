@@ -323,18 +323,20 @@ const ButtonComponent = ({
     }
   }, [isHovered, selected, updateButtonPosition, isClient]);
 
+  // Which block, or the whole page or site, a control changes
+  const resolveScope = (t) => {
+    const s = typeof t === 'string' ? t.trim() : '';
+    if (!s) return { isGlobal: false, target: nodeId };
+    if (s === '__SITE__' || s === '__GLOBAL__' || s.toLowerCase() === 'global') return { isGlobal: true, target: 'ROOT' };
+    if (s === '__PAGE__') return { isGlobal: false, target: 'ROOT' };
+    return { isGlobal: false, target: s };
+  };
+
   // Execute control
   const executeControl = (control) => {
     if (!actions) return;
     const category = control.targetCategory || 'component';
     const isToggle = !!control.isToggle;
-    const resolveScope = (t) => {
-      const s = typeof t === 'string' ? t.trim() : '';
-      if (!s) return { isGlobal: false, target: nodeId };
-      if (s === '__SITE__' || s === '__GLOBAL__' || s.toLowerCase() === 'global') return { isGlobal: true, target: 'ROOT' };
-      if (s === '__PAGE__') return { isGlobal: false, target: 'ROOT' };
-      return { isGlobal: false, target: s };
-    };
     try {
       if (category === 'component') {
         if (!control.targetComponent || !control.targetProp) return;

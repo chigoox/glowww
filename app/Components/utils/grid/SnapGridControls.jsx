@@ -137,7 +137,6 @@ const SnapGridControls = ({ className = '' }) => {
       style={{
         height: '30rem',
         overflowY: 'scroll',
-        zIndex: '99999999 !important',
         position: 'fixed',
         background: 'var(--panel-bg)',
         color: 'var(--text-primary)',
@@ -392,7 +391,7 @@ const SnapGridControls = ({ className = '' }) => {
   );
 
   return (
-    <div className={`flex items-center space-x-2 ${className}`} style={{ zIndex: 99999999, position: 'relative' }}>
+    <div className={`flex items-center space-x-2 ${className}`}>
       {/* Grid Toggle Button */}
       <Tooltip title={`Grid ${settings.gridEnabled ? 'ON' : 'OFF'} (G)`}>
         <Button
@@ -445,7 +444,6 @@ const SnapGridControls = ({ className = '' }) => {
         open={dropdownVisible}
         onOpenChange={setDropdownVisible}
         getPopupContainer={(triggerNode) => document.body}
-        overlayStyle={{ zIndex: 99999999 }}
         destroyPopupOnHide={false}
         forceRender={true}
       >

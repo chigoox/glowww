@@ -589,7 +589,7 @@ function CompactPropsTree({ nodeId, forceLocalRoot = false, viewerNodeId = null 
         onClose={()=>setDetailOpen(false)}
         hookApis={hook}
         nodeMeta={detailPath !== null ? getNodeMeta(detailPath) : null}
-        validationErrors={getValidationErrors() || {}}
+        validationErrors={hook.getValidationErrors()}
         onDependencyClick={(depPath)=>{ if(!depPath) return; expandToPath(depPath); setDetailPath(depPath); }}
         onRequestPathChange={(newPath)=>{ if(!newPath) return; expandToPath(newPath); setDetailPath(newPath); }}
       />

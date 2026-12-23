@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useRef, useEffect, useState } from "react";
-import { Drawer } from 'antd';
+import { Button, Drawer, Skeleton } from 'antd';
 import { createPortal } from "react-dom";
 import { useNode, useEditor } from "@craftjs/core";
 import { EditOutlined } from '@ant-design/icons';
@@ -14,16 +14,8 @@ import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import SnapPositionHandle from "../../editor/SnapPositionHandle";
 import PortalControls from "../support/PortalControls";
 
-// Dynamically import the Editor to avoid SSR issues
-const Editor = dynamic(() => import('@tinymce/tinymce-react').then(mod => mod.Editor), {
-  ssr: false,
-  loading: () => <div style={{ padding: '20px', textAlign: 'center' }}>Loading editor...</div>
-});
-
-// Create a separate component for TinyMCE initialization
-const TinyMCEEditor = dynamic(() => import('../../editor/Tinymce'), {
-  ssr: false,
-});
+// Only fetched when someone starts writing, so visitors never download it.
+const RichEditor = dynamic(() => import('../../ui/RichEditor'), { ssr: false, loading: () => <Skeleton active /> });
 
 export const Paragraph = ({
   // Content
@@ -82,9 +74,7 @@ export const Paragraph = ({
 
   const paragraphRef = useRef(null);
   const dragRef = useRef(null); // MOVE handle ref (Craft container drag)
-  const editorRef = useRef(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [editorKey, setEditorKey] = useState(0);
   const [isClient, setIsClient] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -237,34 +227,13 @@ export const Paragraph = ({
   });
 
   const handleEditClick = () => {
-    console.log('Edit clicked, starting editing mode');
-    setCurrentContent(content); // Set current content for editing
+    setCurrentContent(content);
     setIsEditing(true);
-    setEditorKey(prev => prev + 1);
-    console.log('Edit state set, isEditing should be true');
   };
 
   const handleSaveEdit = () => {
-    if (editorRef.current) {
-      const newContent = editorRef.current.getContent();
-      setProp(props => {
-        props.content = newContent;
-      });
-      setCurrentContent(newContent);
-    }
+    if (currentContent !== content) setProp(props => { props.content = currentContent; });
     setIsEditing(false);
-  };
-
-  const handleCancelEdit = () => {
-    // Revert to original content without saving
-    setCurrentContent(content);
-    setIsEditing(false);
-    setEditorKey(prev => prev + 1); // Force re-render with original content
-  };
-
-  const handleEditorChange = (newContent) => {
-    // Update the current editing content but don't save to props yet
-    setCurrentContent(newContent);
   };
 
   // Don't render editor until client-side
@@ -303,6 +272,7 @@ export const Paragraph = ({
       }}
       onMouseLeave={hideEditorUI ? undefined : () => setIsHovered(false)}
       onContextMenu={hideEditorUI ? undefined : handleContextMenu}
+      onDoubleClick={hideEditorUI ? undefined : handleEditClick}
       // Remove problematic onClick to allow proper Craft.js selection
     >
       {/* Portal controls rendered outside this container to avoid overflow clipping */}
@@ -333,56 +303,20 @@ export const Paragraph = ({
       {/* Content display or editor (Drawer) */}
       {isEditing ? (
         <Drawer
-          title="Edit content"
-          open={isEditing}
-          onClose={handleCancelEdit}
+          title="Edit paragraph"
+          open
+          onClose={() => setIsEditing(false)}
           placement={isMobilePlacement ? 'bottom' : 'right'}
           width={isMobilePlacement ? '100%' : 520}
-          height={isMobilePlacement ? '50vh' : undefined}
-          getContainer={() => typeof document !== 'undefined' ? document.body : null}
-          style={{ zIndex: 10000 }}
+          height={isMobilePlacement ? '70vh' : undefined}
           footer={(
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button
-                onClick={handleSaveEdit}
-                style={{
-                  background: '#52c41a',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '6px 12px',
-                  fontSize: '13px',
-                  cursor: 'pointer'
-                }}
-              >
-                Save
-              </button>
-              <button
-                onClick={handleCancelEdit}
-                style={{
-                  background: '#ff4d4f',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '6px 12px',
-                  fontSize: '13px',
-                  cursor: 'pointer'
-                }}
-              >
-                Cancel
-              </button>
+            <div className="flex justify-end gap-2 py-1">
+              <Button size="large" onClick={() => setIsEditing(false)}>Cancel</Button>
+              <Button size="large" type="primary" onClick={handleSaveEdit}>Update paragraph</Button>
             </div>
           )}
         >
-          <div style={{ minHeight: 120 }}>
-            <TinyMCEEditor
-              key={editorKey}
-              value={currentContent}
-              onInit={(evt, editor) => editorRef.current = editor}
-              height={isMobilePlacement ? 300 : editorHeight}
-              onChange={handleEditorChange}
-            />
-          </div>
+          <RichEditor value={currentContent} onChange={setCurrentContent} height={isMobilePlacement ? 300 : editorHeight} />
         </Drawer>
       ) : (
         // Display content when not editing - allow clicks to pass through for selection

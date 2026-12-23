@@ -49,7 +49,7 @@ const createUnifiedEventHandler = (handler) => {
  * - labels: optional labels for segments { move:'MOVE', edit:'EDIT', pos:'POS' }
  * - offsetY: number offset in px from the top of the box to position the pill (default -28)
  * - offsetX: number horizontal offset in px (default 0)
- * - zIndex: number z-index for the overlay (default 99999)
+ * - zIndex: number z-index for the overlay (default 25)
  * - styleOverrides: { pill?:CSSProperties, segment?:CSSProperties, colors?:{ move:string, edit:string, pos:string } }
  */
 export default function PortalControls({
@@ -70,7 +70,7 @@ export default function PortalControls({
   labels = { move: "MOVE", edit: "EDIT", pos: "POS", upm: "User Props" },
   offsetY = -36,
   offsetX = 0,
-  zIndex = 99999,
+  zIndex = 25, // over the page, under the editor’s own bars, panels and menus
   styleOverrides = {},
   // Optional callback that the portal can call to request a position refresh
   // Keep the name compatible with other code: updateBoxPosition
@@ -136,7 +136,7 @@ export default function PortalControls({
             cursor: dragRef ? 'grab' : 'not-allowed',
             touchAction: 'none', // Prevent scrolling on mobile
             userSelect: 'none',
-            webkitUserSelect: 'none',
+            WebkitUserSelect: 'none',
             ...(styleOverrides.segment || {})
           }}
           aria-label={labels.move}
@@ -160,7 +160,7 @@ export default function PortalControls({
           cursor: onEditClick ? 'pointer' : 'default',
           touchAction: 'manipulation', // Better touch performance for buttons
           userSelect: 'none',
-          webkitUserSelect: 'none',
+          WebkitUserSelect: 'none',
           ...(styleOverrides.segment || {})
         }}
         aria-label={labels.edit}

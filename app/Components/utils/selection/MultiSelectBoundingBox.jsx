@@ -328,7 +328,7 @@ const MultiSelectBoundingBox = () => {
     border: '2px solid #1890ff',
     backgroundColor: 'rgba(24, 144, 255, 0.1)',
     pointerEvents: 'none',
-    zIndex: 9999,
+    zIndex: 24,
     borderRadius: '4px'
   };
 
@@ -505,7 +505,7 @@ const MultiSelectBoundingBox = () => {
             border: '2px dashed #1890ff',
             backgroundColor: 'rgba(24, 144, 255, 0.2)',
             pointerEvents: 'none',
-            zIndex: 99999,
+            zIndex: 27,
             borderRadius: '2px',
             boxShadow: '0 0 10px rgba(24, 144, 255, 0.3)'
           }}

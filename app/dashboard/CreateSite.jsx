@@ -6,8 +6,9 @@ import { createSite } from '@/lib/siteRequests';
 
 const ADDRESS = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
+// `template` is what the new site starts from; without one it starts empty.
 // `onLimit` runs when the server says this plan has no room for another site.
-export default function CreateSite({ open, onClose, onCreated, onLimit }) {
+export default function CreateSite({ open, template, onClose, onCreated, onLimit }) {
   const [form] = Form.useForm();
   const [creating, setCreating] = useState(false);
   const nameBefore = useRef('');
@@ -21,7 +22,7 @@ export default function CreateSite({ open, onClose, onCreated, onLimit }) {
   const create = async ({ siteName, description, subdomain }) => {
     setCreating(true);
     try {
-      const site = await createSite({ name: siteName, description, subdomain: subdomain || undefined });
+      const site = await createSite({ name: siteName, description, subdomain: subdomain || undefined, templateId: template?.id });
       message.success('Site created');
       onCreated(site);
     } catch (error) {
@@ -41,10 +42,12 @@ export default function CreateSite({ open, onClose, onCreated, onLimit }) {
       onOk={form.submit}
       okText="Create site"
       confirmLoading={creating}
+      afterOpenChange={(shown) => shown && form.getFieldInstance('siteName')?.focus()}
       afterClose={() => { form.resetFields(); nameBefore.current = ''; }}
       width={480}
     >
-      <Form form={form} layout="vertical" onFinish={create} className="pt-2">
+      {template && <p className="m-0 text-ink-soft">Starts as your own copy of {template.name}. You can change everything on it.</p>}
+      <Form form={form} layout="vertical" onFinish={create} className="pt-4!">
         <Form.Item
           label="Name"
           name="siteName"

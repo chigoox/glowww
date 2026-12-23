@@ -541,7 +541,6 @@ export function CartProvider({ children }) {
   highlightLines,
   liveMessage,
   allowedProviders,
-  setSiteScope,
   sellerUserId,
   setSellerUserId,
   sellerConnected

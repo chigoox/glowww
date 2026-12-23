@@ -46,7 +46,8 @@ import {
   RightOutlined,
   PlayCircleOutlined,
   ClockCircleOutlined,
-  DollarOutlined
+  DollarOutlined,
+  TagOutlined
 } from '@ant-design/icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { 

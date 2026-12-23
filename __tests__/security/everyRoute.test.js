@@ -43,6 +43,7 @@ const PUBLIC = {
   'GET collections': 'the template gallery',
   'GET collections/[id]': 'the template gallery',
   'GET templates': 'the template gallery',
+  'GET gallery': 'the template gallery',
 };
 
 const API = path.join(process.cwd(), 'app/api');

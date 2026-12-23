@@ -13,12 +13,11 @@ Glowww is a comprehensive, AI-powered website building platform that enables use
 - **Mobile Responsive** - All templates and pages are mobile-first responsive
 
 ### 🎯 Template Marketplace (Phase 2)
-- **AI-Powered Recommendations** - Smart template suggestions based on user behavior
+- **Suggested templates** - Ones like those you have used come first
 - **Template Collections** - Curated bundles and themed template sets
 - **Advanced Discovery Engine** - Machine learning-based template search and discovery
 - **Template Moderation System** - Quality control with Wilson Score algorithm
 - **Analytics Dashboard** - Comprehensive metrics for template performance
-- **Pro User Features** - Advanced template creation and AI recommendations for premium users
 
 ### 🤖 AI & Machine Learning
 - **Smart Recommendations** - Multiple algorithm types for personalized suggestions
@@ -31,16 +30,15 @@ Glowww is a comprehensive, AI-powered website building platform that enables use
 ```
 app/
 ├── Components/          # Reusable UI components
-│   ├── TemplateModeration.jsx
-│   ├── TemplateCollections.jsx
-│   ├── SmartTemplateRecommendations.jsx
-│   └── TemplateAnalyticsDashboard.jsx
+│   ├── templates/Gallery.jsx
+│   ├── admin/TemplateReview.jsx
+│   └── editor/          # Editor windows, such as ReplacePage and SaveTemplate
 ├── dashboard/          # User dashboard
 ├── admin/             # Admin panel (e-commerce focused)
 ├── Editor/            # Visual page editor
 ├── api/               # API endpoints
 │   ├── collections/   # Template collections API
-│   ├── recommendations/ # AI recommendations API
+│   ├── gallery/       # Templates to start from
 │   └── analytics/     # Analytics tracking API
 └── templates/         # Public template marketplace
 
@@ -89,7 +87,6 @@ STRIPE_SECRET_KEY=sk_test_...
 
 # Template Marketplace
 NEXT_PUBLIC_ENABLE_TEMPLATE_MARKETPLACE=true
-NEXT_PUBLIC_TEMPLATE_AI_RECOMMENDATIONS=true
 ```
 
 5. Run the development server:
@@ -103,7 +100,6 @@ Open [http://localhost:3000](http://localhost:3000) to see the application.
 
 ### User Experience
 - **Browse Templates** at `/templates` - Public marketplace with search and filtering
-- **AI Recommendations** - Personalized template suggestions based on user behavior
 - **Template Collections** - Curated sets and bundles for specific use cases
 - **Preview & Download** - Interactive template previews before use
 
@@ -115,8 +111,11 @@ Open [http://localhost:3000](http://localhost:3000) to see the application.
 
 ### Developer API
 ```javascript
-// Get personalized recommendations
-GET /api/recommendations
+// Templates to start from, the likeliest first
+GET /api/gallery
+
+// Get one template's page
+POST /api/gallery { templateId }
 
 // Track user interactions
 POST /api/analytics/track

@@ -14,6 +14,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  */
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+	// `npm run lint` does this, so a deploy never waits on it.
+	eslint: { ignoreDuringBuilds: true },
 	experimental: {
 		// Lightning CSS for CSS optimization/minification
 		optimizeCss: true,

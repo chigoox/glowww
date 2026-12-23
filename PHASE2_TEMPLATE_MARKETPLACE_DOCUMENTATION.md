@@ -1,5 +1,9 @@
 # Phase 2 Template Marketplace System - Complete Documentation
 
+> This describes the first version. Suggestions now come with the list from `GET /api/gallery`, shown by
+> `app/Components/templates/Gallery.jsx`; review is in `app/Components/admin/TemplateReview.jsx`.
+> `/api/recommendations`, `SmartTemplateRecommendations`, `TemplateModeration` and `TemplateAnalyticsDashboard` are gone.
+
 ## Overview
 
 Phase 2 introduces a comprehensive, AI-powered template marketplace system that transforms Glowww into a complete template creation, discovery, and management platform. This system includes advanced features for both users and administrators.

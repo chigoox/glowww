@@ -12,6 +12,7 @@ import SnapGridControls from "../utils/grid/SnapGridControls";
 import EditorSettingsModal from "../ui/EditorSettingsModal";
 import { useEditorSettings } from "../utils/context/EditorSettingsContext";
 import TopPropsManager from './TopPropsManager';
+import { shortcut } from '@/lib/shortcuts';
 
 export const TopBar = () => {
   const { actions, query, enabled, canUndo, canRedo, editorState } = useEditor((state, query) => ({
@@ -195,21 +196,11 @@ export const TopBar = () => {
   // Keyboard shortcuts for undo/redo
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Undo: Ctrl+Z (Windows/Linux) or Cmd+Z (Mac)
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        if (canUndo) {
-          handleUndo();
-        }
-      }
-      // Redo: Ctrl+Y (Windows/Linux) or Cmd+Shift+Z (Mac) or Ctrl+Shift+Z
-      else if (((e.ctrlKey || e.metaKey) && e.key === 'y') || 
-               ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'z')) {
-        e.preventDefault();
-        if (canRedo) {
-          handleRedo();
-        }
-      }
+      const wanted = { undo: canUndo && handleUndo, redo: canRedo && handleRedo };
+      const key = shortcut(e);
+      if (!(key in wanted)) return;
+      e.preventDefault();
+      if (wanted[key]) wanted[key]();
     };
 
     document.addEventListener('keydown', handleKeyDown);

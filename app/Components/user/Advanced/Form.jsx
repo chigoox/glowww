@@ -447,7 +447,7 @@ useEffect(() => {
       const submissionData = {
         ...formData,
         timestamp: new Date().toISOString(),
-        formId: id,
+        formId: nodeId,
         formTitle
       };
 

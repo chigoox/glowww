@@ -592,7 +592,7 @@ const SnapPositionHandle = ({
     position: 'relative',
     zIndex: 1000,
     touchAction: 'none', // Prevent scrolling on mobile
-    webkitUserSelect: 'none',
+    WebkitUserSelect: 'none',
     ...style
   };
 

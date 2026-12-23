@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signInWithEmail, signInWithUsername, signInWithGoogle } from '../../../../lib/auth';
 import { useRouter } from 'next/navigation';
-import { afterSignIn } from '@/lib/returnPath';
+import { afterSignIn, keepReturn } from '@/lib/returnPath';
 import { VideoBackground } from '../../../../components/VideoBackground';
 
 export default function LoginPage() {
@@ -14,7 +14,10 @@ export default function LoginPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [signUpLink, setSignUpLink] = useState('/Signup');
   const router = useRouter();
+
+  useEffect(() => setSignUpLink(keepReturn('/Signup', window.location.search)), []);
 
   const handleChange = (e) => {
     setFormData({
@@ -179,7 +182,7 @@ export default function LoginPage() {
           {/* Sign Up Link */}
           <p className="mt-6 text-center text-sm text-gray-600">
             Don't have an account?{' '}
-            <Link href="/Signup" className="text-purple-600 hover:text-purple-500 font-medium">
+            <Link href={signUpLink} className="text-purple-600 hover:text-purple-500 font-medium">
               Sign up
             </Link>
           </p>

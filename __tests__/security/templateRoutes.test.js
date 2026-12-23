@@ -43,6 +43,20 @@ it('shows private templates only to their maker', async () => {
   expect((await list('ann', '&userId=ann')).map((t) => t.id).sort()).toEqual(['t1', 't2']);
 });
 
+it('keeps what is on a priced template from everyone but its maker', async () => {
+  await db.doc('pageTemplates/t1').update({ price: 5, jsonData: '{"ROOT":{}}' });
+  expect((await list('bob'))[0].jsonData).toBeUndefined();
+  expect((await list('ann')).find(({ id }) => id === 't1').jsonData).toBe('{"ROOT":{}}');
+});
+
+it('leaves priced templates out of the ones the page writer learns from', async () => {
+  const good = { jsonData: '{"ROOT":{}}', averageRating: 4.8, qualityScore: { isQualityForAI: true, totalRatings: 50 } };
+  await db.doc('pageTemplates/t1').update({ ...good, price: 5 });
+  await db.doc('pageTemplates/t3').set({ ...db.read('pageTemplates/t1'), price: 0 });
+  const { templates: found } = await (await templates.GET(call('/api/templates?action=quality'))).json();
+  expect(found.map(({ id }) => id)).toEqual(['t3']);
+});
+
 it('never shows a maker\'s email address', async () => {
   expect(JSON.stringify(await list())).not.toContain('@');
 });
@@ -60,40 +74,15 @@ it('shows a customer their own sites, and an admin anyone\'s', async () => {
 });
 
 describe('finding a template', () => {
-  const recommendations = require('@/app/api/recommendations/route');
   const { POST: track } = require('@/app/api/analytics/track/route');
 
   const template = (name, more) => ({ name, description: '', tags: [], category: 'other', isActive: true, isListed: true, createdBy: 'ann', createdAt: Timestamp.now(), ...more });
-  const suggested = async (as, query = '') => (await (await recommendations.GET(call(`/api/recommendations${query}`, { as }))).json()).recommendations;
   const visit = (as, body) => track(call('/api/analytics/track', { method: 'POST', as, body }));
 
   beforeEach(async () => {
     await db.doc('pageTemplates/fade').set(template('Fade', { category: 'barber', tags: ['Dark'] }));
     await db.doc('pageTemplates/yoga').set(template('Yoga', { category: 'fitness', downloadCount: 40 }));
     await db.doc('pageTemplates/hidden').set(template('Hidden', { category: 'barber', isListed: false }));
-  });
-
-  it('starts with what is popular', async () => {
-    const [first] = await suggested('bob');
-    expect(first).toMatchObject({ id: 'yoga', recommendationType: 'trending' });
-  });
-
-  it('then follows what someone looks at', async () => {
-    await visit('bob', { type: 'view', templateId: 'x', category: 'barber', tags: ['dark'] });
-    const [first] = await suggested('bob');
-    expect(first).toMatchObject({ id: 'fade', recommendationType: 'category', recommendationReason: 'Based on your interest in barber' });
-    expect((await suggested('ann'))[0].id).toBe('yoga');
-  });
-
-  it('never suggests a private template, or shows an email address', async () => {
-    await visit('bob', { type: 'view', category: 'barber' });
-    const found = await suggested('bob');
-    expect(found.map((t) => t.id).sort()).toEqual(['fade', 't1', 'yoga']);
-    expect(JSON.stringify(found)).not.toContain('@');
-  });
-
-  it('gives as many as asked for', async () => {
-    expect(await suggested('bob', '?limit=1')).toHaveLength(1);
   });
 
   it('opens templates by id, without the private ones', async () => {

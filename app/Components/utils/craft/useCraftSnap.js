@@ -356,55 +356,19 @@ export const useSnapGridCanvas = () => {
   const canvasRef = useRef(null);
   const { query } = useEditor();
 
-  // Initialize snap grid system with canvas
+  // Everything is measured from the page's own top left corner, so guides follow the page when the side panels open or close.
   useEffect(() => {
-    // OPTION 2: Force viewport as canvas for centering safe area
-    const initViewportCanvas = () => {
-      const viewportEl = document.body || document.documentElement;
-      snapGridSystem.initialize(viewportEl);
-      snapGridSystem.updateCanvasSize(window.innerWidth, window.innerHeight);
-      // Manually set canvasBounds to viewport (0,0)
-      snapGridSystem.canvasBounds = {
-        left: 0,
-        top: 0,
-        width: window.innerWidth,
-        height: window.innerHeight,
-        right: window.innerWidth,
-        bottom: window.innerHeight
-      };
-    };
-    initViewportCanvas();
-    const handleResize = () => {
-      snapGridSystem.updateCanvasSize(window.innerWidth, window.innerHeight);
-      snapGridSystem.canvasBounds = {
-        left: 0,
-        top: 0,
-        width: window.innerWidth,
-        height: window.innerHeight,
-        right: window.innerWidth,
-        bottom: window.innerHeight
-      };
-      snapGridSystem.updateSnapIndicators();
-    };
-    window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      snapGridSystem.destroy();
-    };
+    const page = canvasRef.current;
+    if (!page) return undefined;
+    const measure = () => { snapGridSystem.updateCanvasSize(page.clientWidth, page.clientHeight); snapGridSystem.updateSnapIndicators(); };
+    snapGridSystem.initialize(page);
+    measure();
+    const watching = new ResizeObserver(measure);
+    watching.observe(page);
+    return () => { watching.disconnect(); snapGridSystem.destroy(); };
   }, [query]);
 
-  // Update canvas bounds on resize
-  useEffect(() => {
-    const handleResize = () => {
-      snapGridSystem.updateCanvasBounds();
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
   const setCanvasRef = useCallback((element) => {
-    // Keep ref for selection, but snapping uses viewport now
     canvasRef.current = element;
     return element;
   }, []);

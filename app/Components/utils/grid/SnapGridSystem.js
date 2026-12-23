@@ -7,6 +7,7 @@
  * - Element-to-element alignment detection
  * - Professional snap animations and indicators
  */
+import { shortcut } from '@/lib/shortcuts';
 
 // Grid configuration presets (similar to Figma)
 export const GRID_PRESETS = {
@@ -93,39 +94,29 @@ class SnapGridSystem {
   // Update canvas bounds
   updateCanvasBounds() {
     if (this.canvasElement) {
-      this.canvasBounds = this.canvasElement.getBoundingClientRect();
+      const { width, height } = this.canvasElement.getBoundingClientRect();
+      this.canvasBounds = { left: 0, top: 0, width, height, right: width, bottom: height };
     }
   }
 
-  // Setup event listeners
+  // Setup event listeners. Opening another page sets up again, so whatever was listening before stops first.
   setupEventListeners() {
-    if (typeof window !== 'undefined') {
-      window.addEventListener('resize', () => this.updateCanvasBounds());
-      
-      // Keyboard shortcuts (like Figma)
-      document.addEventListener('keydown', (e) => {
-        // Ctrl/Cmd + ; to toggle snap
-        if ((e.ctrlKey || e.metaKey) && e.key === ';') {
-          e.preventDefault();
-          this.toggleSnap();
-        }
-        
-        // Ctrl/Cmd + ' to toggle grid
-        if ((e.ctrlKey || e.metaKey) && e.key === "'") {
-          e.preventDefault();
-          this.toggleGridVisibility();
-        }
-        
-        // G key to toggle grid (when focused on canvas)
-        if (e.key === 'g' || e.key === 'G') {
-          if (document.activeElement === this.canvasElement || 
-              this.canvasElement?.contains(document.activeElement)) {
-            e.preventDefault();
-            this.toggleGridVisibility();
-          }
-        }
-      });
-    }
+    if (typeof window === 'undefined') return;
+    this.stopListening?.();
+    const resized = () => this.updateCanvasBounds();
+    const pressed = (e) => {
+      const wanted = { snap: 'toggleSnap', grid: 'toggleGridVisibility' }[shortcut(e)];
+      if (!wanted || !this.canvasElement?.isConnected) return;
+      e.preventDefault();
+      this[wanted]();
+    };
+    window.addEventListener('resize', resized);
+    document.addEventListener('keydown', pressed);
+    this.stopListening = () => {
+      window.removeEventListener('resize', resized);
+      document.removeEventListener('keydown', pressed);
+      this.stopListening = null;
+    };
   }
 
   // Toggle grid visibility
@@ -180,6 +171,7 @@ class SnapGridSystem {
   updateCanvasSize(width, height) {
     this.canvasWidth = width;
     this.canvasHeight = height;
+    this.updateCanvasBounds();
     this.clearSnapCache();
     this.emitUpdate('canvas-size-changed', { width, height });
   }
@@ -1275,9 +1267,7 @@ class SnapGridSystem {
     this.trackedElements.clear();
     this.snapCache.clear();
     
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('resize', this.updateCanvasBounds);
-    }
+    this.stopListening?.();
   }
 }
 

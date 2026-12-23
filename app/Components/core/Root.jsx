@@ -205,7 +205,7 @@ placeContent,
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [boxPosition, setBoxPosition] = useState({ top: 0, left: 0, width: 0, height: 0 });
-  const [viewportSize, setViewportSize] = useState({ width: typeof window !== 'undefined' ? window.innerWidth : 1200, height: typeof window !== 'undefined' ? window.innerHeight : 800 });
+  const [pageWidth, setPageWidth] = useState(1200);
   // Track full content height of the root canvas so overlays (guides/safe area) span entire scrollable area
   const [rootContentHeight, setRootContentHeight] = useState(typeof window !== 'undefined' ? window.innerHeight : 800);
 
@@ -277,11 +277,6 @@ placeContent,
 
   useEffect(() => {
     setIsClient(true);
-    const handleResize = () => {
-      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   // Measure & observe root content height so snap guides extend the full length (not just viewport)
@@ -293,6 +288,7 @@ placeContent,
       // Use max of scrollHeight and bounding rect to account for overflow/expansion
       const h = Math.max(el.scrollHeight, el.getBoundingClientRect().height, window.innerHeight);
       setRootContentHeight(h);
+      setPageWidth(el.clientWidth);
     };
 
     measure();
@@ -662,34 +658,23 @@ placeContent,
         <SnapGridOverlay
           canvasRef={RootRef}
           // Width still tied to viewport; height uses full content so guides span entire scrollable canvas
-          canvasWidth={viewportSize.width}
+          canvasWidth={pageWidth}
           canvasHeight={rootContentHeight}
         />
       )}
       
-      {/* Empty State Drop Zone Indicator - Only show when no children and in edit mode */}
+      {/* An empty page says how to start. */}
       {!hideEditorUI && (!children || (React.Children.count(children) === 0)) && (
-        <div 
-          className="absolute inset-0 flex items-center justify-center pointer-events-none"
-          style={{
-            background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(147, 51, 234, 0.05) 100%)',
-            border: '3px dashed rgba(99, 102, 241, 0.4)',
-            borderRadius: '12px',
-            minHeight: '580px',
-            margin: '10px'
-          }}
+        <div
+          className="pointer-events-none absolute inset-3 flex items-start justify-center rounded-xl px-6 pt-[22vh]"
+          style={{ border: '1.5px dashed #b9b9c3', minHeight: 420 }}
         >
-          <div className="text-center text-gray-600 p-8">
-            <div className="text-8xl mb-6">🎨</div>
-            <div className="text-2xl font-bold mb-3 text-gray-800">Ready to Build!</div>
-            <div className="text-lg mb-4 text-gray-700">Drag components from the toolbox to start creating your page</div>
-            <div className="text-sm text-gray-500 bg-white/80 rounded-lg px-4 py-2 inline-block">
-              This empty canvas is ready for your first component
-            </div>
+          <div className="max-w-sm text-center" style={{ color: '#3a3a44' }}>
+            <p className="text-lg font-semibold">This page is empty</p>
+            <p className="mt-2 text-sm">Drag a block here from the bar at the bottom, or start from a template with “Replace this page” at the top.</p>
           </div>
         </div>
       )}
-     
       {children}
       
       {/* Context Menu */}

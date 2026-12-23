@@ -478,7 +478,7 @@ export const ResizeHandles = ({
         zIndex,
         touchAction: isMobile ? 'none' : 'auto', // Prevent scrolling on mobile
         userSelect: 'none',
-        webkitUserSelect: 'none'
+        WebkitUserSelect: 'none'
       }}
       data-resize-handles
       data-mobile={isMobile}
@@ -605,13 +605,13 @@ function cornerStyle(top, left, size, accentColor, dir) {
     border: `2px solid ${accentColor}`,
     borderRadius: 2,
     cursor: `${dir || 'nw'}-resize`,
-    zIndex: 10001,
+    zIndex: 26,
     pointerEvents: 'auto',
     boxSizing: 'border-box',
     transform: 'translate(-50%, -50%)',
     touchAction: 'none', // Prevent scrolling on touch
     userSelect: 'none',
-    webkitUserSelect: 'none'
+    WebkitUserSelect: 'none'
   };
 }
 
@@ -625,13 +625,13 @@ function edgeStyle({ top, left, width, height, cursor, accentColor }) {
     height,
     background: `rgba(24, 144, 255, 0.3)`, // uses accentColor base tone
     cursor,
-    zIndex: 10000,
+    zIndex: 25,
     borderRadius: 4,
     pointerEvents: 'auto',
     boxSizing: 'border-box',
     touchAction: 'none', // Prevent scrolling on touch
     userSelect: 'none',
-    webkitUserSelect: 'none'
+    WebkitUserSelect: 'none'
   };
 }
 

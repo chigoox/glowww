@@ -12,6 +12,7 @@ import { useMultiSelect } from '../../utils/context/MultiSelectContext';
 import { useCraftSnap } from '../../utils/craft/useCraftSnap';
 import SnapPositionHandle from '../../editor/SnapPositionHandle';
 import { snapGridSystem } from '../../utils/grid/SnapGridSystem';
+import { isTyping } from '@/lib/shortcuts';
 import { 
   Modal, 
   Input, 
@@ -26,6 +27,7 @@ import {
 } from 'antd';
 import { EditOutlined, LinkOutlined } from '@ant-design/icons';
 import PortalControls from "../support/PortalControls";
+import TypeHere from '../Text/TypeHere';
 
 // Link Settings Modal Component
 const LinkSettingsModal = ({ 
@@ -555,7 +557,7 @@ export const Link = ({
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Only handle keyboard when this element is selected
-      if (selected && !hideEditorUI) {
+      if (selected && !hideEditorUI && !isTyping(e)) {
         // Ctrl/Cmd + A for select all (if implemented in MultiSelectContext)
         if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
           e.preventDefault();
@@ -584,7 +586,6 @@ export const Link = ({
   const dragRef = useRef(null);
   const [isClient, setIsClient] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [localText, setLocalText] = useState(text);
   const [isHovered, setIsHovered] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [linkPosition, setLinkPosition] = useState({ top: 0, left: 0, width: 0, height: 0 });
@@ -685,12 +686,6 @@ export const Link = ({
       };
     }
   }, [hideEditorUI, isHovered, isMultiSelected, updateLinkPosition]);
-
-  useEffect(() => {
-    if (!isEditing) {
-      setLocalText(text);
-    }
-  }, [text, isEditing]);
 
   // Handle drag start for position changes
   const handleDragStart = (e) => {
@@ -920,35 +915,6 @@ export const Link = ({
     e.preventDefault();
     e.stopPropagation();
     setIsEditing(true);
-    setLocalText(text);
-  };
-
-  const handleTextChange = (e) => {
-    const newText = e.target.textContent || e.target.innerText;
-    setLocalText(newText);
-  };
-
-  const handleTextBlur = () => {
-    setIsEditing(false);
-    setProp(props => {
-      props.text = localText;
-    });
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      setIsEditing(false);
-      setProp(props => {
-        props.text = localText;
-      });
-      linkRef.current?.blur();
-    }
-    if (e.key === 'Escape') {
-      setIsEditing(false);
-      setLocalText(text);
-      linkRef.current?.blur();
-    }
   };
 
   // Get pages context
@@ -1242,20 +1208,13 @@ export const Link = ({
         <span style={{ display: 'inline-flex', alignItems: 'center' }}>
           {iconPosition === 'before' && getLinkIcon()}
           
-          <span
-            contentEditable={isEditing}
-            onBlur={handleTextBlur}
-            onInput={handleTextChange}
-            onKeyDown={handleKeyDown}
-            style={{
-              outline: 'none',
-              minHeight: '1em'
-            }}
-            suppressContentEditableWarning={true}
-          >
-            {isEditing ? localText : text}
-          </span>
-          
+          {isEditing ? (
+            <TypeHere
+              text={text} onType={(words) => setProp((props) => { props.text = words; }, 1000)} onDone={() => setIsEditing(false)} onBlur={() => setIsEditing(false)}
+              style={{ minHeight: '1em', minWidth: '1ch', outline: '2px dashed var(--accent-color)', outlineOffset: 2, whiteSpace: 'pre-wrap' }}
+            />
+          ) : <span style={{ minHeight: '1em' }}>{text}</span>}
+
           {iconPosition === 'after' && getLinkIcon()}
         </span>
         

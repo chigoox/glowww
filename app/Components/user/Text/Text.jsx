@@ -9,6 +9,7 @@ import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import PortalControls from "../support/PortalControls";
 import { useUserProps } from '../../utils/userprops/useUserProps';
 import BindSelector from '../support/BindSelector';
+import TypeHere from './TypeHere';
 import { positionalStyles, sizeStyles, normalizeUnit, shouldSkipPositionReset } from '../../utils/style/positioning';
 
 export const Text = ({
@@ -58,6 +59,7 @@ export const Text = ({
   paddingY,
   // Border defaults and individual sides
   border = "none",
+  borderColor,
   borderWidth,
   borderStyle = "solid",
   borderTopWidth,
@@ -567,117 +569,16 @@ export const Text = ({
 
 
 
-  // Handle text editing functions
-  const handleTextChange = (e) => {
-    const newText = e.target.textContent || e.target.innerText || '';
-    
-    // Save cursor position before any changes
-    const selection = window.getSelection();
-    let cursorPosition = 0;
-    if (selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      cursorPosition = range.startOffset;
-    }
-    
-    setLocalText(newText);
-    
-    // Update props without re-rendering the contentEditable
-    // This prevents cursor jumping
-    requestAnimationFrame(() => {
-      setProp(props => {
-        props.text = newText;
-      });
-      
-      // Restore cursor position after the update
-    if (textRef.current && document.activeElement === textRef.current) {
-        const range = document.createRange();
-        const selection = window.getSelection();
-        
-        try {
-      const textNode = textRef.current.childNodes[0] || textRef.current;
-          const maxLength = textNode.nodeType === Node.TEXT_NODE ? textNode.textContent.length : 0;
-          const safePosition = Math.min(cursorPosition, maxLength);
-          
-          if (textNode.nodeType === Node.TEXT_NODE && maxLength > 0) {
-            range.setStart(textNode, safePosition);
-          } else {
-            range.setStart(textRef.current, 0);
-          }
-          
-          range.collapse(true);
-          selection.removeAllRanges();
-          selection.addRange(range);
-        } catch (error) {
-          console.log('Cursor position restoration failed:', error);
-        }
-      }
-    });
+  // Each burst of typing is one step to undo.
+  const handleType = (words) => {
+    setLocalText(words);
+    setProp((props) => { props.text = words; }, 1000);
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      setIsEditing(false);
-      setProp(props => {
-        props.text = localText;
-      });
-  textRef.current?.blur();
-    }
-    if (e.key === 'Escape') {
-      setIsEditing(false);
-      setLocalText(text);
-  textRef.current?.blur();
-    }
-  };
-
-  const handleDoubleClick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!hideEditorUI && !isEditing) {
-      setIsEditing(true);
-      setLocalText(text);
-      // Focus after a short delay
-      setTimeout(() => {
-        if (textRef.current) {
-          textRef.current.focus();
-          // Place cursor at the end
-          const range = document.createRange();
-          const selection = window.getSelection();
-          if (textRef.current.childNodes.length > 0) {
-            range.setStart(textRef.current.childNodes[0], textRef.current.textContent.length);
-          } else {
-            range.setStart(textRef.current, 0);
-          }
-          range.collapse(true);
-          selection.removeAllRanges();
-          selection.addRange(range);
-        }
-      }, 50);
-    }
-  };
-
-  const handleEditClick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsEditing(true);
-    setLocalText(text);
-    // Focus the text element after state update
-    setTimeout(() => {
-      if (textRef.current) {
-        textRef.current.focus();
-        // Place cursor at the end of the text
-        const range = document.createRange();
-        const selection = window.getSelection();
-        if (textRef.current.childNodes.length > 0) {
-          range.setStart(textRef.current.childNodes[0], textRef.current.textContent.length);
-        } else {
-          range.setStart(textRef.current, 0);
-        }
-        range.collapse(true);
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-    }, 50);
+  const startTyping = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (!hideEditorUI) setIsEditing(true);
   };
 
   const handleBlur = (e) => {
@@ -692,11 +593,7 @@ export const Text = ({
         return;
       }
 
-      // Otherwise commit and exit edit mode
       setIsEditing(false);
-      setProp(props => {
-        props.text = localText;
-      });
     }, 0);
   };
 
@@ -707,7 +604,6 @@ export const Text = ({
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         setIsEditing(false);
-        setProp(props => { props.text = localText; });
       }
     };
 
@@ -721,10 +617,7 @@ export const Text = ({
                               e.target.tagName === 'SELECT' ||
                               e.target.tagName === 'INPUT');
 
-      if (!isInsideText && !isInsideControls) {
-        setIsEditing(false);
-        setProp(props => { props.text = localText; });
-      }
+      if (!isInsideText && !isInsideControls) setIsEditing(false);
     };
 
     // Add listeners with a slight delay to avoid immediate closing when opening controls
@@ -738,7 +631,7 @@ export const Text = ({
       document.removeEventListener('click', handleGlobalClick, true);
       document.removeEventListener('keydown', handleEsc, true);
     };
-  }, [isEditing, localText, setProp]);
+  }, [isEditing]);
 
   // Handle data attributes
   const dataAttrs = {};
@@ -839,7 +732,7 @@ export const Text = ({
       dir={dir}
       lang={lang}
       hidden={hidden}
-      onDoubleClick={hideEditorUI ? undefined : handleDoubleClick}
+      onDoubleClick={hideEditorUI ? undefined : startTyping}
       onClick={(e) => {
         if (!hideEditorUI) {
           if (e.ctrlKey || e.metaKey) {
@@ -882,7 +775,7 @@ export const Text = ({
           setIsDragging={setIsDragging}
           updateBoxPosition={updateBoxPosition}
 
-          onEditClick={handleEditClick}
+          onEditClick={startTyping}
           targetRef={textRef}
           editorActions={editorActions}
           craftQuery={query}
@@ -899,23 +792,19 @@ export const Text = ({
           {isEditing ? (
         <p
           ref={textRef}
-          contentEditable={true}
-          onBlur={handleBlur}
-          onInput={handleTextChange}
-          onKeyDown={handleKeyDown}
           style={{
-            outline: 'none',
             display: 'block',
             width: '100%',
             minHeight: '1em',
-            border: '2px dashed #722ed1',
-            padding: '4px',
-            background: 'rgba(114, 46, 209, 0.05)',
+            outline: '2px dashed var(--accent-color)',
+            outlineOffset: 4,
             borderRadius: '4px'
           }}
-          suppressContentEditableWarning={true}
         >
-          <span ref={contentRef} style={contentStyles}>{localText}</span>
+          <TypeHere
+            box={contentRef} text={text} onType={handleType} onDone={() => setIsEditing(false)} onBlur={handleBlur}
+            style={{ ...contentStyles, display: 'block', minHeight: '1em', outline: 'none', whiteSpace: 'pre-wrap' }}
+          />
         </p>
       ) : (
   <p
@@ -925,7 +814,7 @@ export const Text = ({
             minHeight: '1em'
           }}
         >
-          <span ref={contentRef} style={contentStyles}>{text}</span>
+          <span ref={contentRef} style={String(text).includes('\n') ? { ...contentStyles, whiteSpace: 'pre-line' } : contentStyles}>{text}</span>
         </p>
       )}
       {/* Enhanced editing controls */}
@@ -1289,7 +1178,6 @@ export const Text = ({
                     e.preventDefault();
                     e.stopPropagation();
                     setIsEditing(false);
-                    setProp(props => { props.text = localText; });
                   }}
                   title="Exit"
                   style={{ width: 36, height: 28, borderRadius: 8, border: '1px solid #e0e0e0', background: 'linear-gradient(135deg, #ff4d4f, #ff7875)', color: 'white', cursor: 'pointer' }}

@@ -5,7 +5,6 @@
 
 import { NextResponse } from 'next/server';
 import { 
-  saveTemplate, 
   getTemplates, 
   getTemplatesByIds,
   rateTemplate, 
@@ -16,7 +15,8 @@ import {
 } from '../../../lib/templateMarketplace';
 import { db, doc, getDoc } from '@/lib/serverFirestore';
 import { requireAuth } from '@/lib/apiAuth';
-import { isAdminUser, isDocId, readJson, refuse, requireUser } from '@/lib/routeGuard';
+import { isAdminUser, isDocId, readJson, refuse, refused, requireUser } from '@/lib/routeGuard';
+import { addTemplate, canUse } from '@/lib/gallery';
 import { makerName, publicTemplate } from '@/lib/publicTemplate';
 
 /**
@@ -157,7 +157,7 @@ async function handleGetQualityTemplates(request) {
   if (result.success) {
     return NextResponse.json({
       success: true,
-      templates: result.templates.filter((template) => publicTemplate(template)).map(template => ({
+      templates: result.templates.filter((template) => canUse(template)).map(template => ({
         id: template.id,
         name: template.name,
         category: template.category,
@@ -179,56 +179,12 @@ async function handleGetQualityTemplates(request) {
  * Save new template
  */
 async function handleSaveTemplate(request, user) {
-
-  const body = await readJson(request);
-  const {
-    name,
-    description,
-    category,
-    tags,
-    jsonData,
-    thumbnail,
-    previewImages,
-    type,
-    price,
-    isListed,
-    aiMetadata
-  } = body;
-
-  // Validation
-  if (!name || !description || !category || !jsonData) {
-    return NextResponse.json({ 
-      error: 'Missing required fields: name, description, category, jsonData' 
-    }, { status: 400 });
+  try {
+    const templateId = await addTemplate(user.uid, await readJson(request));
+    return NextResponse.json({ success: true, templateId }, { status: 201 });
+  } catch (error) {
+    return refused(error);
   }
-
-  const templateData = {
-    name: name.trim(),
-    description: description.trim(),
-    category,
-    tags: Array.isArray(tags) ? tags : [],
-    jsonData,
-    thumbnail,
-    previewImages: Array.isArray(previewImages) ? previewImages : [],
-    createdBy: user.uid,
-    creatorDisplayName: await makerName(user.uid),
-    type: type || 'free',
-    price: parseFloat(price) || 0,
-    isListed: Boolean(isListed),
-    aiMetadata: aiMetadata || {}
-  };
-
-  const result = await saveTemplate(templateData);
-  
-  if (result.success) {
-    return NextResponse.json({
-      success: true,
-      templateId: result.id,
-      message: 'Template saved successfully'
-    }, { status: 201 });
-  }
-
-  return NextResponse.json(result, { status: 500 });
 }
 
 /**

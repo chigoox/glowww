@@ -1,350 +1,101 @@
 'use client'
 
-import React, { useState } from 'react';
-import { useEditor } from "@craftjs/core";
-import { Layers, useLayer, DefaultLayerHeader, EditableLayerName } from "@craftjs/layers";
-import { 
-  DownOutlined,
-  RightOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  DragOutlined,
-  FileOutlined,
-  FolderOutlined,
-  FolderOpenOutlined,
-  EyeOutlined,
-  EyeInvisibleOutlined
+import React, { useEffect, useRef, useState } from 'react';
+import { useEditor } from '@craftjs/core';
+import { Layers, useLayer, EditableLayerName } from '@craftjs/layers';
+import {
+  AppstoreOutlined, BlockOutlined, CaretDownOutlined, CaretRightOutlined, DeleteOutlined, FontSizeOutlined,
+  FormOutlined, HomeOutlined, LinkOutlined, MenuOutlined, PictureOutlined, PlayCircleOutlined, SearchOutlined, ShopOutlined, TableOutlined,
 } from '@ant-design/icons';
-import { Button, Input, Typography, Tooltip, Space } from 'antd';
+import { Input } from 'antd';
 
-const { Text } = Typography;
-
-// Component icon mapping
-const getComponentIcon = (componentType) => {
-  const iconMap = {
-    'Box': '📦',
-    'FlexBox': '📐',
-    'GridBox': '⚏',
-    'Text': '📝',
-    'Image': '🖼️',
-    'Button': '🔘',
-    'Link': '🔗',
-    'Video': '🎥',
-    'TextArea': '📄',
-    'Paragraph': '📖',
-    'ShopFlexBox': '🛍️',
-    'FormInput': '📝',
-    'ROOT': '🏠'
-  };
-  return iconMap[componentType] || '🔧';
+const ICONS = {
+  Root: HomeOutlined, Box: BlockOutlined, FlexBox: AppstoreOutlined, GridBox: TableOutlined, Text: FontSizeOutlined, Paragraph: FontSizeOutlined,
+  TextArea: FontSizeOutlined, Image: PictureOutlined, Carousel: PictureOutlined, Video: PlayCircleOutlined, Link: LinkOutlined, NavBar: MenuOutlined,
+  Form: FormOutlined, FormInput: FormOutlined, ShopFlexBox: ShopOutlined,
 };
+const iconOf = (node) => ICONS[node.data.name] || ICONS[node.data.displayName] || BlockOutlined;
+const nameOf = (node) => (node.data.name === 'Root' ? 'Page' : null) || node.data.custom?.displayName || node.data.displayName || node.data.name || 'Block';
+/** The words a block shows, to tell one text block from the next. */
+const wordsOf = (node) => String(node.data.props?.text || node.data.props?.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
-// Custom Layer Header Component
-// Custom Layer Header Component
-const CustomLayerHeader = () => {
-  const {
-    id,
-    depth,
-    expanded,
-    layer,
-    connectors,
-    actions
-  } = useLayer((layer) => ({
-    expanded: layer.expanded
-  }));
+const Row = ({ selected, children, ...rest }) => (
+  <div {...rest} className={`group flex min-h-8 cursor-pointer items-center gap-2 pr-1 text-xs text-ink ${selected ? 'bg-accent-soft' : 'hover:bg-soft'}`}>{children}</div>
+);
 
-  const { node, isSelected, isHovered } = useEditor((state) => {
-    const node = state.nodes[id];
-    
-    // Check if this layer is selected
-    let isNodeSelected = false;
-    const selected = state.events.selected;
-    
-    if (selected) {
-      if (typeof selected === 'string') {
-        isNodeSelected = selected === id;
-      } else if (selected.has && typeof selected.has === 'function') {
-        isNodeSelected = selected.has(id);
-      } else if (Array.isArray(selected)) {
-        isNodeSelected = selected.includes(id);
-      }
-    }
-
-    return {
-      node,
-      isSelected: isNodeSelected,
-      isHovered: state.events.hovered === id
-    };
-  });
-
-  const { actions: editorActions } = useEditor();
-
+function LayerHeader() {
+  const { id, depth, expanded, connectors, actions } = useLayer((layer) => ({ expanded: layer.expanded }));
+  const { node, selected, actions: editor } = useEditor((state) => ({ node: state.nodes[id], selected: state.events.selected?.has?.(id) || false }));
   if (!node) return null;
-
-  const componentType = node.data.type || node.data.name;
-  const nodeName = node.data.custom?.displayName || 
-                   node.data.displayName || 
-                   componentType || 
-                   'Unknown';
-
-  const hasChildren = node.data.nodes && node.data.nodes.length > 0;
-
-  const handleDelete = (e) => {
-    e.stopPropagation();
-    if (id !== 'ROOT') {
-      editorActions.delete(id);
-    }
-  };
-
-  const handleSelect = () => {
-    editorActions.selectNode(id);
-  };
+  const Icon = iconOf(node);
+  const name = nameOf(node);
+  const inside = node.data.nodes?.length > 0;
 
   return (
-    <div
-      ref={(ref) => {
-        if (ref && connectors?.layerHeader && connectors?.drag) {
-          return connectors.layerHeader(connectors.drag(ref, id), id);
-        }
-        return ref;
-      }}
-      className="flex items-center px-2 py-1 cursor-pointer transition-colors"
-      style={{ 
-        paddingLeft: `${depth * 16 + 8}px`,
-        background: isSelected 
-          ? 'var(--bg-tertiary)' 
-          : isHovered 
-            ? 'var(--bg-secondary)' 
-            : 'transparent',
-        borderLeft: isSelected ? '4px solid var(--accent-color)' : 'none',
-        color: 'var(--text-primary)'
-      }}
-      onMouseEnter={(e) => {
-        if (!isSelected) {
-          e.target.style.background = 'var(--bg-secondary)';
-        }
-      }}
-      onMouseLeave={(e) => {
-        if (!isSelected) {
-          e.target.style.background = 'transparent';
-        }
-      }}
-      onClick={handleSelect}
-    >
-      {/* Expand/Collapse Button */}
-      <div className="w-4 h-4 flex items-center justify-center mr-1">
-        {hasChildren && (
-          <Button
-            type="text"
-            size="small"
-            className="!p-0 !w-4 !h-4 !min-w-0"
-            style={{ 
-              color: 'var(--text-secondary)',
-              background: 'transparent'
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.background = 'var(--bg-tertiary)';
-              e.target.style.color = 'var(--text-primary)';
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = 'transparent';
-              e.target.style.color = 'var(--text-secondary)';
-            }}
-            icon={expanded ? <DownOutlined /> : <RightOutlined />}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (actions?.toggleLayer) {
-                actions.toggleLayer();
-              }
-            }}
-          />
+    <div ref={(dom) => { if (dom) connectors.layerHeader(connectors.drag(dom)); }}>
+      <Row selected={selected} style={{ paddingLeft: depth * 14 + 6 }} onClick={() => editor.selectNode(id)}>
+        {inside ? (
+          <button type="button" aria-label={expanded ? `Close ${name}` : `Open ${name}`} aria-expanded={expanded} className="flex h-6 w-5 items-center justify-center text-ink-soft" onClick={(event) => { event.stopPropagation(); actions.toggleLayer(); }}>
+            {expanded ? <CaretDownOutlined /> : <CaretRightOutlined />}
+          </button>
+        ) : <span className="w-5" />}
+        <Icon className="text-ink-soft" />
+        <span className="min-w-0 flex-1 truncate">{id === 'ROOT' ? 'Page' : <span title="Double-click to rename"><EditableLayerName /></span>}</span>
+        {selected && id !== 'ROOT' && (
+          <button type="button" aria-label={`Delete ${name}`} title="Delete" className="flex h-7 w-7 items-center justify-center rounded text-bad" onClick={(event) => { event.stopPropagation(); editor.delete(id); }}>
+            <DeleteOutlined />
+          </button>
         )}
-      </div>
-
-      {/* Component Icon */}
-      <span 
-        className="mr-2 text-sm"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        {hasChildren ? 
-          (expanded ? <FolderOpenOutlined /> : <FolderOutlined />) : 
-          <FileOutlined />
-        }
-      </span>
-
-      {/* Component Type Icon */}
-      <span className="mr-2">{getComponentIcon(componentType)}</span>
-
-      {/* Drag Handle */}
-      <span 
-        className="mr-2 cursor-move text-xs"
-        style={{ color: 'var(--text-muted)' }}
-      >
-        <DragOutlined />
-      </span>
-
-      {/* Editable Name */}
-      <div className="flex-1 min-w-0">
-        <EditableLayerName
-          style={{
-            fontSize: '12px',
-            color: 'var(--text-primary)',
-            background: 'transparent',
-            border: 'none',
-            outline: 'none',
-            width: '100%'
-          }}
-        />
-      </div>
-
-      {/* Actions */}
-      {isSelected && (
-        <Space size="small" className="ml-2">
-          {id !== 'ROOT' && (
-            <Tooltip title="Delete">
-              <Button
-                type="text"
-                size="small"
-                className="!p-0 !w-4 !h-4 !min-w-0"
-                style={{ 
-                  color: 'var(--error-color)',
-                  background: 'transparent'
-                }}
-                onMouseEnter={(e) => {
-                  e.target.style.background = 'var(--bg-tertiary)';
-                }}
-                onMouseLeave={(e) => {
-                  e.target.style.background = 'transparent';
-                }}
-                icon={<DeleteOutlined />}
-                onClick={handleDelete}
-              />
-            </Tooltip>
-          )}
-        </Space>
-      )}
+      </Row>
     </div>
   );
-};
+}
 
-
-// Custom Layer Component
-const CustomLayer = ({ children }) => {
-  const {
-    id,
-    expanded,
-    connectors
-  } = useLayer((layer) => ({
-    expanded: layer.expanded
-  }));
-
+function Layer({ children }) {
+  const { id, expanded, connectors, actions } = useLayer((layer) => ({ expanded: layer.expanded }));
+  // The page itself starts open: closed, the list would show one row and nothing else.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (id !== 'ROOT' || opened.current) return;
+    opened.current = true;
+    if (!expanded) actions.toggleLayer();
+  }, [id, expanded, actions]);
   return (
-    <div ref={(ref) => ref && connectors?.layer && connectors.layer(ref, id)}>
-      <CustomLayerHeader />
+    <div ref={(dom) => { if (dom) connectors.layer(dom); }} data-layer={id}>
+      <LayerHeader />
       {expanded && children}
     </div>
   );
-};
+}
 
-// Main Layers Panel Component
-export const EditorLayers = ({ expandRootOnLoad = true }) => {
-  const { nodes } = useEditor((state) => ({
-    nodes: state.nodes
-  }));
-
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // Check if we have any nodes
-  if (!nodes || Object.keys(nodes).length === 0) {
+function Found({ words }) {
+  const { nodes, selected, actions } = useEditor((state) => ({ nodes: state.nodes, selected: state.events.selected }));
+  const found = Object.entries(nodes).filter(([, node]) => `${nameOf(node)} ${wordsOf(node)}`.toLowerCase().includes(words.toLowerCase()));
+  if (!found.length) return <p className="mb-0! px-3 py-4 text-xs text-ink-soft">Nothing on this page matches “{words}”.</p>;
+  return found.map(([id, node]) => {
+    const Icon = iconOf(node);
     return (
-      <div 
-        className="p-4 text-center"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        <FileOutlined 
-          className="text-2xl mb-2"
-          style={{ color: 'var(--text-muted)' }}
-        />
-        <div className="text-sm">No layers available</div>
-        <div 
-          className="text-xs mt-1"
-          style={{ color: 'var(--text-muted)' }}
-        >Add components to see the layer structure</div>
-      </div>
+      <Row key={id} selected={selected?.has?.(id)} style={{ paddingLeft: 12 }} role="button" tabIndex={0} onClick={() => actions.selectNode(id)} onKeyDown={(event) => { if (event.key === 'Enter') actions.selectNode(id); }}>
+        <Icon className="text-ink-soft" />
+        <span className="min-w-0 flex-1 truncate">{nameOf(node)}{wordsOf(node) && <span className="ml-2 text-ink-soft">{wordsOf(node)}</span>}</span>
+      </Row>
     );
-  }
+  });
+}
 
+/** Everything on the page as a list: pick, rename, reorder by dragging, or search for it. */
+export const EditorLayers = ({ expandRootOnLoad = true }) => {
+  const [words, setWords] = useState('');
   return (
-    <div 
-      className="max-h-[45rem] border shadow rounded h-screen flex flex-col"
-      style={{
-        background: 'var(--panel-bg)',
-        borderColor: 'var(--border-color)'
-      }}
-    >
-      {/* Header */}
-      <div 
-        className="p-3 border-b"
-        style={{background: 'var(--panel-bg)', borderColor: 'var(--border-color)' }}
-      >
-        <div className="flex items-center justify-between mb-2" style={{background: 'var(--panel-bg)'}}>
-          <Text 
-            strong 
-            className="text-sm"
-            style={{ color: 'var(--text-primary)' }}
-          >Layers</Text>
-          <Text 
-            className="text-xs"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            {Object.keys(nodes).length} items
-          </Text>
-        </div>
-        
-        {/* Search */}
-        <Input
-          size="small"
-          placeholder="Search layers..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          allowClear
-          className="text-xs"
-          style={{
-            background: 'var(--bg-secondary)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--text-primary)'
-          }}
-        />
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <div className="p-2">
+        <Input size="small" className="h-8!" prefix={<SearchOutlined />} aria-label="Search the page" placeholder="Search the page" value={words} onChange={(event) => setWords(event.target.value)} allowClear />
       </div>
-
-      {/* Layers Tree */}
-      <div className="flex-1 overflow-y-auto" style={{
-          background: 'var(--bg-secondary)'
-        }}>
-        <Layers
-          expandRootOnLoad={expandRootOnLoad}
-          renderLayer={CustomLayer}
-        />
-      </div>
-
-      {/* Footer */}
-      <div 
-        className="p-2 border-t"
-        style={{
-          borderColor: 'var(--border-color)',
-          background: 'var(--bg-secondary)'
-        }}
-      >
-        <Text 
-          className="text-xs"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          💡 Click to select • Drag to reorder • Double-click to rename
-        </Text>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+        {words.trim() ? <Found words={words.trim()} /> : <Layers expandRootOnLoad={expandRootOnLoad} renderLayer={Layer} />}
       </div>
     </div>
   );
 };
 
-// Export default for easier importing
 export default EditorLayers;

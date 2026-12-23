@@ -139,7 +139,7 @@ const TouchDragWrapper = ({ children, onDragStart, onDragMove, onDragEnd, ...pro
       ...children.props.style,
       touchAction: 'none',
       userSelect: 'none',
-      webkitUserSelect: 'none'
+      WebkitUserSelect: 'none'
     }
   });
 };

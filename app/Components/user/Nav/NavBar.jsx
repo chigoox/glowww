@@ -2820,7 +2820,7 @@ export const NavBar = ({
         onMouseLeave={hideEditorUI ? undefined : () => setIsHovered(false)}
         onContextMenu={hideEditorUI ? undefined : handleContextMenu}
       >
-        <div style={{ width: '100%', maxWidth: isSafeArea ? `${safeLayout?.containerMaxWidth || 1200}px` : '100%', margin: '0 auto', display: 'flex', flexDirection: logoPosition === 'center' ? 'column' : (orientation === 'vertical' ? 'column' : 'row'), justifyContent: logoPosition === 'center' ? 'center' : alignment, alignItems: 'center', gap: safeLayout?.gap ? `${safeLayout.gap}px` : (logoPosition === 'center' ? '16px' : (orientation === 'vertical' ? '16px' : '24px')), width: '100%' }}>
+        <div style={{ width: '100%', maxWidth: isSafeArea ? `${safeLayout?.containerMaxWidth || 1200}px` : '100%', margin: '0 auto', display: 'flex', flexDirection: logoPosition === 'center' ? 'column' : (orientation === 'vertical' ? 'column' : 'row'), justifyContent: logoPosition === 'center' ? 'center' : alignment, alignItems: 'center', gap: safeLayout?.gap ? `${safeLayout.gap}px` : (logoPosition === 'center' ? '16px' : (orientation === 'vertical' ? '16px' : '24px')) }}>
         {logoPosition === 'center' ? (
           <>
             {/* Logo at top center */}
@@ -3223,7 +3223,7 @@ const PortalControls = ({ boxPosition, handleEditClick }) => {
   if (typeof window === 'undefined') return null;
 
   return createPortal(
-    <div style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 9999 }}>
+    <div style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 25 }}>
       <div style={{
         position: 'absolute',
         top: boxPosition.top - 35,

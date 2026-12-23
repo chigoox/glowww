@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createUser, signInWithGoogle } from '../../../../lib/auth';
 import { useRouter } from 'next/navigation';
+import { afterSignIn, keepReturn } from '@/lib/returnPath';
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -16,7 +17,10 @@ export default function RegisterPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [signInLink, setSignInLink] = useState('/Login');
   const router = useRouter();
+
+  useEffect(() => setSignInLink(keepReturn('/Login', window.location.search)), []);
 
   const handleChange = (e) => {
     setFormData({
@@ -67,7 +71,7 @@ export default function RegisterPage() {
 
     try {
       await createUser(formData.email, formData.password, formData.username, formData.fullName, formData.phone);
-      router.push('/dashboard'); // Redirect to dashboard to manage sites
+      router.push(afterSignIn(window.location));
     } catch (error) {
       setError(error.message);
     } finally {
@@ -80,7 +84,7 @@ export default function RegisterPage() {
     setError('');
     try {
       await signInWithGoogle();
-      router.push('/dashboard'); // Redirect to dashboard for site management
+      router.push(afterSignIn(window.location));
     } catch (error) {
       setError(error.message);
     } finally {
@@ -262,7 +266,7 @@ export default function RegisterPage() {
           {/* Sign In Link */}
           <p className="mt-6 text-center text-sm text-gray-600">
             Already have an account?{' '}
-            <Link href="/Login" className="text-purple-600 hover:text-purple-500 font-medium">
+            <Link href={signInLink} className="text-purple-600 hover:text-purple-500 font-medium">
               Sign in
             </Link>
           </p>
