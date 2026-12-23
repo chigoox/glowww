@@ -3,6 +3,7 @@
 import { useEditor } from "@craftjs/core";
 import { useCallback, useRef, useEffect } from "react";
 import { useEditorSettings } from "../context/EditorSettingsContext";
+import { landsInLine } from "@/lib/dropping";
 
 /**
  * Drop Position Correction System for New and Existing Components
@@ -711,8 +712,6 @@ const applyPositioning = useCallback((nodeId, position, containerIdUsed = 'ROOT'
   if (isPosDragActive() || isRecentPosCommit(nodeId)) {
       return;
     }
-    // Questions sit one under another on their form, wherever they were dropped on it.
-    if (query.node(nodeId).get()?.data.name === 'FormInput') return;
     // Get the actual component dimensions for precision
     const componentDimensions = getExistingComponentDimensions(nodeId);
     
@@ -852,7 +851,10 @@ const applyPositioning = useCallback((nodeId, position, containerIdUsed = 'ROOT'
           return;
         }
         const newNodeId = newNodeIds[0]; // Take the first new node
-        if (isRecentPosCommit(newNodeId)) {
+        // What was just dropped is what gets changed next.
+        setTimeout(() => query.getNodes()[newNodeId] && actions.selectNode(newNodeId), 0);
+        // Craft has already put it between its neighbours, where the line showed.
+        if (isRecentPosCommit(newNodeId) || landsInLine(currentNodes, newNodeId)) {
           dropStateRef.current.isNewDrop = false;
           dropStateRef.current.lastNodeCount = currentNodeCount;
           return;
@@ -990,7 +992,7 @@ const applyPositioning = useCallback((nodeId, position, containerIdUsed = 'ROOT'
         return;
       }
       
-      if (!nodeExists) {
+      if (!nodeExists || landsInLine(query.getNodes(), nodeId)) {
         dropStateRef.current.isExistingMove = false;
         dropStateRef.current.draggedNodeId = null;
         return;

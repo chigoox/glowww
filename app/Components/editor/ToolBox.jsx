@@ -117,14 +117,14 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
           name: 'Text',
           icon: <FontColorsOutlined />,
           description: 'Single line text',
-          element: <Element is={Text} />
+          element: <Element is={Text} fontFamily="inherit" color="inherit" />
         },
         {
           ref: paragraphRef,
           name: 'Paragraph',
           icon: <EditOutlined />,
           description: 'Multi-line text block',
-          element: <Element is={Paragraph} />
+          element: <Element is={Paragraph} fontFamily="inherit" color="inherit" />
         },
        
       ]
@@ -184,14 +184,14 @@ export const Toolbox = ({activeDrawer, setActiveDrawer}) => {
           name: 'Button',
           icon: <InteractionOutlined />,
           description: 'Clickable button',
-          element: <Element is={Button} text="Button" />
+          element: <Element is={Button} text="Button" fontFamily="inherit" />
         },
         {
           ref: linkRef,
           name: 'Link',
           icon: <LinkOutlined />,
           description: 'Navigation link',
-          element: <Element is={Link} href="https://example.com" target="_blank"><span>Link</span></Element>
+          element: <Element is={Link} fontFamily="inherit" href="https://example.com" target="_blank"><span>Link</span></Element>
         }
       ]
     },

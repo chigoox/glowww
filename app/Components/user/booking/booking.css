@@ -11,6 +11,7 @@
 .site-service-price { font-family: var(--price-font, inherit); font-size: 1.1em; font-weight: var(--price-weight, inherit); color: var(--price-color, inherit); font-variant-numeric: tabular-nums; }
 .site-service-detail { grid-column: 1; max-width: 60ch; font-size: clamp(14px, 0.88em, 16px); font-weight: 400; line-height: 1.45; color: var(--detail-color, color-mix(in srgb, currentColor 72%, transparent)); overflow-wrap: anywhere; }
 
+.is-tiles .site-services h3 { margin-bottom: 18px; }
 .is-tiles .site-services ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 40px 24px; }
 .is-tiles .site-services li, .is-tiles .site-services h3 + ul li:first-child { display: flex; flex-direction: column; align-items: stretch; padding: 18px 0 0; border-top: var(--line-width) var(--line-style) var(--line-color, currentColor); }
 .is-tiles .site-service-price { order: -1; font-size: 2.3em; line-height: 1.1; }
@@ -24,7 +25,7 @@
 .site-book:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; }
 
 .site-booking-window {
-  box-sizing: border-box; width: min(760px, calc(100vw - 32px)); max-width: none; height: min(860px, calc(100dvh - 32px)); max-height: none; padding: 0;
+  box-sizing: border-box; width: min(760px, calc(100vw - 32px)); max-width: none; height: min(860px, calc(100dvh - 32px)); max-height: none; margin: auto; padding: 0;
   overflow: hidden; border: 0; border-radius: 12px; background: #ffffff; color: #171717;
 }
 .site-booking-window[open] { display: flex; flex-direction: column; }

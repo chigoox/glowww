@@ -17,9 +17,12 @@ export async function GET(request) {
   const { error: tooMany } = await rateLimit({ keyParts: ['boox', user.uid], limit: 60, windowMs: 60 * 1000 });
   if (tooMany) return refuse('RATE_LIMITED', 'That’s a lot of tries. Wait a minute, then try again.');
   try {
-    const shown = await readBusiness(business);
-    if (!shown) throw no('NOT_FOUND', `There’s no business called “${business}” on Boox. Copy the link to your booking page and paste it here.`);
-    return Response.json({ ok: true, business, shown });
+    // Boox takes capitals literally. People, and the phones they type on, don't.
+    for (const name of new Set([business, business.toLowerCase()])) {
+      const shown = await readBusiness(name);
+      if (shown) return Response.json({ ok: true, business: name, shown });
+    }
+    throw no('NOT_FOUND', `There’s no business called “${business}” on Boox. Copy the link to your booking page and paste it here.`);
   } catch (error) {
     return refused(error);
   }

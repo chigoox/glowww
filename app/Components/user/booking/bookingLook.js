@@ -9,7 +9,7 @@ export const NEW_BOOKING = {
   // Left empty, these follow the words around them.
   nameFont: '', nameWeight: '', priceFont: '', priceWeight: '', priceColor: '', detailColor: '', lineColor: '', lineStyle: 'solid', lineWidth: 1,
   fontSize: '18px', fontWeight: '600', lineHeight: '1.3',
-  position: 'relative', width: '100%', maxWidth: '640px', height: 'auto', padding: '16px', margin: '0', className: '', id: '', title: ''
+  position: 'relative', width: '100%', maxWidth: '640px', height: 'auto', padding: '16px 0', margin: '0', className: '', id: '', title: ''
 };
 
 const NAMES = [
