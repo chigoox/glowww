@@ -15,6 +15,7 @@ import {
 import { Toolbox } from '../../Components/editor/ToolBox';
 import { Editor, Frame, useEditor } from "@craftjs/core";
 import { blocks } from '../../Components/user/blocks';
+import AskForChange from '@/app/Components/editor/AskForChange';
 import StylePanel from '../../Components/editor/StylePanel';
 import SiteCanvas from '../../Components/theme/SiteCanvas';
 import EditorLayers from '../../Components/editor/EditorLayers';
@@ -336,6 +337,7 @@ const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
           <section aria-label="Style" data-panel className={`absolute right-2 top-2 ${wide ? 'bottom-2' : 'bottom-20'} z-30 flex flex-col overflow-hidden rounded-lg border border-line bg-panel w-72`}>
             <PanelHead title="Style" onClose={() => setStylesOpen(false)} />
             <div className="hidescroll min-h-0 flex-1 overflow-y-auto">
+              <AskForChange plan={planFor(userData)} roomy={!wide} />
               <StylePanel roomy={!wide} />
             </div>
           </section>
