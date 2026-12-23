@@ -21,7 +21,7 @@ small businesses can use it later, but nothing is designed for them first.
    booking. They never start from a blank page.
 3. They drag to edit, or type "make it darker, put booking first".
 4. The site stays live. A price changed in Boox changes on the site.
-5. Visitors book without leaving the page. Tapping the VoidCard can open the site.
+5. Visitors book without leaving the page, once Boox can take the deposit from there (see `docs/boox-changes-needed.md`). Until then "Book now" goes to Boox. Tapping the VoidCard can open the site.
 
 ## Goals
 

@@ -78,7 +78,10 @@ describe('where a booking can open inside the page', () => {
   test.each([
     ['https://studio.ed5enterprise.com', true], ['https://sign.studio.ed5enterprise.com', true], ['http://localhost:3000', true],
     ['https://ed5enterprise.com', false], ['http://studio.ed5enterprise.com', false], ['https://fadehouse.com', false], ['https://ed5enterprise.com.evil.com', false], ['https://evil-ed5enterprise.com', false]
-  ])('%s: %s', (origin, opens) => expect(opensHere(origin)).toBe(opens));
+  ])('%s: %s', (origin, opens) => expect(opensHere(origin, true)).toBe(opens));
+
+  // Boox still sends its own window to Stripe to pay, and Stripe won't open inside another page.
+  test('not until Boox can take the payment from there', () => expect(opensHere('https://fade.ed5enterprise.com')).toBe(false));
 });
 
 describe('how often Boox is asked', () => {
