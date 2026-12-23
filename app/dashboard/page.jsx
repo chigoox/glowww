@@ -6,6 +6,7 @@ import { Modal, Skeleton, message } from 'antd';
 import { useAuth } from '../../contexts/AuthContext';
 import { signOut } from '@/lib/auth';
 import { arrivalNotice, openingTab, planFor } from '@/lib/dashboard';
+import { askServer } from '@/lib/authFetch';
 import { getUserSites, updateSite } from '@/lib/sites';
 import { deleteSite } from '@/lib/siteRequests';
 import LoadError from '../Components/ui/LoadError';
@@ -18,6 +19,7 @@ import Overview from './tabs/Overview';
 import Sites from './tabs/Sites';
 
 const later = (load) => dynamic(load, { ssr: false, loading: () => <Skeleton active paragraph={{ rows: 8 }} className="mx-auto max-w-6xl" /> });
+const Messages = later(() => import('./tabs/Messages'));
 const Templates = later(() => import('./tabs/Templates'));
 const Analytics = later(() => import('./tabs/Analytics'));
 const Emails = later(() => import('./tabs/Emails'));
@@ -37,6 +39,7 @@ export default function Dashboard() {
   const [template, setTemplate] = useState(null); // what the site being made starts from
   const [picked, setPicked] = useState(null); // the id of a template chosen before arriving here
   const [settingsFor, setSettingsFor] = useState(null);
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     const { search } = window.location;
@@ -64,6 +67,10 @@ export default function Dashboard() {
     }
   }, [uid]);
   useEffect(() => { if (uid) loadSites(); }, [uid, loadSites]);
+  useEffect(() => {
+    // The number in the menu can wait: the Messages tab says so itself if it can't load.
+    if (uid) askServer('GET', '/api/messages?limit=1').then((answer) => setUnread(answer.unread), console.error);
+  }, [uid]);
 
   if (loading || !user || !tab) return <div className="p-8"><Skeleton active paragraph={{ rows: 10 }} /></div>;
 
@@ -124,6 +131,7 @@ export default function Dashboard() {
   const screens = {
     overview: () => <Overview name={name} user={person} sites={sites} planName={plan.name} maxSites={plan.maxSites} onCreate={onCreate} onOpen={open} actions={actions} />,
     sites: () => <Sites sites={sites} user={person} plan={plan} atLimit={atLimit} onCreate={onCreate} onSeePlans={full} actions={actions} />,
+    messages: () => <Messages onUnread={setUnread} />,
     templates: () => <Templates isAdmin={user.isAdmin} onUse={startFrom} picked={picked} onPicked={onPicked} />,
     analytics: () => <Analytics user={person} sites={sites} {...picking} />,
     emails: () => <Emails user={person} sites={sites} onCreate={onCreate} {...picking} />,
@@ -135,6 +143,7 @@ export default function Dashboard() {
     <Frame
       tab={tab}
       onOpen={open}
+      counts={{ messages: unread }}
       person={{ name, email: user.email, photo: userData?.photoURL || user.photoURL }}
       role={`${plan.name} plan`}
       elsewhere={user.isAdmin && { label: 'Platform admin', href: '/admin' }}

@@ -138,9 +138,11 @@ export default function CartDrawer({ open, onClose, config }) {
           maxWidth: widthDesktop,
           background: config?.style?.bg || '#ffffff',
           color: config?.style?.text || '#222',
-          boxShadow: shadowToCss(config?.style?.shadow),
+          boxShadow: open ? shadowToCss(config?.style?.shadow) : undefined,
+          // Hidden once it has slid away, so nobody can tab into a closed cart.
+          visibility: open ? 'visible' : 'hidden',
           transform: open ? 'translateX(0)' : `translateX(${side === 'right' ? '100%' : '-100%'})`,
-          transition: 'transform .33s cubic-bezier(.4,0,.2,1)',
+          transition: `transform .33s cubic-bezier(.4,0,.2,1), visibility 0s ${open ? '0s' : '.33s'}`,
           display: 'flex',
           flexDirection: 'column',
           borderLeft: side === 'right' ? `1px solid ${config?.style?.border || '#f0f0f0'}` : 'none',

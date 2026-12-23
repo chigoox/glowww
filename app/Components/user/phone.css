@@ -1,0 +1,21 @@
+/* A published page on a phone. lib/phoneLayout.js puts the marks on the blocks.
+   Each block's own place and size are written on the block, so these need !important. */
+@media (max-width: 640px) {
+  .site-block { box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important; }
+
+  .site-block.site-placed { position: relative !important; inset: auto !important; margin: 20px 16px !important; max-width: calc(100% - 32px) !important; }
+  .site-block .site-block.site-placed { margin: 12px 8px !important; max-width: calc(100% - 16px) !important; }
+  .site-block.site-placed-share { width: calc(100% - 32px) !important; }
+  .site-block .site-block.site-placed-share { width: calc(100% - 16px) !important; }
+  .site-block.site-placed-edge, .site-block .site-block.site-placed-edge { width: 100% !important; max-width: 100% !important; margin-inline: 0 !important; }
+  .site-block.site-placed-flush, .site-block .site-block.site-placed-flush { margin: 0 !important; }
+  .site-block.site-placed-picture { height: auto !important; min-height: 0 !important; }
+  .site-block.site-placed-nudged { transform: none !important; }
+
+  .site-grows { height: auto !important; }
+  .site-stack { display: block !important; }
+  .site-row { flex-wrap: wrap !important; }
+  .site-grid { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)) !important; }
+  .site-grid-pictures { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .site-big-words { font-size: min(40px, 11vw) !important; line-height: 1.15 !important; overflow-wrap: break-word; }
+}

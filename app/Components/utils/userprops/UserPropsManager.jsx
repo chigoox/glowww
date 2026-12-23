@@ -328,7 +328,7 @@ export const UserPropsManager = ({ visible, onClose, nodeId, title = t('userprop
   trigger={["click"]}
   placement="bottomLeft"
   arrow
-  destroyPopupOnHide
+  destroyOnHidden
   overlayClassName="bind-dropdown"
   menu={{ ...menuConfig, subMenuOpenDelay: 0.05, subMenuCloseDelay: 0.1 }}
   // Render to body to avoid any clipping from modal body scroll containers

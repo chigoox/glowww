@@ -43,6 +43,15 @@ it('shows a published page to anyone, and nothing the owner keeps to themselves'
   expect(JSON.stringify(seen)).not.toMatch(/private|example\.test/);
 });
 
+it('lists the pages for the menu, with nothing but their names and addresses', async () => {
+  const { pages } = await visit({ page: 'team' });
+  expect(pages).toEqual([
+    { key: 'home', name: 'Home', path: '/', parentKey: null, isHome: true },
+    { key: 'about-us', name: 'about', path: '/about-us', parentKey: null, isHome: false },
+    { key: 'team', name: 'team', path: '/team', parentKey: 'about-us', isHome: false }
+  ]);
+});
+
 it.each([['anncuts'], ['Ann Cuts'], ['Ann%20Cuts']])('finds the site as %s', async (name) => {
   expect((await visit({ username: 'ANN', site: name })).site?.id).toBe('live');
 });

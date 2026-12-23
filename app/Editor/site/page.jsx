@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../contexts/AuthContext';
 import { getSite, updateSite } from '../../../lib/sites';
@@ -14,24 +14,10 @@ import {
 // Import existing editor components
 import { Toolbox } from '../../Components/editor/ToolBox';
 import { Editor, Frame, useEditor } from "@craftjs/core";
-import { Box } from '../../Components/user/Layout/Box';
+import { blocks } from '../../Components/user/blocks';
 import { StyleMenu } from '../../Components/editor/StyleMenu';
 import SiteCanvas from '../../Components/theme/SiteCanvas';
-import { FlexBox } from '../../Components/user/Layout/FlexBox';
-import { Text } from '../../Components/user/Text/Text';
-import { GridBox } from '../../Components/user/Layout/GridBox';
-import { Image } from '../../Components/user/Media/Image';
-import { Button as CraftButton } from '../../Components/user/Interactive/Button';
-import { Link } from '../../Components/user/Interactive/Link';
-import { Paragraph } from '../../Components/user/Text/Paragraph';
-import { Video } from '../../Components/user/Media/Video';
-import { ShopFlexBox, ShopImage, ShopText } from '../../Components/user/Advanced/ShopFlexBox';
-import { FormInput } from '../../Components/user/Input';
 import EditorLayers from '../../Components/editor/EditorLayers';
-import { Form, FormInputDropArea } from '../../Components/user/Advanced/Form';
-import { Carousel } from '../../Components/user/Media/Carousel';
-import { NavBar, NavItem } from '../../Components/user/Nav/NavBar';
-import { Root } from '../../Components/core/Root';
 import { MultiSelectProvider } from '../../Components/utils/context/MultiSelectContext';
 import { SelectDropProvider, useSelectDrop } from '../../Components/utils/context/SelectDropContext';
 import EditorSettingsModal from '../../Components/ui/EditorSettingsModal';
@@ -47,6 +33,9 @@ import { planFor } from '@/lib/dashboard';
 import { editorPage } from '@/lib/editorPage';
 import { downloadPage } from '@/lib/pageFile';
 import { pageKey } from '@/lib/pageList';
+import { menuPages } from '@/lib/siteMenu';
+import { PagesProvider } from '../../Components/utils/context/PagesContext';
+import { takeable } from '@/lib/blockPlaces';
 import { shortcut } from '@/lib/shortcuts';
 import { sitePath } from '@/lib/siteAddress';
 
@@ -105,6 +94,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   }));
   const { pages, page, shown, opening, problem, save, history, dismissProblem, open, add, rename, remove, edited, saveNow } = useOpenPage({ uid: user.uid, siteId, query, actions });
   onEdit.current = edited;
+  const inMenu = useMemo(() => menuPages(pages), [pages]);
   const ready = Boolean(shown) && !opening;
 
   useDropPositionCorrection();
@@ -119,6 +109,12 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
   const undo = () => query.history.canUndo() && actions.history.undo();
   const redo = () => query.history.canRedo() && actions.history.redo();
+
+  const removePicked = () => {
+    const nodes = query.getNodes();
+    const going = takeable((id) => nodes[id]?.data, [...query.getEvent('selected').all()]);
+    if (going.length) actions.delete(going);
+  };
 
   // One entry in the list can be several steps for the editor, so go by the page itself.
   const goTo = (at) => {
@@ -138,7 +134,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   useEffect(() => {
     if (!ready) return undefined;
     const press = (event) => {
-      const wanted = { undo, redo, save: saveIt }[shortcut(event)];
+      const wanted = { undo, redo, save: saveIt, ...(enabled && { delete: removePicked }) }[shortcut(event)];
       if (!wanted) return;
       event.preventDefault();
       wanted();
@@ -196,6 +192,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   };
 
   return (
+    <PagesProvider pages={inMenu} siteName={site.name} openPage={page && pageKey(page)}>
     <div className="flex h-screen w-full flex-col">
       <div className="hidescroll relative z-40 overflow-x-auto border-b border-line bg-panel px-4 py-3">
         <div className="flex min-w-max items-center gap-2">
@@ -254,7 +251,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
       {/* Main Editor Area */}
       <div className="relative flex-1 overflow-hidden">
-        <div className={`relative isolate h-full overflow-auto bg-soft ${wide && enabled && layersOpen ? 'ml-68' : ''} ${wide && enabled && stylesOpen ? (useFigmaStyle ? 'mr-68' : 'mr-76') : ''}`}>
+        <div data-canvas-view className={`relative isolate h-full overflow-auto bg-soft ${wide && enabled && layersOpen ? 'ml-68' : ''} ${wide && enabled && stylesOpen ? (useFigmaStyle ? 'mr-68' : 'mr-76') : ''}`}>
           {opening && (
             <div role="status" className="absolute inset-0 z-50 flex justify-center bg-panel/90 px-6 pt-24">
               <span className="sr-only">Opening the page</span>
@@ -304,6 +301,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
       <TopPropsManager open={propsModalOpen} onClose={() => setPropsModalOpen(false)} />
       <EditorSettingsModal visible={settingsModalOpen} onClose={() => setSettingsModalOpen(false)} />
     </div>
+    </PagesProvider>
   );
 };
 
@@ -394,10 +392,7 @@ function SiteEditor() {
   return (
     <Editor
       onNodesChange={() => onEdit.current()}
-      resolver={{
-        Box, FlexBox, GridBox, Text, Image, CraftButton, Link, FormInputDropArea, Root,
-        Paragraph, Video, ShopFlexBox, ShopText, ShopImage, FormInput, Form, Carousel, NavBar, NavItem
-      }}
+      resolver={blocks}
     > 
         <MultiSelectProvider>
           <SelectDropProvider>

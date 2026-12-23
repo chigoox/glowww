@@ -1,5 +1,6 @@
 'use client'
 
+import { ownGap, sizedBy } from '@/lib/boxLayout';
 import React, { useRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNode, useEditor } from "@craftjs/core";
@@ -12,6 +13,7 @@ import { useMultiSelect } from '../../utils/context/MultiSelectContext';
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from "../support/PortalControls";
 import { shouldSkipPositionReset, normalizeUnit } from '../../utils/style/positioning';
+import { useTurned } from '../usePanelLook';
 
 export const Box = ({
   
@@ -380,6 +382,7 @@ placeContent,
 
 
    // Build computed styles
+  const turned = useTurned();
   const computedStyles = {
     // Layout & Position
     width: normalizeUnit(width, 'width'),
@@ -398,7 +401,7 @@ placeContent,
     visibility,
     float,
     clear,
-    boxSizing,
+    boxSizing: sizedBy(boxSizing, width),
     
     // Overflow - ensure valid values are always set
     // Overflow - handle precedence correctly (overflow should override overflowX/Y)
@@ -484,8 +487,8 @@ placeContent,
     justifyContent,
     alignContent,
     gap: normalizeUnit(gap, 'gap'),
-    rowGap: normalizeUnit(rowGap, 'gap'),
-    columnGap: normalizeUnit(columnGap, 'gap'),
+    rowGap: normalizeUnit(ownGap(rowGap), 'gap'),
+    columnGap: normalizeUnit(ownGap(columnGap), 'gap'),
 
     // Flexbox Item Properties  
     flex,
@@ -539,6 +542,7 @@ placeContent,
       ref={cardRef}
       style={{
         ...computedStyles,
+        ...turned,
         cursor: 'default'
       }}
       id={id}

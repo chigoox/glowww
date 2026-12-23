@@ -13,6 +13,7 @@ import SnapPositionHandle from '../../editor/SnapPositionHandle';
 import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from "../support/PortalControls";
+import usePanelLook from '../usePanelLook';
 
 export const Video = ({
   // Video Source
@@ -249,12 +250,7 @@ export const Video = ({
     opacity,
   };
 
-  // Remove undefined values
-  Object.keys(computedStyles).forEach(key => {
-    if (computedStyles[key] === undefined) {
-      delete computedStyles[key];
-    }
-  });
+  const look = usePanelLook(computedStyles);
 
   const getVideoElement = () => {
     if (!videoSrc) return null;
@@ -368,29 +364,6 @@ export const Video = ({
     );
   };
 
-  // Don't render until client-side
-  if (!isClient) {
-    return (
-      <div style={computedStyles}>
-        {videoSrc ? getVideoElement() : (
-          <div style={{
-            width: '100%',
-            height: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: '#f5f5f5',
-            color: '#999',
-            fontSize: '48px',
-            borderRadius: 'inherit'
-          }}>
-            <PlayCircleOutlined />
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div
       className={`${isSelected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isHovered && !hideEditorUI ? 'ring-1 ring-gray-300' : ''} ${isMultiSelected ? 'ring-2 ring-purple-500' : ''} ${className || ''}`}
@@ -400,7 +373,7 @@ export const Video = ({
         cursor: 'default',
         userSelect: 'none',
         pointerEvents: 'auto',
-        ...computedStyles
+        ...look
       }}
       id={id}
       title={title}

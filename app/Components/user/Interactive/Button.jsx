@@ -8,14 +8,20 @@ import {
   message
 } from 'antd';
 import { useCallback, useEffect, useRef, useState } from "react";
+import { siteLink } from '@/lib/siteMenu';
+import { usePages } from '../../utils/context/PagesContext';
+import dynamic from 'next/dynamic';
 import ContextMenu from "../../utils/context/ContextMenu";
 import { useCraftSnap } from '../../utils/craft/useCraftSnap';
 import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
-import ButtonSettings from "../support/ButtonSettings";
 import PortalControls from "../support/PortalControls";
+import { buttonStyle, startsAs } from './buttonStyle';
 // Corrected relative path to userProps hook
 import { useUserProps } from '../../utils/userprops/useUserProps';
+
+// Only owners open the settings, so visitors never download them.
+const ButtonSettings = dynamic(() => import('../support/ButtonSettings'), { ssr: false });
 
 const { TextArea } = Input;
 const { Title, Text } = Typography;
@@ -57,65 +63,56 @@ const ButtonComponent = ({
   size = "medium",
   
   // Dimensions
-  width = "auto",
-  height = "auto", 
-  minWidth = 80,
-  maxWidth = "",
-  minHeight = 32,
-  maxHeight = "",
-  
+  width,
+  height,
+  minWidth,
+  maxWidth,
+  minHeight,
+  maxHeight,
   // Position & Layout
-  position = "relative",
-  top = "",
-  right = "",
-  bottom = "",
-  left = "",
-  zIndex = 1,
-  display = "inline-flex",
-  visibility = "visible",
-  hidden = false,
-  
+  position,
+  top,
+  right,
+  bottom,
+  left,
+  zIndex,
+  display,
+  visibility,
+  hidden,
   // Spacing
-  margin = "5px 0",
-  padding = "8px 16px",
-  gap = 8,
-  
+  margin,
+  padding,
+  gap,
   // Typography
-  fontFamily = "Arial", 
-  fontSize = 14,
-  fontWeight = "400",
-  color = "#ffffff",
-  textAlign = "center",
-  textDecoration = "none",
-  
+  fontFamily,
+  fontSize,
+  fontWeight,
+  color,
+  textAlign,
+  textDecoration,
   // Background & Colors
-  backgroundColor = "#1890ff",
-  background = "",
-  backgroundImage = "",
-  
+  backgroundColor,
+  background,
+  backgroundImage,
   // Borders
-  border = "1px solid #1890ff",
-  borderRadius = 6,
-  borderWidth = 1,
-  borderStyle = "solid", 
-  borderColor = "#1890ff",
-  
+  border,
+  borderRadius,
+  borderWidth,
+  borderStyle,
+  borderColor,
   // Effects
-  boxShadow = "0 2px 4px rgba(0,0,0,0.1)",
-  opacity = 1,
-  transform = "none",
-  filter = "none",
-  transition = "all 0.3s ease",
-  
+  boxShadow,
+  opacity,
+  transform,
+  filter,
+  transition,
   // Flexbox
-  flexDirection = "row",
-  alignItems = "center", 
-  justifyContent = "center",
-  
+  flexDirection,
+  alignItems,
+  justifyContent,
   // Interaction
   disabled = false,
-  cursor = "pointer",
-  
+  cursor,
   // Link behavior
   href = "",
   target = "_blank",
@@ -257,47 +254,6 @@ const ButtonComponent = ({
     setIsClient(true);
   }, []);
 
-  // Force re-render when critical visual props change
-  useEffect(() => {
-    if (buttonRef.current && isClient) {
-      // Force style updates to ensure visual properties are applied
-      const element = buttonRef.current;
-      
-      // Colors
-      element.style.backgroundColor = backgroundColor || "#1890ff";
-      element.style.color = color || "#ffffff";
-      element.style.borderColor = borderColor || "#1890ff";
-      
-      // Typography
-      element.style.fontFamily = fontFamily || "Arial";
-      element.style.fontSize = typeof fontSize === 'number' ? `${fontSize}px` : (fontSize || "14px");
-      element.style.fontWeight = fontWeight || "400";
-      
-      // Borders
-      element.style.border = border || "1px solid #1890ff";
-      element.style.borderRadius = typeof borderRadius === 'number' ? `${borderRadius}px` : (borderRadius || "6px");
-      
-      // Effects
-      element.style.boxShadow = boxShadow || "0 2px 4px rgba(0,0,0,0.1)";
-      element.style.opacity = opacity !== undefined ? opacity : 1;
-      
-      // Layout
-      element.style.padding = padding || "8px 16px";
-      element.style.margin = margin || "5px 0";
-      
-      // Debug logging in development
-      if (process.env.NODE_ENV === 'development') {
-        console.log('Button visual props:', { 
-          backgroundColor, color, borderColor, fontSize, fontWeight, 
-          border, borderRadius, boxShadow, padding, margin 
-        });
-      }
-    }
-  }, [
-    backgroundColor, color, borderColor, fontFamily, fontSize, fontWeight,
-    border, borderRadius, boxShadow, opacity, padding, margin, isClient
-  ]);
-
   useEffect(() => {
     if (buttonRef.current && snapConnect) {
       snapConnect(buttonRef.current);
@@ -419,27 +375,11 @@ const ButtonComponent = ({
     }
   };
 
-  // Handle navigation
-  const handleNavigation = () => {
-    if (navigationType === 'external' && navigationUrl) {
-      if (openInNewTab) {
-        window.open(navigationUrl, '_blank');
-      } else {
-        window.location.href = navigationUrl;
-      }
-    } else if (navigationType === 'internal' && navigationPage) {
-      if (openInNewTab) {
-        window.open(navigationPage, '_blank');
-      } else {
-        window.location.href = navigationPage;
-      }
-    } else if (navigationType === 'scroll' && scrollTarget) {
-      const element = document.getElementById(scrollTarget);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
-      }
-    }
-  };
+  // Where it leads, if anywhere. Then it is a link, which people can open in a new
+  // tab and search engines can follow.
+  const { pages, base } = usePages();
+  const aims = { external: navigationUrl, internal: navigationPage, scroll: scrollTarget && `#${scrollTarget.replace(/^#/, '')}` };
+  const goesTo = siteLink(aims[navigationType], { base, pages });
 
   // Handle button click
   const handleButtonClick = (e) => {
@@ -489,9 +429,6 @@ const ButtonComponent = ({
     } catch (err) {
       console.warn('User prop binding failed:', err);
     }
-
-    // Handle navigation
-    handleNavigation();
   };
 
   // Handle button hover
@@ -515,85 +452,33 @@ const ButtonComponent = ({
     return <IconComponent style={{ fontSize: 'inherit' }} />;
   };
 
-  const buttonStyle = {
-    // First apply any props.style so our explicit styles can override
+  const look = {
     ...props.style,
-    
-    // Typography - ensure these have fallbacks
-    fontFamily: fontFamily || "Arial",
-    fontSize: fontSize || 14,
-    fontWeight: fontWeight || "400",
-    color: color || "#ffffff",
-    textAlign: textAlign || "center",
-    textDecoration: textDecoration || "none",
-    
-    // Background & Colors - ensure these are always applied and override props.style
-    backgroundColor: backgroundColor || "#1890ff",
-    background: background || "",
-    backgroundImage: backgroundImage || "",
-    
-    // Dimensions
-    width: width || "auto",
-    height: height || "auto",
-    minWidth: minWidth || 80,
-    maxWidth,
-    minHeight: minHeight || 32,
-    maxHeight,
-    
-    // Position & Layout
-    position: position || "relative",
-    top,
-    right,
-    bottom,
-    left,
-    zIndex: zIndex || 1,
-    display: display || "inline-flex",
-    visibility: hidden ? 'hidden' : (visibility || "visible"),
-    
-    // Spacing - ensure these have fallbacks
-    margin: margin || "5px 0",
-    padding: padding || "8px 16px",
-    
-    // Borders - ensure these have fallbacks
-    border: border || "1px solid #1890ff",
-    borderRadius: borderRadius || 6,
-    borderWidth: borderWidth || 1,
-    borderStyle: borderStyle || "solid",
-    borderColor: borderColor || "#1890ff",
-    
-    // Effects - ensure these have fallbacks
-    boxShadow: boxShadow || "0 2px 4px rgba(0,0,0,0.1)",
-    opacity: opacity !== undefined ? opacity : 1,
-    transform: transform || "none",
-    filter: filter || "none",
-    transition: transition || "all 0.3s ease",
-    
-    // Flexbox - ensure these have fallbacks
-    flexDirection: flexDirection || "row",
-    alignItems: alignItems || "center",
-    justifyContent: justifyContent || "center",
-    gap: showIcon && text ? (gap || 8) : 0,
-    
-    // Interaction
-    cursor: enabled ? 'move' : (cursor || "pointer"),
-    
-    // Button specific
-    outline: selected ? '2px solid #1890ff' : 'none',
-    userSelect: 'none'
+    ...buttonStyle({
+      ...props, width, height, minWidth, maxWidth, minHeight, maxHeight, position, top, right, bottom, left, zIndex, display, visibility, hidden,
+      margin, padding, gap, fontFamily, fontSize, fontWeight, color, textAlign, textDecoration, backgroundColor, background, backgroundImage,
+      border, borderRadius, borderWidth, borderStyle, borderColor, boxShadow, opacity, transform, filter, transition, flexDirection, alignItems, justifyContent
+    }),
+    cursor: enabled ? 'move' : cursor || 'pointer',
+    ...(enabled && selected && { outline: '2px solid #1890ff' })
   };
 
-  if (!isClient) {
-    return <div>Loading...</div>;
-  }
+  // In the editor it holds its own handles and settings, which no link or button may.
+  const Block = enabled ? 'div' : goesTo ? 'a' : 'button';
+  const leads = Block === 'a' ? { href: goesTo, ...(openInNewTab && { target: '_blank', rel: 'noopener noreferrer' }) } : Block === 'button' ? { type: 'button', disabled: disabled || undefined } : {};
 
   return (
-    <div
+    <Block
+      {...leads}
+      id={id || undefined}
+      aria-label={ariaLabel || undefined}
       ref={(ref) => {
         buttonRef.current = ref;
         // Guard against undefined connector in read-only/published contexts
         try { connect && typeof connect === 'function' && ref && connect(ref); } catch (e) { /* silent */ }
       }}
-      style={buttonStyle}
+      className={className || undefined}
+      style={look}
       onClick={handleButtonClick}
       onMouseEnter={() => {
         setIsHovered(true);
@@ -657,8 +542,7 @@ const ButtonComponent = ({
       )}
       
       {/* Settings modal */}
-      <ButtonSettings
-        visible={settingsVisible}
+      {enabled && settingsVisible && <ButtonSettings
         onClose={() => setSettingsVisible(false)}
         nodeId={nodeId}
         currentProps={{
@@ -778,8 +662,8 @@ const ButtonComponent = ({
             });
           });
         }}
-      />
-    </div>
+      />}
+    </Block>
   );
 };
 
@@ -797,65 +681,10 @@ Button.craft = {
     buttonType: "primary",
     size: "medium",
     
-    // Dimensions
-    width: "auto",
-    height: "auto",
-    minWidth: 80,
-    maxWidth: "",
-    minHeight: 32,
-    maxHeight: "",
-    
-    // Position & Layout
-    position: "relative",
-    top: "",
-    right: "",
-    bottom: "",
-    left: "",
-    zIndex: 1,
-    display: "inline-flex",
-    visibility: "visible",
-    hidden: false,
-    
-    // Spacing
-    margin: "5px 0",
-    padding: "8px 16px",
-    gap: 8,
-    
-    // Typography
-    fontFamily: "Arial",
-    fontSize: 14,
-    fontWeight: "400",
-    color: "#ffffff",
-    textAlign: "center",
-    textDecoration: "none",
-    
-    // Background & Colors
-    backgroundColor: "#1890ff",
-    background: "",
-    backgroundImage: "",
-    
-    // Borders
-    border: "1px solid #1890ff",
-    borderRadius: 6,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "#1890ff",
-    
-    // Effects
-    boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-    opacity: 1,
-    transform: "none",
-    filter: "none",
-    transition: "all 0.3s ease",
-    
-    // Flexbox
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    
+    ...startsAs,
+
     // Interaction
     disabled: false,
-    cursor: "pointer",
     
     // Link behavior
     href: "",

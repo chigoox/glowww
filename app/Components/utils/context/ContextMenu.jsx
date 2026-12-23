@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Card, Slider, ColorPicker, Button, Tooltip, Divider } from 'antd';
+import { Card, Slider, ColorPicker, Button, Tooltip, Divider, message } from 'antd';
 import { 
   BorderOutlined, 
   RadiusUprightOutlined, 
@@ -37,6 +37,7 @@ import { Link } from '../../user/Interactive/Link';
 import { Form } from '../../user/Advanced/Form';
 import { ShopFlexBox } from '../../user/Advanced/ShopFlexBox';
 import { useRecentComponents } from '../craft/useRecentComponents';
+import { NEEDS_FORM, placeFor } from '@/lib/blockPlaces';
 
 const ContextMenu = ({ 
   visible, 
@@ -299,45 +300,12 @@ const ContextMenu = ({
           return;
         }
 
-        // Find suitable parent for adding the component
-        const findSuitableParent = (startNodeId) => {
-          let currentId = startNodeId;
-          let attempts = 0;
-          
-          while (currentId && currentId !== 'ROOT' && attempts < 10) {
-            attempts++;
-            try {
-              const currentNode = query.node(currentId).get();
-              if (currentNode && currentNode.data) {
-                // Check multiple ways to determine if this can accept children
-                const hasCanvasProp = currentNode.data.props && currentNode.data.props.canvas;
-                const isKnownContainer = currentNode.data.displayName === 'Box' || 
-                                       currentNode.data.displayName === 'FlexBox' || 
-                                       currentNode.data.displayName === 'GridBox';
-                
-                // Check if the node has been set up to accept children via CraftJS rules
-                const canAcceptChildren = hasCanvasProp || isKnownContainer;
-                
-                
-                
-                if (canAcceptChildren) {
-                  return currentId;
-                }
-                
-                currentId = currentNode.data.parent;
-              } else {
-                break;
-              }
-            } catch (error) {
-              break;
-            }
-          }
-          
-          // Last resort: use ROOT
-          return 'ROOT';
-        };
-
-        const parentId = findSuitableParent(targetNodeId);
+        const nodes = query.getNodes();
+        const parentId = placeFor((id) => nodes[id]?.data, targetNodeId, componentName);
+        if (!parentId) {
+          message.info(NEEDS_FORM);
+          return onClose();
+        }
         
         // Create and add the new component with proper props for containers
         let componentProps = {};

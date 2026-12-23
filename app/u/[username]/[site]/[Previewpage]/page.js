@@ -5,23 +5,13 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { Editor, Element, Frame } from '@craftjs/core';
 
 // Craft user components
-import { Box } from '../../../../Components/user/Layout/Box';
-import { FlexBox } from '../../../../Components/user/Layout/FlexBox';
-import { Text } from '../../../../Components/user/Text/Text';
-import { GridBox } from '../../../../Components/user/Layout/GridBox';
-import { Image } from '../../../../Components/user/Media/Image';
-import { Button } from '../../../../Components/user/Interactive/Button';
-import { Link } from '../../../../Components/user/Interactive/Link';
-import { Paragraph } from '../../../../Components/user/Text/Paragraph';
-import { Video } from '../../../../Components/user/Media/Video';
-import { ShopFlexBox, ShopImage, ShopText } from '../../../../Components/user/Advanced/ShopFlexBox';
-import { FormInput } from '../../../../Components/user/Input';
-import { Form, FormInputDropArea } from '../../../../Components/user/Advanced/Form';
-import { Carousel } from '../../../../Components/user/Media/Carousel';
-import { NavBar, NavItem } from '../../../../Components/user/Nav/NavBar';
+import { blocks } from '../../../../Components/user/blocks';
 import { Root } from '../../../../Components/core/Root';
 import { MultiSelectProvider } from '../../../../Components/utils/context/MultiSelectContext';
 import { PagesProvider } from '../../../../Components/utils/context/PagesContext';
+import { LivePageProvider, livePageOf } from '../../../../Components/user/form/FormContext';
+import { phoneReady } from '@/lib/phoneLayout';
+import '@/app/Components/user/phone.css';
 
 import { askServer } from '../../../../../lib/authFetch';
 import { useShop } from '../../../../../contexts/CartContext';
@@ -35,7 +25,10 @@ export default function PreviewSinglePage() {
 	const [pageContent, setPageContent] = useState(null); // serialized object or string
 	const [pageTitle, setPageTitle] = useState('');
 	const [shopSite, setShopSite] = useState(null); // whose shop this page belongs to
+	const [sitePages, setSitePages] = useState([]);
 	useShop(shopSite);
+	const [pageId, setPageId] = useState(null);
+	const livePage = useMemo(() => livePageOf(shopSite, pageId), [shopSite, pageId]);
 	const [debugInfo, setDebugInfo] = useState(null); // Store debug info about the page load
 
 	const targetKey = useMemo(() => (Array.isArray(Previewpage) ? Previewpage[0] : Previewpage), [Previewpage]);
@@ -108,11 +101,13 @@ export default function PreviewSinglePage() {
 				setIsLoading(true);
 
 				// A draft only opens for its owner or an admin; the server decides.
-				const { site: publicSite, page } = await askServer('GET', `/api/public/site?${new URLSearchParams({ username, site, page: targetKey })}`);
+				const { site: publicSite, page, pages } = await askServer('GET', `/api/public/site?${new URLSearchParams({ username, site, page: targetKey })}`);
 				if (isMounted) {
 					setShopSite(publicSite);
+					setSitePages(pages);
 					setPageTitle(page.name || page.slug || 'Untitled');
 					setPageContent(page.content); // raw object
+					setPageId(page.id);
 					setDebugInfo({
 						site: publicSite,
 						page: { ...page, content: '[CONTENT_OBJECT]' }, // Don't store full content in debug
@@ -132,36 +127,11 @@ export default function PreviewSinglePage() {
 		return () => { isMounted = false; };
 	}, [username, site, targetKey]);
 
-  // Frame data + resolver & sanitization hooks MUST come before any conditional returns
+  // Frame data + sanitization hooks MUST come before any conditional returns
   const rawFrameData = useMemo(() => {
     if (!pageContent) return null;
     return typeof pageContent === 'string' ? pageContent : JSON.stringify(pageContent);
   }, [pageContent]);
-
-	// Resolver map stable reference
-	const resolverMap = useMemo(() => ({
-		Box,
-		FlexBox,
-		Text,
-		GridBox,
-		Image,
-		Button,
-		CraftButton: Button, // Map legacy CraftButton to Button
-		Link,
-		Paragraph,
-		Video,
-		ShopFlexBox,
-		ShopImage,
-		ShopText,
-		FormInput,
-		Form,
-		FormInputDropArea,
-		Carousel,
-		NavBar,
-		NavItem,
-		Root,
-		Element,
-	}), []);
 
 	// Sanitizer (must be stable across renders)
 	const sanitizeSerializedData = useCallback((rawJsonString) => {
@@ -170,7 +140,7 @@ export default function PreviewSinglePage() {
 			if (!data || typeof data !== 'object') return rawJsonString; // nothing to do
 
 			const sanitized = {};
-			const resolverNames = new Set(Object.keys(resolverMap));
+			const resolverNames = new Set(Object.keys(blocks));
 			let modified = false;
 			let autoCounter = 0;
 
@@ -245,9 +215,10 @@ export default function PreviewSinglePage() {
 			console.error('[Preview sanitize] Failed to sanitize serialized data:', err);
 			return rawJsonString; // fall back
 		}
-	}, [resolverMap]);
+	}, []);
 
 	const safeFrameData = useMemo(() => rawFrameData ? sanitizeSerializedData(rawFrameData) : null, [rawFrameData, sanitizeSerializedData]);
+	const shownFrameData = useMemo(() => JSON.stringify(phoneReady(JSON.parse(safeFrameData || '{}'))), [safeFrameData]);
   // Conditional UI below must not change hook order; keep returns after hooks defined above
 	if (isLoading) {
 		return (
@@ -541,35 +512,14 @@ export default function PreviewSinglePage() {
 				)}
 
 				<div className="w-full overflow-auto">
+					<LivePageProvider value={livePage}>
 					<Editor
-					resolver={{
-						Box,
-						FlexBox,
-						Text,
-						GridBox,
-						Image,
-						Button,
-						CraftButton: Button, // Map legacy CraftButton to Button
-						Link,
-						Paragraph,
-						Video,
-						ShopFlexBox,
-						ShopImage,
-						ShopText,
-						FormInput,
-						Form,
-						FormInputDropArea,
-						Carousel,
-						NavBar,
-						NavItem,
-						Root,
-						Element,
-					}}
+					resolver={blocks}
 								enabled={false}
 							>
-								<PagesProvider>
+								<PagesProvider pages={sitePages} siteName={shopSite?.name}>
 									<MultiSelectProvider>
-										<Frame data={safeFrameData || rawFrameData || '{}'} className="w-full">
+										<Frame data={shownFrameData} className="w-full">
 											<Element
 												is={Root}
 												padding={0}
@@ -582,6 +532,7 @@ export default function PreviewSinglePage() {
 									</MultiSelectProvider>
 								</PagesProvider>
 							</Editor>
+					</LivePageProvider>
 			</div>
 		</div>
 	);

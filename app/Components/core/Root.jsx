@@ -1,5 +1,6 @@
 'use client'
 
+import { ownGap } from '@/lib/boxLayout';
 import React, { useRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNode, useEditor } from "@craftjs/core";
@@ -570,8 +571,8 @@ placeContent,
     justifyContent,
     alignContent,
     gap: processValue(gap, 'gap'),
-    rowGap: processValue(rowGap, 'gap'),
-    columnGap: processValue(columnGap, 'gap'),
+    rowGap: processValue(ownGap(rowGap), 'gap'),
+    columnGap: processValue(ownGap(columnGap), 'gap'),
 
     // Flexbox Item Properties  
     flex,

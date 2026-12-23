@@ -1,15 +1,18 @@
 'use client';
 import React from 'react';
 import { useCart } from '@/contexts/CartContext';
-import { Button } from 'antd';
+import { items as itemCount } from '@/lib/cartWords';
+import { wordsOn } from '@/lib/readable';
+import './cart.css';
 
-export default function CartStickyBar({ openDrawer }) {
+// On a phone, a way into the cart that stays in reach of a thumb.
+export default function CartStickyBar({ accent = '#171717', onOpen }) {
   const { subtotal, items, formatMoney } = useCart();
   if (!items.length) return null;
   return (
-    <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 4999, padding: '8px 12px', background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(6px)', boxShadow: '0 -2px 8px rgba(0,0,0,0.08)', display: 'flex', alignItems: 'center', gap: 12 }}>
-      <div style={{ fontSize: 13, flex: 1 }}>View cart • {formatMoney(subtotal)}</div>
-      <Button size="small" type="primary" onClick={openDrawer}>Open</Button>
+    <div className="site-cart-bar">
+      <span>{itemCount(items.reduce((all, item) => all + item.qty, 0))}, {formatMoney(subtotal)}</span>
+      <button type="button" style={{ background: accent, color: wordsOn(accent) }} onClick={onOpen}>View cart</button>
     </div>
   );
 }

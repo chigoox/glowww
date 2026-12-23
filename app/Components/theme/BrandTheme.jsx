@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useEditorSettings } from '../utils/context/EditorSettingsContext';
 import { REMEMBERED_LOOK, antTheme, isDark, lookToShow, pickedColors } from '../../../lib/appTheme';
 
-const Look = createContext({ dark: true });
+const Look = createContext({ dark: true, antd: undefined });
 export const useLook = () => useContext(Look);
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -66,7 +66,7 @@ export default function BrandTheme({ children }) {
   }, [antd]);
 
   return (
-    <Look.Provider value={useMemo(() => ({ dark }), [dark])}>
+    <Look.Provider value={useMemo(() => ({ dark, antd }), [dark, antd])}>
       <ConfigProvider theme={antd}>{children}</ConfigProvider>
     </Look.Provider>
   );

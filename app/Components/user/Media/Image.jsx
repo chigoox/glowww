@@ -12,6 +12,7 @@ import { useMultiSelect } from '../../utils/context/MultiSelectContext';
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from "../support/PortalControls";
 import { positionalStyles, sizeStyles, normalizeUnit, shouldSkipPositionReset } from '../../utils/style/positioning';
+import usePanelLook from '../usePanelLook';
 
 const placeholderURL = 'https://images.unsplash.com/photo-1750797490751-1fc372fdcf88?q=80&w=764&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D';
 
@@ -259,25 +260,7 @@ export const Image = ({
     objectPosition,
   };
 
-  // Remove undefined values
-  Object.keys(computedStyles).forEach(key => {
-    if (computedStyles[key] === undefined) {
-      delete computedStyles[key];
-    }
-  });
-
-  // Don't render until client-side
-  if (!isClient) {
-    return (
-      <div style={computedStyles}>
-        <img
-          src={src}
-          alt={alt}
-          style={{ width: '100%', height: '100%', objectFit, objectPosition, }}
-        />
-      </div>
-    );
-  }
+  const look = usePanelLook(computedStyles);
 
   return (
     <div
@@ -288,7 +271,7 @@ export const Image = ({
         cursor: 'default',
         userSelect: 'none',
         pointerEvents: 'auto',
-        ...computedStyles
+        ...look
       }}
       id={id}
       title={title}

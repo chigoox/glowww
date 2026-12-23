@@ -5,20 +5,7 @@ import { useParams } from 'next/navigation';
 import { Editor, Element, Frame } from "@craftjs/core";
 
 // Import all user components for rendering
-import { Box } from '../../Components/user/Layout/Box';
-import { FlexBox } from '../../Components/user/Layout/FlexBox';
-import { Text } from '../../Components/user/Text/Text';
-import { GridBox } from '../../Components/user/Layout/GridBox';
-import { Image } from '../../Components/user/Media/Image';
-import { Button } from '../../Components/user/Interactive/Button';
-import { Link } from '../../Components/user/Interactive/Link';
-import { Paragraph } from '../../Components/user/Text/Paragraph';
-import { Video } from '../../Components/user/Media/Video';
-import { ShopFlexBox, ShopImage, ShopText } from '../../Components/user/Advanced/ShopFlexBox';
-import { FormInput } from '../../Components/user/Input';
-import { Form, FormInputDropArea } from '../../Components/user/Advanced/Form';
-import { Carousel } from '../../Components/user/Media/Carousel';
-import { NavBar, NavItem } from '../../Components/user/Nav/NavBar';
+import { blocks } from '../../Components/user/blocks';
 import { Root } from '../../Components/core/Root';
 
 // Import save operations hook to load auto-saved projects
@@ -26,6 +13,7 @@ import useSaveOperations from '../../Components/utils/export/useSaveOperations';
 
 // Import context providers needed for preview
 import { MultiSelectProvider } from '../../Components/utils/context/MultiSelectContext';
+import { menuPages } from '@/lib/siteMenu';
 import { PagesProvider } from '../../Components/utils/context/PagesContext';
 
 /**
@@ -387,30 +375,9 @@ export default function PreviewPage() {
       {/* Page Content */}
       <div className="w-full overflow-auto">
         <div className="w-full max-w-none">
-          <PagesProvider>
+          <PagesProvider pages={menuPages(projectData.pages)}>
             <Editor
-              resolver={{
-                Box,
-                FlexBox,
-                Text,
-                GridBox,
-                Image,
-                Button,
-                Link,
-                Paragraph,
-                Video,
-                ShopFlexBox,
-                ShopImage,
-                ShopText,
-                FormInput,
-                Form,
-                FormInputDropArea,
-                Carousel,
-                NavBar,
-                NavItem,
-                Root,
-                Element
-              }}
+              resolver={blocks}
               enabled={false} // Disable editing in preview mode
             >
               <MultiSelectProvider>

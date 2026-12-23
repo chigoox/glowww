@@ -711,6 +711,8 @@ const applyPositioning = useCallback((nodeId, position, containerIdUsed = 'ROOT'
   if (isPosDragActive() || isRecentPosCommit(nodeId)) {
       return;
     }
+    // Questions sit one under another on their form, wherever they were dropped on it.
+    if (query.node(nodeId).get()?.data.name === 'FormInput') return;
     // Get the actual component dimensions for precision
     const componentDimensions = getExistingComponentDimensions(nodeId);
     
@@ -761,7 +763,6 @@ const applyPositioning = useCallback((nodeId, position, containerIdUsed = 'ROOT'
               const deltaY = usedRect.top - parentRect.top;
               px = parentRect.left
               py = parentRect.top
-              console.log(parentRect)
               finalX -= deltaX;
               finalY -= deltaY;
               // Clamp within parent bounds
@@ -773,7 +774,6 @@ const applyPositioning = useCallback((nodeId, position, containerIdUsed = 'ROOT'
                 finalX = Math.min(Math.max(0, finalX), maxX);
                 finalY = Math.min(Math.max(0, finalY), maxY);
               }
-              console.log('🧭 Adjusted position from', containerIdUsed, 'space to parent', parentId, { finalX, finalY, deltaX, deltaY });
             }
           } catch (adjErr) {
             console.warn('⚠️ Position adjustment failed', adjErr);

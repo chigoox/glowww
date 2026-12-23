@@ -32,3 +32,10 @@ it('saves with Ctrl+S or Cmd+S even in the middle of typing', () => {
   const target = { tagName: 'DIV', isContentEditable: true };
   expect([press('s', { target, ctrlKey: true }), press('s', { metaKey: true }), press('s', { target }), press('s')]).toEqual(['save', 'save', null, null]);
 });
+
+it('takes away the picked block with Delete or Backspace, but never from a box, a dialog or with Ctrl held', () => {
+  const inDialog = { tagName: 'BUTTON', closest: (wanted) => (wanted === '[role="dialog"]' ? {} : null) };
+  const button = { tagName: 'BUTTON', closest: () => null };
+  expect([press('Delete'), press('Backspace'), press('Delete', { target: button })]).toEqual(['delete', 'delete', 'delete']);
+  expect([press('Backspace', { target: { tagName: 'INPUT', type: 'text' } }), press('Delete', { target: inDialog }), press('Backspace', { ctrlKey: true }), press('Delete', { altKey: true })]).toEqual([null, null, null, null]);
+});

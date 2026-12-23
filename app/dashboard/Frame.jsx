@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Avatar, Button, Drawer, Layout, Menu } from 'antd';
-import { AppstoreOutlined, BarChartOutlined, CloudServerOutlined, GlobalOutlined, HomeOutlined, LogoutOutlined, MailOutlined, MenuOutlined, ShoppingOutlined, SwapOutlined, TeamOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
+import { Avatar, Badge, Button, Drawer, Layout, Menu } from 'antd';
+import { AppstoreOutlined, BarChartOutlined, CloudServerOutlined, GlobalOutlined, HomeOutlined, InboxOutlined, LogoutOutlined, MailOutlined, MenuOutlined, ShoppingOutlined, SwapOutlined, TeamOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
 import BrandMark from '../Components/theme/BrandMark';
 import useIsMobile from '../Hooks/useIsMobile';
 import { TABS } from '@/lib/dashboard';
@@ -9,6 +9,7 @@ import { TABS } from '@/lib/dashboard';
 const ICONS = {
   overview: <HomeOutlined />,
   sites: <GlobalOutlined />,
+  messages: <InboxOutlined />,
   templates: <AppstoreOutlined />,
   analytics: <BarChartOutlined />,
   emails: <MailOutlined />,
@@ -18,7 +19,11 @@ const ICONS = {
   services: <CloudServerOutlined />
 };
 
-function SideMenu({ name, tabs, tab, onOpen, elsewhere, person, role, onAccount, onSignOut }) {
+const withCount = (label, waiting) => (
+  waiting ? <span className="flex items-center justify-between gap-2">{label}<span><Badge count={waiting} aria-hidden="true" /><span className="sr-only">, {waiting} new</span></span></span> : label
+);
+
+function SideMenu({ name, tabs, tab, counts = {}, onOpen, elsewhere, person, role, onAccount, onSignOut }) {
   const who = (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar size={36} src={person.photo} icon={<UserOutlined />} className="shrink-0" alt="" />
@@ -36,7 +41,7 @@ function SideMenu({ name, tabs, tab, onOpen, elsewhere, person, role, onAccount,
           mode="inline"
           selectedKeys={[tab]}
           onClick={({ key }) => onOpen(key)}
-          items={tabs.map(({ key, label }) => ({ key, label, icon: ICONS[key] }))}
+          items={tabs.map(({ key, label }) => ({ key, label: withCount(label, counts[key]), title: label, icon: ICONS[key] }))}
           style={{ border: 'none' }}
         />
       </nav>
@@ -51,7 +56,8 @@ function SideMenu({ name, tabs, tab, onOpen, elsewhere, person, role, onAccount,
   );
 }
 
-// The menu and header around a set of tabs. `elsewhere` is { label, href } for the way
+// The menu and header around a set of tabs. `counts` is how many new things wait on each
+// tab, by its key. `elsewhere` is { label, href } for the way
 // between somebody's own dashboard and the platform admin.
 export default function Frame({ name = 'Dashboard', tabs = TABS, tab, onOpen, children, ...account }) {
   const isMobile = useIsMobile();

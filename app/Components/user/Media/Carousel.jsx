@@ -35,6 +35,7 @@ import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
 import ResizeHandles from "../support/ResizeHandles";
 import PortalControls from '../support/PortalControls';
+import usePanelLook from '../usePanelLook';
 
 const { TabPane } = Tabs;
 
@@ -791,7 +792,6 @@ export const Carousel = ({
   
   // Carousel Data
   slides = [],
-  currentSlide = 0,
   
   // Carousel Settings
   autoplay = false,
@@ -907,7 +907,9 @@ export const Carousel = ({
   const carouselRef = useRef(null);
   const dragRef = useRef(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const [internalCurrentSlide, setInternalCurrentSlide] = useState(currentSlide);
+  // Which slide is showing is up to whoever is looking, so it is never saved with the page.
+  const [showing, setShowing] = useState(0);
+  const slideAt = Math.min(showing, Math.max(slides.length - 1, 0));
   const [isClient, setIsClient] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -956,14 +958,8 @@ export const Carousel = ({
     connectElements();
     
     // Also reconnect when the component is selected or when nodeId changes
-    const timer = setTimeout(() => {
-      connectElements();
-      // Reduce logging frequency for connector re-establishment
-      if (Math.random() < 0.1) { // Only log 10% of the time
-        console.log('🔗 Connectors re-established for Carousel node:', nodeId);
-      }
-    }, 100); // Give DOM time to settle
-    
+    const timer = setTimeout(connectElements, 100); // Give DOM time to settle
+
     return () => clearTimeout(timer);
   }, [snapConnect, drag, selected, nodeId]); // Use 'selected' for Carousel as that's how it's defined
 
@@ -993,15 +989,11 @@ export const Carousel = ({
     if (!autoplay || slides.length <= 1) return;
 
     const interval = setInterval(() => {
-      setInternalCurrentSlide(prev => {
-        const next = infinite ? (prev + 1) % slides.length : Math.min(prev + 1, slides.length - 1);
-        setProp(props => props.currentSlide = next);
-        return next;
-      });
+      setShowing((at) => (infinite ? (at + 1) % slides.length : Math.min(at + 1, slides.length - 1)));
     }, autoplayInterval);
 
     return () => clearInterval(interval);
-  }, [autoplay, autoplayInterval, slides.length, infinite, setProp]);
+  }, [autoplay, autoplayInterval, slides.length, infinite]);
 
   // Helper function to process values
   const processValue = (value, property) => {
@@ -1035,6 +1027,7 @@ export const Carousel = ({
     overflow: 'hidden',
     cursor: selected ? 'grab' : 'default'
   };
+  const look = usePanelLook(computedStyles);
 
   // Safe min dimension parsing (avoid coercing explicit 0 to fallback)
   const parseNonNegativeInt = (val) => {
@@ -1049,23 +1042,18 @@ export const Carousel = ({
   const safeMinHeight = parseNonNegativeInt(minHeight) ?? 20; // 20px fallback
 
   // Navigation functions
-  const goToSlide = (index) => {
-    setInternalCurrentSlide(index);
-    setProp(props => props.currentSlide = index);
-  };
-
   const nextSlide = () => {
     const next = infinite 
-      ? (internalCurrentSlide + 1) % slides.length 
-      : Math.min(internalCurrentSlide + 1, slides.length - 1);
-    goToSlide(next);
+      ? (slideAt + 1) % slides.length 
+      : Math.min(slideAt + 1, slides.length - 1);
+    setShowing(next);
   };
 
   const prevSlide = () => {
     const prev = infinite 
-      ? internalCurrentSlide === 0 ? slides.length - 1 : internalCurrentSlide - 1
-      : Math.max(internalCurrentSlide - 1, 0);
-    goToSlide(prev);
+      ? slideAt === 0 ? slides.length - 1 : slideAt - 1
+      : Math.max(slideAt - 1, 0);
+    setShowing(prev);
   };
 
   const updateCarousel = (updates) => {
@@ -1076,7 +1064,6 @@ export const Carousel = ({
 
   const getCurrentCarouselData = () => ({
     slides,
-    currentSlide: internalCurrentSlide,
     autoplay,
     autoplayInterval,
     showArrows,
@@ -1100,7 +1087,7 @@ export const Carousel = ({
           cursor: 'default',
           userSelect: 'none',
           pointerEvents: 'auto',
-          ...computedStyles
+          ...look
         }}
         id={id}
         title={title}
@@ -1159,7 +1146,7 @@ export const Carousel = ({
               <CarouselSlide
                 key={index}
                 slide={slide}
-                isActive={index === internalCurrentSlide}
+                isActive={index === slideAt}
                 imageStyles={imageStyles}
                 videoStyles={videoStyles}
                 captionStyles={captionStyles}
@@ -1261,13 +1248,13 @@ export const Carousel = ({
                     height: 12,
                     borderRadius: '50%',
                     border: 'none',
-                    background: index === internalCurrentSlide 
+                    background: index === slideAt 
                       ? 'rgba(255,255,255,0.9)' 
                       : 'rgba(255,255,255,0.4)',
                     cursor: 'pointer',
                     transition: 'background 0.2s'
                   }}
-                  onClick={() => goToSlide(index)}
+                  onClick={() => setShowing(index)}
                 />
               ))}
             </div>
@@ -1323,7 +1310,6 @@ Carousel.craft = {
     border: "none",
     boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
     slides: [],
-    currentSlide: 0,
     autoplay: false,
     autoplayInterval: 3000,
     showArrows: true,
@@ -1387,7 +1373,7 @@ Carousel.craft = {
         "borderRadius", "backgroundColor", "border", "boxShadow",
         
         // Carousel Data & Control
-        "slides", "currentSlide",
+        "slides",
         
         // Carousel Settings
         "autoplay", "autoplayInterval", "showArrows", "showDots", 

@@ -11,6 +11,7 @@ import { useUserProps } from '../../utils/userprops/useUserProps';
 import BindSelector from '../support/BindSelector';
 import TypeHere from './TypeHere';
 import { positionalStyles, sizeStyles, normalizeUnit, shouldSkipPositionReset } from '../../utils/style/positioning';
+import { useTurned } from '../usePanelLook';
 
 export const Text = ({
   // Content
@@ -640,6 +641,7 @@ export const Text = ({
   });
 
   // Build computed styles
+  const turned = useTurned();
   const computedStyles = {
     ...sizeStyles({ width, height, minWidth, minHeight, maxWidth, maxHeight }),
     display,
@@ -681,6 +683,7 @@ export const Text = ({
     opacity,
     filter: filter || undefined,
     backdropFilter: backdropFilter || undefined,
+    boxShadow: boxShadow !== 'none' ? boxShadow : undefined,
     clipPath: clipPath || undefined,
     mask: mask || undefined,
     mixBlendMode,
@@ -715,6 +718,7 @@ export const Text = ({
       ref={wrapperRef}
       style={{
         ...computedStyles,
+        ...turned,
         // removed forced position override; keep cursor logic only
         cursor: isEditing ? 'text' : 'default'
       }}

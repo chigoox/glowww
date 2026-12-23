@@ -1,0 +1,13 @@
+.site-cart-button { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--link-color, inherit); cursor: pointer; }
+.site-cart-button .is-count, .site-cart-button .is-dot { position: absolute; border-radius: 10px; }
+.site-cart-button .is-count { top: 2px; right: 0; min-width: 18px; padding: 0 5px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; }
+.site-cart-button .is-dot { top: 8px; right: 8px; width: 8px; height: 8px; }
+
+.site-cart-bar { display: none; }
+@media (max-width: 640px) {
+  .site-cart-bar {
+    position: fixed; inset: auto 0 0; z-index: 4999; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid rgb(0 0 0 / 0.12); background: #fff; color: #171717; font-size: 16px;
+  }
+  .site-cart-bar button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; }
+}

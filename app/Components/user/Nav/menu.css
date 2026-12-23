@@ -1,0 +1,87 @@
+/* The menu of a website somebody built. Its colors and sizes come from menuStyle.js. */
+.site-menu { font-family: var(--link-font); }
+.site-menu.is-moving { transition: transform 0.3s, background-color 0.3s, box-shadow 0.3s, padding 0.3s; }
+.site-menu-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--menu-gap); width: 100%; min-height: inherit; margin: 0 auto; }
+
+.site-menu-logo { display: inline-flex; align-items: center; min-width: min-content; max-width: 100%; order: 1; text-decoration: none; overflow-wrap: break-word; text-wrap: balance; line-height: 1.2; font-size: calc(var(--logo-size) * var(--logo-scale, 1)); }
+.site-menu-logo:has(img) { min-width: 0; }
+.site-menu-logo img { display: block; width: auto; max-width: 100%; height: calc(var(--logo-size) * var(--logo-scale, 1)); object-fit: contain; }
+.site-menu-links { order: 2; flex: 1; min-width: 0; }
+.site-menu-side { order: 3; display: flex; flex: 0 0.05 auto; align-items: center; gap: 12px; }
+.site-menu-side:empty { display: none; }
+
+.logo-right .site-menu-logo { order: 3; }
+.logo-right .site-menu-side { order: 1; }
+.logo-center .site-menu-inner { flex-wrap: wrap; }
+.logo-center .site-menu-logo { flex: 1 0 100%; justify-content: center; }
+.site-menu.is-column .site-menu-inner { flex-direction: column; align-items: stretch; }
+
+.site-menu-pages, .site-menu-under, .site-menu-phone ul { margin: 0; padding: 0; list-style: none; }
+.site-menu-pages { display: flex; flex-wrap: wrap; align-items: center; }
+.site-menu-pages.is-vertical { flex-direction: column; align-items: stretch; }
+.site-menu-pages > li { position: relative; display: flex; align-items: center; margin: var(--link-margin); border-radius: var(--link-radius); }
+.site-menu-pages > li > a {
+  padding: var(--link-padding); border-radius: var(--link-radius); color: var(--link-color); text-decoration: none; text-shadow: var(--link-shadow);
+  font-size: var(--link-size); font-weight: var(--link-weight); line-height: 1.5;
+}
+.site-menu-pages > li > a:hover { background: var(--link-hover-bg); }
+.site-menu-pages > li > a[aria-current] { background: var(--link-open-bg); color: var(--link-open); font-weight: var(--link-open-weight); }
+
+.has-under > button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 36px; margin-left: -10px; padding: 0; border: 0; border-radius: var(--link-radius); background: none; color: var(--link-color); cursor: pointer; }
+.has-under > button svg { transition: transform 0.15s; }
+.has-under.is-open > button svg { transform: rotate(180deg); }
+.site-menu-under {
+  position: absolute; top: 100%; left: 0; z-index: 1; display: none; box-sizing: border-box; min-width: var(--under-width); max-width: min(320px, 90vw);
+  padding: var(--under-padding); border: var(--under-border); border-radius: var(--under-radius); background: var(--under-bg); box-shadow: var(--under-shadow);
+}
+.site-menu-pages:not(.is-vertical) > li:last-child:not(:first-child) > .site-menu-under { right: 0; left: auto; }
+.has-under.is-open > .site-menu-under { display: block; }
+.site-menu-under a { display: block; padding: var(--under-link-padding); border-radius: var(--under-link-radius); color: var(--under-color); text-decoration: none; font-size: var(--under-size); font-weight: var(--under-weight); line-height: 1.5; }
+.site-menu-under a:hover, .site-menu-under a[aria-current] { background: var(--under-hover-bg); color: var(--under-hover); }
+
+.site-menu-button { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 6px 18px; border-radius: 6px; background: var(--button-bg); color: var(--button-color); text-decoration: none; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.site-menu-button:hover { filter: brightness(0.92); }
+
+.site-menu-open, .site-menu-close { align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--link-color); cursor: pointer; }
+.site-menu-open { display: none; }
+.site-menu-phone { box-sizing: border-box; max-width: none; max-height: none; margin: 0; padding: 12px 0 24px; border: 0; color: var(--panel-color); overflow-y: auto; overscroll-behavior: contain; }
+.site-menu-phone::backdrop { background: rgb(0 0 0 / 0.45); }
+.site-menu-phone.from-left, .site-menu-phone.from-right { width: min(320px, 85vw); height: 100dvh; }
+.site-menu-phone.from-left { inset: 0 auto 0 0; }
+.site-menu-phone.from-right { inset: 0 0 0 auto; }
+.site-menu-phone.from-top, .site-menu-phone.from-bottom { width: 100vw; max-height: 85dvh; }
+.site-menu-phone.from-top { inset: 0 0 auto; }
+.site-menu-phone.from-bottom { inset: auto 0 0; }
+.site-menu-close { display: flex; margin: 0 8px 8px auto; color: var(--panel-color); }
+.site-menu-phone a { display: block; padding: 12px 20px; color: var(--panel-color); text-decoration: none; font-family: var(--link-font); font-size: max(17px, var(--link-size)); line-height: 1.4; overflow-wrap: anywhere; }
+.site-menu-phone a:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.site-menu-phone a[aria-current] { color: var(--panel-open); font-weight: 700; }
+html:has(.site-menu-phone[open]) { overflow: hidden; }
+
+.site-menu a:focus-visible, .site-menu button:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+.site-menu-button:focus-visible { outline-offset: 2px; outline-color: var(--button-bg); }
+
+@media (hover: hover) {
+  .has-under:hover > .site-menu-under { display: block; }
+}
+@media (pointer: coarse) {
+  .site-menu-pages > li > a, .site-menu-button, .site-menu-under a { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }
+  .has-under > button { width: 44px; height: 44px; }
+}
+@media (max-width: 480px) {
+  .site-menu-inner { gap: 8px; }
+  .site-menu-side { gap: 4px; }
+  .site-menu-logo:not(:has(img)) { font-size: min(20px, calc(var(--logo-size) * var(--logo-scale, 1))); }
+  .site-menu-button { padding: 6px 12px; font-size: 15px; text-align: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu-phone[open] { animation: site-menu-in 0.2s ease-out; }
+  .from-left { --menu-from: -100% 0; }
+  .from-right { --menu-from: 100% 0; }
+  .from-top { --menu-from: 0 -100%; }
+  .from-bottom { --menu-from: 0 100%; }
+  @keyframes site-menu-in { from { translate: var(--menu-from); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-menu.is-moving, .has-under > button svg { transition: none; }
+}

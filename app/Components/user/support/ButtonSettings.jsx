@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
-  Modal, 
   Tabs, 
   Input, 
   Select, 
@@ -38,6 +37,8 @@ import { useEditor } from '@craftjs/core';
 import dynamic from 'next/dynamic';
 import { getAllComponentsWithProps } from './PropExtractor';
 import { useUserProps } from '../../utils/userprops/useUserProps';
+import EditorDialog from '../../editor/EditorDialog';
+import LinkField from '../../editor/LinkField';
 import BindSelector from './BindSelector';
 
 // Dynamically import Monaco Editor to avoid SSR issues
@@ -62,13 +63,7 @@ const getAntdIcons = () => {
   ).sort();
 };
 
-const ButtonSettings = ({ 
-  visible, 
-  onClose, 
-  nodeId, 
-  currentProps,
-  onPropsChange 
-}) => {
+const ButtonSettings = ({ onClose, nodeId, currentProps }) => {
   const { query, actions } = useEditor();
   const { listUserPropPaths, getNodeMeta, getUserPropsTree, getGlobalTree, ensureGlobalLoaded, createGlobalPrimitive } = useUserProps();
   const { token } = theme.useToken();
@@ -106,6 +101,7 @@ const ButtonSettings = ({
   // Local state for settings
   const [activeTab, setActiveTab] = useState('appearance');
   const [iconSearch, setIconSearch] = useState('');
+  const [useSimpleEditor, setUseSimpleEditor] = useState(false);
   const [availableComponents, setAvailableComponents] = useState([]);
   const [selectedControl, setSelectedControl] = useState(null);
   const [editingControlIndex, setEditingControlIndex] = useState(-1);
@@ -114,7 +110,7 @@ const ButtonSettings = ({
   // Keep local controls in sync when props change or modal opens
   useEffect(() => {
     setControlsLocal(currentProps.controls || []);
-  }, [currentProps.controls, visible]);
+  }, [currentProps.controls]);
 
   // Get all available components for control targeting
   useEffect(() => {
@@ -122,7 +118,7 @@ const ButtonSettings = ({
       const components = getAllComponentsWithProps(query, nodeId);
       setAvailableComponents(components);
     }
-  }, [query, nodeId, visible]);
+  }, [query, nodeId]);
 
   // Get filtered icons based on search
   const filteredIcons = useMemo(() => {
@@ -135,24 +131,8 @@ const ButtonSettings = ({
 
   // Update props helper
   // Debounced updates to avoid focus loss on every keystroke
-  const debouncedTimers = useRef({});
-  const updateProp = (propName, value, opts = { debounce: false }) => {
-    const doSet = () => {
-      if (onPropsChange) {
-        onPropsChange({ [propName]: value });
-      } else if (actions) {
-        actions.setProp(nodeId, (props) => {
-          props[propName] = value;
-        });
-      }
-    };
-    if (opts.debounce) {
-      clearTimeout(debouncedTimers.current[propName]);
-      debouncedTimers.current[propName] = setTimeout(doSet, 250);
-    } else {
-      doSet();
-    }
-  };
+  // Changes this close together are one step to undo.
+  const updateProp = (propName, value) => actions.history.throttle(500).setProp(nodeId, (props) => { props[propName] = value; });
 
   // Control management
   const addControl = () => {
@@ -391,7 +371,7 @@ const ButtonSettings = ({
               <Text strong>Button Text</Text>
               <Input
                 value={currentProps.text || ''}
-                onChange={(e) => updateProp('text', e.target.value, { debounce: true })}
+                onChange={(e) => updateProp('text', e.target.value)}
                 placeholder="Enter button text"
                 style={{ marginTop: 4 }}
               />
@@ -835,41 +815,25 @@ const ButtonSettings = ({
       <Card title="Navigation Settings" size="small">
         <Space direction="vertical" style={{ width: '100%' }}>
           <div>
-            <Text strong>Navigation Type</Text>
+            <Text strong>When people press it</Text>
             <Select
               value={currentProps.navigationType}
               onChange={(value) => updateProp('navigationType', value)}
               style={{ width: '100%', marginTop: 4 }}
             >
-              <Option value="none">None</Option>
-              <Option value="external">External URL</Option>
-              <Option value="internal">Internal Page</Option>
-              <Option value="scroll">Scroll to Element</Option>
+              <Option value="none">Nothing</Option>
+              <Option value="internal">Opens a page of this site</Option>
+              <Option value="external">Opens another website, an email or a call</Option>
+              <Option value="scroll">Moves to a part of this page</Option>
             </Select>
           </div>
 
-          {currentProps.navigationType === 'external' && (
-            <div>
-              <Text strong>External URL</Text>
-              <Input
-                value={currentProps.navigationUrl}
-                onChange={(e) => updateProp('navigationUrl', e.target.value, { debounce: true })}
-                placeholder="https://example.com"
-                style={{ marginTop: 4 }}
-              />
-            </div>
-          )}
-
-          {currentProps.navigationType === 'internal' && (
-            <div>
-              <Text strong>Internal Page Path</Text>
-              <Input
-                value={currentProps.navigationPage}
-                onChange={(e) => updateProp('navigationPage', e.target.value, { debounce: true })}
-                placeholder="/about"
-                style={{ marginTop: 4 }}
-              />
-            </div>
+          {(currentProps.navigationType === 'external' || currentProps.navigationType === 'internal') && (
+            <LinkField
+              id="button-goes-to" label="Opens"
+              value={currentProps.navigationType === 'external' ? currentProps.navigationUrl : currentProps.navigationPage}
+              onChange={(link) => updateProp(currentProps.navigationType === 'external' ? 'navigationUrl' : 'navigationPage', link)}
+            />
           )}
 
           {currentProps.navigationType === 'scroll' && (
@@ -877,7 +841,7 @@ const ButtonSettings = ({
               <Text strong>Element ID to Scroll To</Text>
               <Input
                 value={currentProps.scrollTarget}
-                onChange={(e) => updateProp('scrollTarget', e.target.value, { debounce: true })}
+                onChange={(e) => updateProp('scrollTarget', e.target.value)}
                 placeholder="section-id"
                 style={{ marginTop: 4 }}
               />
@@ -901,8 +865,6 @@ const ButtonSettings = ({
   );
 
   const ScriptTab = () => {
-    const [useSimpleEditor, setUseSimpleEditor] = useState(false);
-    
     return (
       <Space direction="vertical" style={{ width: '100%' }} size="large">
         <Card title="Custom Script" size="small">
@@ -973,7 +935,7 @@ const ButtonSettings = ({
           Appearance
         </Space>
       ),
-      children: <AppearanceTab />
+      children: AppearanceTab()
     },
     {
       key: 'controls',
@@ -983,7 +945,7 @@ const ButtonSettings = ({
           Controls
         </Space>
       ),
-      children: <ControlsTab />
+      children: ControlsTab()
     },
     {
       key: 'navigation',
@@ -993,7 +955,7 @@ const ButtonSettings = ({
           Navigation
         </Space>
       ),
-      children: <NavigationTab />
+      children: NavigationTab()
     },
     {
       key: 'script',
@@ -1003,32 +965,18 @@ const ButtonSettings = ({
           Custom Script
         </Space>
       ),
-      children: <ScriptTab />
+      children: ScriptTab()
   }
   ];
 
   return (
-    <Modal
-      title="Button Settings"
-      open={visible}
-      onCancel={onClose}
-      width={800}
-      footer={[
-        <Button key="cancel" onClick={onClose}>
-          Cancel
-        </Button>,
-        <Button key="ok" type="primary" onClick={onClose}>
-          OK
-        </Button>
-      ]}
-    >
+    <EditorDialog title="Button settings" width={720} onClose={onClose}>
       <Tabs
         activeKey={activeTab}
         onChange={setActiveTab}
         items={tabItems}
-        style={{ minHeight: '500px' }}
       />
-    </Modal>
+    </EditorDialog>
   );
 };
 

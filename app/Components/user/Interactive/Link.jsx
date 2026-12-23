@@ -5,6 +5,7 @@ import { useNode, useEditor } from "@craftjs/core";
 import { createPortal } from 'react-dom';
 import ContextMenu from "../../utils/context/ContextMenu";
 import { useContextMenu } from "../../utils/hooks/useContextMenu";
+import { siteLink } from '@/lib/siteMenu';
 import { usePages } from "../../utils/context/PagesContext";
 import { connectCraftElement } from "../../utils/craft/craftUtils";
 import useEditorDisplay from "../../utils/craft/useEditorDisplay";
@@ -12,9 +13,7 @@ import { useMultiSelect } from '../../utils/context/MultiSelectContext';
 import { useCraftSnap } from '../../utils/craft/useCraftSnap';
 import SnapPositionHandle from '../../editor/SnapPositionHandle';
 import { snapGridSystem } from '../../utils/grid/SnapGridSystem';
-import { isTyping } from '@/lib/shortcuts';
 import { 
-  Modal, 
   Input, 
   Select, 
   Switch, 
@@ -22,43 +21,30 @@ import {
   Tabs,
   ColorPicker,
   Slider,
-  InputNumber,
-  Radio
+  InputNumber
 } from 'antd';
 import { EditOutlined, LinkOutlined } from '@ant-design/icons';
+import EditorDialog from '../../editor/EditorDialog';
+import LinkField from '../../editor/LinkField';
 import PortalControls from "../support/PortalControls";
 import TypeHere from '../Text/TypeHere';
+import usePanelLook from '../usePanelLook';
 
 // Link Settings Modal Component
 const LinkSettingsModal = ({ 
-  visible, 
   onClose, 
   nodeId,
   currentProps 
 }) => {
   const { actions } = useEditor();
-  const { pages, isPreviewMode } = usePages();
   const [activeTab, setActiveTab] = useState('content');
-  const [linkType, setLinkType] = useState('external');
 
   // Local state for form values
   const [formData, setFormData] = useState(currentProps);
   
-  // Get internal pages for dropdown
-  const pageOptions = pages.map(page => ({
-    label: page.title,
-    value: page.key
-  }));
+  const leaves = /^https?:/i.test(siteLink(formData.href));
 
-  useEffect(() => {
-    setFormData(currentProps);
-    // Detect if the current href is an internal page
-    if (currentProps.href && !currentProps.href.startsWith('http') && !currentProps.href.startsWith('#')) {
-      setLinkType('internal');
-    } else {
-      setLinkType('external');
-    }
-  }, [currentProps]);
+  useEffect(() => { setFormData(currentProps); }, [currentProps]);
 
   const updateProp = (key, value) => {
     setFormData(prev => ({ ...prev, [key]: value }));
@@ -69,32 +55,15 @@ const LinkSettingsModal = ({
     });
   };
 
-  const handleOk = () => {
-    onClose();
-  };
-
-  const handleCancel = () => {
-    onClose();
-  };
-
   return (
-    <Modal
-      title="Link Settings"
-      open={visible}
-      onOk={handleOk}
-      onCancel={handleCancel}
-      width={700}
-      zIndex={999999}
-      destroyOnHidden
-    >
-      <div style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+    <EditorDialog title="Link settings" width={560} onClose={onClose}>
         <Tabs
           activeKey={activeTab}
           onChange={setActiveTab}
           items={[
             {
               key: 'content',
-              label: '📝 Content',
+              label: 'Content',
               children: (
                 <div>
                   <div style={{ marginBottom: 16 }}>
@@ -109,71 +78,20 @@ const LinkSettingsModal = ({
                   </div>
 
                   <div style={{ marginBottom: 16 }}>
-                    <label style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>
-                      Link Type
-                    </label>
-                    <Radio.Group 
-                      value={linkType} 
-                      onChange={(e) => {
-                        setLinkType(e.target.value);
-                        // Reset href when switching between internal and external
-                        if (e.target.value === 'internal') {
-                          updateProp('href', pages[0]?.path || '/');
-                        } else {
-                          updateProp('href', 'https://');
-                        }
-                      }}
-                      style={{ marginBottom: 16 }}
-                    >
-                      <Radio.Button value="internal">Internal Page</Radio.Button>
-                      <Radio.Button value="external">External URL</Radio.Button>
-                    </Radio.Group>
+                    <LinkField id="link-goes-to" label="Opens" value={formData.href} onChange={(value) => updateProp('href', value)} />
                   </div>
 
-                  {linkType === 'internal' ? (
+                  {leaves && (
                     <div style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>
-                        Select Page
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Switch
+                          checked={formData.target === '_blank'}
+                          onChange={(checked) => updateProp('target', checked ? '_blank' : '_self')}
+                        />
+                        Open in new tab
                       </label>
-                      <Select
-                        style={{ width: '100%' }}
-                        value={pageOptions.find(p => {
-                          // Match by path
-                          const pagePath = p.value === 'home' ? '/' : `/${p.value}`;
-                          return formData.href === pagePath;
-                        })?.value || pageOptions[0]?.value}
-                        onChange={(value) => {
-                          const selectedPage = pages.find(p => p.key === value);
-                          if (selectedPage) {
-                            const pagePath = selectedPage.key === 'home' ? '/' : `/${selectedPage.key}`;
-                            updateProp('href', pagePath);
-                          }
-                        }}
-                        options={pageOptions}
-                      />
-                    </div>
-                  ) : (
-                    <div style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'block', marginBottom: 8, fontWeight: 500 }}>
-                        URL
-                      </label>
-                      <Input
-                        value={formData.href}
-                        onChange={(e) => updateProp('href', e.target.value)}
-                        placeholder="https://example.com"
-                      />
                     </div>
                   )}
-
-                  <div style={{ marginBottom: 16 }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Switch
-                        checked={formData.target === '_blank'}
-                        onChange={(checked) => updateProp('target', checked ? '_blank' : '_self')}
-                      />
-                      Open in new tab
-                    </label>
-                  </div>
 
                   <div style={{ marginBottom: 16 }}>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -420,8 +338,7 @@ const LinkSettingsModal = ({
             }
           ]}
         />
-      </div>
-    </Modal>
+    </EditorDialog>
   );
 };
 
@@ -517,7 +434,6 @@ export const Link = ({
    * - Ctrl+Click: Add/remove from multi-selection
    * - Visual indicators: Blue outline for Craft.js selection, Purple outline for multi-selection
    * - Portal controls: Show for both selected and multi-selected items
-   * - Keyboard support: Delete key works on selected items
    * - Context menu: Enhanced for multi-selected items
    * - Snap system: Full integration with professional resize and position snapping
    */
@@ -540,44 +456,6 @@ export const Link = ({
   
   // Multi-selection hook
   const { isSelected: isMultiSelected, toggleSelection } = useMultiSelect();
-
-  // Handle delete (define early for use in keyboard effects)
-  const handleDeleteLink = () => {
-    editorActions.delete(nodeId);
-  };
-
-  // Debug logging for multi-selection state
-  useEffect(() => {
-    if (isMultiSelected) {
-      console.log(`🎯 Link ${nodeId} is multi-selected`);
-    }
-  }, [isMultiSelected, nodeId]);
-
-  // Keyboard support for multi-selection
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // Only handle keyboard when this element is selected
-      if (selected && !hideEditorUI && !isTyping(e)) {
-        // Ctrl/Cmd + A for select all (if implemented in MultiSelectContext)
-        if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
-          e.preventDefault();
-          // Future: implement select all functionality
-          console.log('🎯 Select All requested from Link component');
-        }
-        
-        // Delete key to remove selected elements
-        if (e.key === 'Delete' || e.key === 'Backspace') {
-          e.preventDefault();
-          handleDeleteLink();
-        }
-      }
-    };
-
-    if (selected && !hideEditorUI) {
-      document.addEventListener('keydown', handleKeyDown);
-      return () => document.removeEventListener('keydown', handleKeyDown);
-    }
-  }, [selected, hideEditorUI, nodeId, handleDeleteLink]);
 
   // Use snap functionality
   const { connectors: { connect: snapConnect, drag: snapDrag } } = useCraftSnap(nodeId);
@@ -917,105 +795,17 @@ export const Link = ({
     setIsEditing(true);
   };
 
-  // Get pages context
-  const { pages } = usePages();
-  
-  // Check if link is internal (starts with / but not with //)
-  const isInternalLink = useMemo(() => {
-    if (!href) return false;
-    
-    // A link is internal if:
-    // 1. It starts with / but not // (standard internal link format)
-    // 2. OR it matches a page key in our pages array
-    // 3. Does not contain a domain (.com, .org, etc.)
-    
-    // Check for standard internal link format
-    if (href.startsWith('/') && !href.startsWith('//')) {
-      return true;
-    }
-    
-    // Check if href contains a domain (.com, .org, etc.) or protocol (http:, https:)
-    if (href.match(/\.[a-z]{2,}\//) || href.includes('://')) {
-      return false;
-    }
-    
-    // Check if this matches any page key
-    const path = href.startsWith('/') ? href.substring(1) : href;
-    return pages.some(page => page.key === path || page.path === href);
-  }, [href, pages]);
+  const { pages, base } = usePages();
+  const goesTo = siteLink(href, { base, pages });
+  const inside = goesTo.startsWith('/') || goesTo.startsWith('#');
 
-  // Handle link click
+  // Handle link click. On a live page the browser follows the link by itself.
   const handleClick = (e) => {
-    if (isEditing || !href) {
-      e.preventDefault();
-      return;
-    }
-    
-    // Handle multi-selection in editor mode
-    if (!hideEditorUI) {
-      if (e.ctrlKey || e.metaKey) {
-        e.stopPropagation();
-        e.preventDefault();
-        console.log('🎯 Ctrl+click detected on:', nodeId);
-        // Toggle selection using multi-select pattern
-        // This adds/removes the element from the multi-selection set
-        toggleSelection(nodeId);
-        return; // Don't execute link navigation in editor mode with Ctrl+click
-      }
-      // For regular clicks in editor mode, let the global handler manage clearing/selecting
-      e.preventDefault();
-      return;
-    }
-
-    // For internal links, handle navigation differently based on preview mode
-    if (isInternalLink) {
-      e.preventDefault();
-      
-      // Get the path without leading slash
-      let path = href.startsWith('/') ? href.substring(1) : href;
-      
-      // Handle home page case
-      if (path === '' || path === '/') {
-        path = 'home';
-      }
-      
-      // Find the page that matches this path
-      const targetPage = pages.find(p => p.key === path || p.path === href);
-      
-      if (targetPage) {
-        // In preview mode, navigate to /Preview/[path]
-        // In production mode, navigate directly to /[path]
-        const navigationPath = isPreviewMode 
-          ? `/Preview/${targetPage.key === 'home' ? '' : targetPage.key}`
-          : href;
-        
-        // Use window.location for navigation
-        window.location.href = navigationPath;
-        console.log('Navigating to internal page:', navigationPath);
-      } else {
-        // If page is not found in our pages list, but has a leading slash,
-        // still treat it as an internal path (could be a custom route)
-        if (href.startsWith('/')) {
-          // For paths starting with slash that aren't in pages list
-          const navigationPath = isPreviewMode 
-            ? `/Preview/${path === 'home' ? '' : path}`
-            : href;
-          
-          window.location.href = navigationPath;
-          console.log('Navigating to custom internal path:', navigationPath);
-        } 
-        // Only treat as external URL if it doesn't look like an internal path
-        else if (!href.startsWith('/')) {
-          console.log('Treating as external URL:', href);
-          
-          // If it doesn't start with http/https, add it
-          if (!href.startsWith('http')) {
-            window.location.href = `https://${href}`;
-          } else {
-            window.location.href = href;
-          }
-        }
-      }
+    if (hideEditorUI) return;
+    e.preventDefault();
+    if (!isEditing && (e.ctrlKey || e.metaKey)) {
+      e.stopPropagation();
+      toggleSelection(nodeId);
     }
   };
 
@@ -1034,8 +824,8 @@ export const Link = ({
     // Determine if link is external or internal
     // External: starts with http/https or //
     // Internal: starts with / but not with //
-    const isExternal = href && (href.startsWith('http') || href.startsWith('//'));
-    const isInternal = isInternalLink;
+    const isExternal = /^https?:/i.test(goesTo);
+    const isInternal = inside;
     
     if (isExternal) {
       // External link - custom SVG icon with link color
@@ -1052,7 +842,7 @@ export const Link = ({
             marginRight: iconPosition === 'before' ? '4px' : '0',
             color: isHovered ? colorHover : color,
           }}
-          title="External Link"
+          aria-hidden="true"
         >
           <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
           <polyline points="15,3 21,3 21,9"></polyline>
@@ -1074,7 +864,7 @@ export const Link = ({
             marginRight: iconPosition === 'before' ? '4px' : '0',
             color: isHovered ? colorHover : color,
           }}
-          title="Internal Page Link"
+          aria-hidden="true"
         >
           <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
@@ -1148,12 +938,13 @@ export const Link = ({
     // Interaction
     cursor: isEditing ? 'text' : 'pointer',
     outline: (selected && !hideEditorUI) ? '2px solid #1890ff' : 
-             (isMultiSelected && !hideEditorUI) ? '2px solid #722ed1' : 'none',
-    outlineOffset: ((selected || isMultiSelected) && !hideEditorUI) ? '2px' : 'none',
+             (isMultiSelected && !hideEditorUI) ? '2px solid #722ed1' : undefined,
+    outlineOffset: ((selected || isMultiSelected) && !hideEditorUI) ? '2px' : undefined,
     
     // Link specific
     textDecorationColor: isHovered ? colorHover : color,
   };
+  const look = usePanelLook(computedStyles);
 
   // Get current props for modal
   const currentProps = {
@@ -1185,22 +976,22 @@ export const Link = ({
       <a
         className={`${selected && !hideEditorUI ? 'ring-2 ring-blue-500' : ''} ${isMultiSelected && !hideEditorUI ? 'ring-2 ring-purple-500' : ''} ${className}`}
         ref={linkRef}
-        style={computedStyles}
-        href={href}
-        target={target}
-        rel={rel}
-        download={download}
-        title={title || href}
+        style={look}
+        href={goesTo || undefined}
+        target={inside ? undefined : target}
+        rel={inside ? undefined : rel}
+        download={download || undefined}
+        title={title || undefined}
         id={id}
         name={name}
         role={role}
-        aria-label={ariaLabel || `${text} - ${href}`}
+        aria-label={ariaLabel || undefined}
         aria-describedby={ariaDescribedBy}
         tabIndex={tabIndex}
         onClick={handleClick}
         onDoubleClick={hideEditorUI ? undefined : handleDoubleClick}
-        onMouseEnter={hideEditorUI ? undefined : () => setTimeout(() => setIsHovered(true), 0)}
-        onMouseLeave={hideEditorUI ? undefined : () => setTimeout(() => setIsHovered(false), 0)}
+        onMouseEnter={() => setTimeout(() => setIsHovered(true), 0)}
+        onMouseLeave={() => setTimeout(() => setIsHovered(false), 0)}
         onContextMenu={hideEditorUI ? undefined : handleContextMenu}
         data-craft-id={nodeId}
       >
@@ -1245,9 +1036,8 @@ export const Link = ({
       )}
 
       {/* Settings Modal - hidden in preview mode */}
-      {!hideEditorUI && (
+      {!hideEditorUI && modalVisible && (
         <LinkSettingsModal
-          visible={modalVisible}
           onClose={() => setModalVisible(false)}
           nodeId={nodeId}
           currentProps={currentProps}

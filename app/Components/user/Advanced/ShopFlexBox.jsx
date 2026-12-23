@@ -17,6 +17,7 @@ import { useContextMenu } from "../../utils/hooks/useContextMenu";
 import useEditorDisplay from "../../utils/craft/useEditorDisplay";
 import PortalControls from "../support/PortalControls";
 import { onShelf, shelf } from "@/lib/shopShelf";
+import usePanelLook from "../usePanelLook";
 
 
 
@@ -819,6 +820,10 @@ export const ShopFlexBox = ({
     };
 
     const displayProducts = getDisplayProducts();
+    const look = usePanelLook({
+        width, height, display, flexDirection, flexWrap, justifyContent, alignItems, gap, padding, backgroundColor, borderRadius, position, top, left,
+        minHeight: displayProducts.length === 0 && minHeight === 'auto' ? '200px' : minHeight
+    });
 
     return (
         <>
@@ -826,23 +831,7 @@ export const ShopFlexBox = ({
                 ref={cardRef}
                 data-craft-node-id={nodeId}
                 className={`${isSelected ? 'ring-2 ring-blue-500' : ''} ${className} shop-flexbox`}
-                style={{
-                    width,
-                    height,
-                    display,
-                    flexDirection,
-                    flexWrap,
-                    justifyContent,
-                    alignItems,
-                    gap,
-                    padding,
-                    backgroundColor,
-                    borderRadius,
-                    position,
-                    top,
-                    left,
-                    minHeight: displayProducts.length === 0 ? '200px' : 'auto'
-                }}
+                style={look}
                 onContextMenu={hideEditorUI ? undefined : handleContextMenu}
             >
                 {/* Portal Controls (MOVE/POS) */}

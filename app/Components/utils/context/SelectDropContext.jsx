@@ -4,6 +4,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useEditor } from '@craftjs/core';
 import useIsMobile from '../../../Hooks/useIsMobile';
 import { useEditorSettings } from './EditorSettingsContext';
+import { message } from 'antd';
+import { NEEDS_FORM, placeFor } from '@/lib/blockPlaces';
 
 /**
  * SelectDropContext
@@ -149,27 +151,17 @@ export const SelectDropProvider = ({ children }) => {
 
     const resolvedName = aliasMap[armedComponent] || armedComponent;
 
-    // Ascend DOM to find canvas container; ensure click actually occurred inside editor canvas area
-    let el = e.target;
-    let containerNodeId = 'ROOT';
-    let insideCanvas = false;
-    while (el) {
-      if (el.getAttribute) {
-        if (el.getAttribute('data-craft-node-id')) {
-          const nid = el.getAttribute('data-craft-node-id');
-          try {
-            const node = query.node(nid);
-            if (node) {
-              insideCanvas = true;
-              if (node.isCanvas()) { containerNodeId = nid; break; }
-            }
-          } catch {}
-        }
-        if (el.getAttribute('data-cy') === 'editor-root') { insideCanvas = true; containerNodeId = 'ROOT'; break; }
-      }
-      el = el.parentNode;
+    // The block that was tapped, if the tap was on the page at all
+    const nodes = query.getNodes();
+    const blocks = new Map(Object.entries(nodes).map(([id, { dom }]) => [dom, id]));
+    let tapped = e.target;
+    while (tapped && !blocks.has(tapped)) tapped = tapped.parentElement;
+    if (!tapped) return;
+    const containerNodeId = placeFor((id) => nodes[id]?.data, blocks.get(tapped), resolvedName);
+    if (!containerNodeId) {
+      message.info(NEEDS_FORM);
+      return;
     }
-    if (!insideCanvas) return; // Click outside editor canvas; ignore
 
     const map = getComponentMap();
     const Component = map[resolvedName];
@@ -177,13 +169,12 @@ export const SelectDropProvider = ({ children }) => {
 
     let props = {};
     if (Component.craft?.props) props = { ...Component.craft.props };
-    if (['Box', 'FlexBox', 'GridBox', 'ShopFlexBox', 'Form'].includes(resolvedName)) props.canvas = true;
+    if (['Box', 'FlexBox', 'GridBox', 'ShopFlexBox'].includes(resolvedName)) props.canvas = true;
 
     let initialPos = null;
-    if (!isMobile) {
-      const containerEl = containerNodeId === 'ROOT'
-        ? document.querySelector('[data-cy="editor-root"]') || document.querySelector('[data-editor="true"]') || document.body
-        : document.querySelector(`[data-craft-node-id="${containerNodeId}"]`);
+    // Questions sit one under another on their form, so they have no place of their own.
+    if (!isMobile && resolvedName !== 'FormInput') {
+      const containerEl = nodes[containerNodeId].dom;
       initialPos = computeDesktopPosition(containerEl, e, resolvedName);
       props = { ...props, ...initialPos };
     }
@@ -206,9 +197,7 @@ export const SelectDropProvider = ({ children }) => {
               const node = query.node(newId);
               if (node && node.dom) {
                 const rect = node.dom.getBoundingClientRect();
-                const containerEl2 = containerNodeId === 'ROOT'
-                  ? (document.querySelector('[data-cy="editor-root"]') || document.querySelector('[data-editor="true"]') || document.body)
-                  : document.querySelector(`[data-craft-node-id="${containerNodeId}"]`);
+                const containerEl2 = nodes[containerNodeId].dom;
                 if (containerEl2) {
                   const cRect = containerEl2.getBoundingClientRect();
                   const targetLeft = e.clientX - cRect.left - rect.width / 2;

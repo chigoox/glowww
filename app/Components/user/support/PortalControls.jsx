@@ -9,6 +9,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import SnapPositionHandle from '../../editor/SnapPositionHandle';
 import ResizeHandles from './ResizeHandles';
 import TouchDragWrapper from './TouchDragWrapper';
+import { handleSpot } from '@/lib/handleSpot';
 
 // Utility to get unified coordinates for mouse/touch events
 const getEventCoordinates = (e) => {
@@ -47,8 +48,6 @@ const createUnifiedEventHandler = (handler) => {
  * - order: array of 'MOVE'|'EDIT'|'POS' determining segment order in the pill
  * - show: object to toggle features { move:boolean, edit:boolean, pos:boolean, corners:boolean, edges:boolean }
  * - labels: optional labels for segments { move:'MOVE', edit:'EDIT', pos:'POS' }
- * - offsetY: number offset in px from the top of the box to position the pill (default -28)
- * - offsetX: number horizontal offset in px (default 0)
  * - zIndex: number z-index for the overlay (default 25)
  * - styleOverrides: { pill?:CSSProperties, segment?:CSSProperties, colors?:{ move:string, edit:string, pos:string } }
  */
@@ -68,8 +67,6 @@ export default function PortalControls({
   order = ["MOVE", "POS", "EDIT", "UPM"],
   show = { move: true, edit: true, pos: true, upm: true, corners: true },
   labels = { move: "MOVE", edit: "EDIT", pos: "POS", upm: "User Props" },
-  offsetY = -36,
-  offsetX = 0,
   zIndex = 25, // over the page, under the editor’s own bars, panels and menus
   styleOverrides = {},
   // Optional callback that the portal can call to request a position refresh
@@ -90,7 +87,6 @@ export default function PortalControls({
   // Check if mobile device
   const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
   
-  const { top = 0, left = 0, width = 0, height = 0 } = boxPosition || {};
   const showMove = show?.move && !!dragRef;
   // Show Edit control even if no handler; clicking will no-op if missing
   const showEdit = show?.edit !== false;
@@ -352,6 +348,13 @@ export default function PortalControls({
     updateBoxPosition,
   ]);
   if (!isClient || !boxPosition) return null;
+
+  const size = iconButtonBase.width;
+  const gap = isMobile ? 8 : 6;
+  const view = document.querySelector('[data-canvas-view]')?.getBoundingClientRect()
+    || { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight };
+  const spot = handleSpot(boxPosition, { width: segments.length * (size + gap) - gap, height: size }, view);
+
   return createPortal(
     <div
       style={{
@@ -369,10 +372,12 @@ export default function PortalControls({
             {...motionCfg}
             style={{
               position: 'absolute',
-              top: top + (isMobile ? -52 : offsetY), // More space on mobile for larger buttons
-              left: left + offsetX,
+              top: spot?.top ?? 0,
+              left: spot?.left ?? 0,
+              // Kept in the page while out of sight: the move handle is wired up only once.
+              visibility: spot ? 'visible' : 'hidden',
               display: 'flex',
-              gap: isMobile ? 8 : 6, // More spacing on mobile
+              gap,
               background: 'transparent',
               userSelect: 'none',
               pointerEvents: 'auto',

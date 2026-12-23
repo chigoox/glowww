@@ -16,6 +16,7 @@ const RECORDS = {
   'users/ann/discounts/global': { discountCodes: [], privateCodes: [{ code: 'SECRET' }] },
   'users/ann/orders/o1': { total: 1000, status: 'paid' },
   'users/ann/commerce/activeCart': { items: [] },
+  'users/ann/messages/m1': { name: 'Joe', email: 'joe@example.com', read: false },
   'users/ann/mediaLibrary/m1': { url: 'https://example.com/a.png' },
   'sellers/ann': { stripeAccountId: 'acct_1' },
   'sellers/ann/orders/o1': { total: 1000 },
@@ -196,6 +197,8 @@ describe('nobody but the server touches', () => {
     'the banner, unless admin': () => updateDoc(at('bob', 'Admin/Banner'), { title: 'Hacked' }),
     'domains': () => getDoc(at('ann', 'domains/cuts.com')),
     'email records': () => getDoc(at('ann', 'emailLogs/e1')),
+    'messages from visitors, not even their owner': () => getDoc(at('ann', 'users/ann/messages/m1')),
+    'a visitor writing a message straight in': () => setDoc(at('nobody', 'users/ann/messages/m2'), { name: 'x' }),
     'payment locks': () => setDoc(at('ann', 'idempotency/i1'), {}),
     'anything new': () => setDoc(at('ann', 'somethingNew/x'), {}),
     'anything new under an account': () => setDoc(at('ann', 'users/ann/somethingNew/x'), {})

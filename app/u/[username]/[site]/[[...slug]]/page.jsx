@@ -6,26 +6,16 @@ import { useParams } from 'next/navigation';
 import { Editor, Element, Frame } from '@craftjs/core';
 
 // Craft user components (same set used in Preview)
-import { Box } from '../../../../Components/user/Layout/Box';
-import { FlexBox } from '../../../../Components/user/Layout/FlexBox';
-import { Text } from '../../../../Components/user/Text/Text';
-import { GridBox } from '../../../../Components/user/Layout/GridBox';
-import { Image } from '../../../../Components/user/Media/Image';
-import { Button } from '../../../../Components/user/Interactive/Button';
-import { Link } from '../../../../Components/user/Interactive/Link';
-import { Paragraph } from '../../../../Components/user/Text/Paragraph';
-import { Video } from '../../../../Components/user/Media/Video';
-import { ShopFlexBox, ShopImage, ShopText } from '../../../../Components/user/Advanced/ShopFlexBox';
-import { FormInput } from '../../../../Components/user/Input';
-import { Form, FormInputDropArea } from '../../../../Components/user/Advanced/Form';
-import { Carousel } from '../../../../Components/user/Media/Carousel';
-import { NavBar, NavItem } from '../../../../Components/user/Nav/NavBar';
+import { blocks } from '../../../../Components/user/blocks';
 import { Root } from '../../../../Components/core/Root';
 
 import { askServer } from '../../../../../lib/authFetch';
 import { useShop } from '../../../../../contexts/CartContext';
 import { MultiSelectProvider } from '../../../../Components/utils/context/MultiSelectContext';
 import { PagesProvider } from '../../../../Components/utils/context/PagesContext';
+import { LivePageProvider, livePageOf } from '../../../../Components/user/form/FormContext';
+import { phoneReady } from '@/lib/phoneLayout';
+import '@/app/Components/user/phone.css';
 import { init as gaInit, pageView as gaPageView, viewItem as gaViewItem } from '../../../../Components/utils/analytics';
 
 // Lightweight placeholders; you can replace with real components later
@@ -58,7 +48,10 @@ export default function PublishedSitePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [siteInfo, setSiteInfo] = useState(null); // { id, userId, ... }
+  const [sitePages, setSitePages] = useState([]);
   useShop(siteInfo);
+  const [pageId, setPageId] = useState(null);
+  const livePage = useMemo(() => livePageOf(siteInfo, pageId), [siteInfo, pageId]);
   const [pageContent, setPageContent] = useState(null); // serialized nodes (object or string)
   const [pageTitle, setPageTitle] = useState('');
   // Sanitized frame + error (must be declared before any conditional return to preserve hook order)
@@ -413,12 +406,13 @@ export default function PublishedSitePage() {
       setLastErrorInfo(null);
       try {
         const inShop = slug[0] === 'shop';
-        const { site: pubSite, page } = await withRetry(async (i) => {
+        const { site: pubSite, page, pages } = await withRetry(async (i) => {
           setAttempt(i);
           return askServer('GET', `/api/public/site?${new URLSearchParams({ username, site, page: inShop ? '' : slugPath })}`);
         });
         if (!isMounted) return;
         setSiteInfo(pubSite);
+        setSitePages(pages);
         setDebugInfo({ site: pubSite, loadTime: Date.now(), slugPath });
 
         if (inShop) {
@@ -433,6 +427,7 @@ export default function PublishedSitePage() {
 
         setPageTitle(page.title);
         setPageContent(page.content);
+        setPageId(page.id);
         const ctx = { siteId: pubSite.id, siteName: pubSite.name, username, userUid: pubSite.userId };
         gaInit(ctx);
         gaPageView({ page_title: page.title }, ctx);
@@ -554,7 +549,7 @@ export default function PublishedSitePage() {
   }
 
   // Render Craft page in read-only mode
-  const frameData = JSON.stringify(sanitizedFrame);
+  const frameData = JSON.stringify(phoneReady(sanitizedFrame));
   const parsedFrame = sanitizedFrame;
   const rootNodes = parsedFrame?.ROOT?.nodes || [];
 
@@ -972,31 +967,10 @@ export default function PublishedSitePage() {
       )}
 
       <div className="w-full overflow-auto">
-        <PagesProvider>
+        <LivePageProvider value={livePage}>
+        <PagesProvider pages={sitePages} siteName={siteInfo?.name}>
           <Editor
-            resolver={{
-              Box,
-              FlexBox,
-              Text,
-              GridBox,
-              Image,
-              Button,
-              CraftButton: Button, // Map legacy CraftButton to Button
-              Link,
-              Paragraph,
-              Video,
-              ShopFlexBox,
-              ShopImage,
-              ShopText,
-              FormInput,
-              Form,
-              FormInputDropArea,
-              Carousel,
-              NavBar,
-              NavItem,
-              Root,
-              Element
-            }}
+            resolver={blocks}
             enabled={false}
           >
             <MultiSelectProvider>
@@ -1013,6 +987,7 @@ export default function PublishedSitePage() {
             </MultiSelectProvider>
           </Editor>
         </PagesProvider>
+        </LivePageProvider>
       </div>
     </div>
   );

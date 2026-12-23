@@ -444,7 +444,7 @@ const SnapGridControls = ({ className = '' }) => {
         open={dropdownVisible}
         onOpenChange={setDropdownVisible}
         getPopupContainer={(triggerNode) => document.body}
-        destroyPopupOnHide={false}
+        destroyOnHidden={false}
         forceRender={true}
       >
         <Tooltip title="Grid & Snap Settings">

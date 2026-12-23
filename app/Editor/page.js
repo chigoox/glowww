@@ -9,23 +9,10 @@ import { TopBar } from '../Components/editor/TopBar';
 import EditorSettingsModal from '../Components/ui/EditorSettingsModal';
 
 import { Editor, Element, Frame, useEditor } from "@craftjs/core";
-import { Box } from '../Components/user/Layout/Box';
+import { blocks } from '../Components/user/blocks';
 import { StyleMenu } from '../Components/editor/StyleMenu';
 import SiteCanvas from '../Components/theme/SiteCanvas';
-import { FlexBox } from '../Components/user/Layout/FlexBox';
-import { Text } from '../Components/user/Text/Text';
-import { GridBox } from '../Components/user/Layout/GridBox';
-import { Image } from '../Components/user/Media/Image';
-import { Button } from '../Components/user/Interactive/Button';
-import { Link } from '../Components/user/Interactive/Link';
-import { Paragraph } from '../Components/user/Text/Paragraph';
-import { Video } from '../Components/user/Media/Video';
-import {ShopFlexBox, ShopImage, ShopText} from '../Components/user/Advanced/ShopFlexBox';
-import { FormInput } from '../Components/user/Input';
 import EditorLayers from '../Components/editor/EditorLayers';
-import { Form, FormInputDropArea } from '../Components/user/Advanced/Form';
-import {Carousel} from '../Components/user/Media/Carousel';
-import { NavBar, NavItem } from '../Components/user/Nav/NavBar';
 import { SelectOutlined, DragOutlined } from '@ant-design/icons';
 import { Flex } from 'antd';
 import { Root } from '../Components/core/Root';
@@ -282,10 +269,7 @@ export default function App() {
   }
 
   return (
-    <Editor resolver={{
-      Box, FlexBox, GridBox, Text, Image, Button, Link, FormInputDropArea,Root,
-      Paragraph, Video, ShopFlexBox, ShopText, ShopImage, FormInput, Form, Carousel, NavBar, NavItem
-    }}> 
+    <Editor resolver={blocks}> 
         <MultiSelectProvider>
           <SelectDropProvider>
             <EditorLayout />

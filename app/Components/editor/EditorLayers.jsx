@@ -2,12 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@craftjs/core';
-import { Layers, useLayer, EditableLayerName } from '@craftjs/layers';
+import { Layers, useLayer } from '@craftjs/layers';
 import {
   AppstoreOutlined, BlockOutlined, CaretDownOutlined, CaretRightOutlined, DeleteOutlined, FontSizeOutlined,
   FormOutlined, HomeOutlined, LinkOutlined, MenuOutlined, PictureOutlined, PlayCircleOutlined, SearchOutlined, ShopOutlined, TableOutlined,
 } from '@ant-design/icons';
 import { Input } from 'antd';
+import { blockName, blockWords } from '@/lib/blockWords';
 
 const ICONS = {
   Root: HomeOutlined, Box: BlockOutlined, FlexBox: AppstoreOutlined, GridBox: TableOutlined, Text: FontSizeOutlined, Paragraph: FontSizeOutlined,
@@ -15,9 +16,28 @@ const ICONS = {
   Form: FormOutlined, FormInput: FormOutlined, ShopFlexBox: ShopOutlined,
 };
 const iconOf = (node) => ICONS[node.data.name] || ICONS[node.data.displayName] || BlockOutlined;
-const nameOf = (node) => (node.data.name === 'Root' ? 'Page' : null) || node.data.custom?.displayName || node.data.displayName || node.data.name || 'Block';
-/** The words a block shows, to tell one text block from the next. */
-const wordsOf = (node) => String(node.data.props?.text || node.data.props?.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** A block's name and the words it shows. Double-click to give it a name of its own. */
+function LayerName({ id, node }) {
+  const { actions } = useEditor();
+  const [renaming, setRenaming] = useState(false);
+  const name = blockName(node.data);
+  const words = blockWords(node.data);
+  const keep = (text) => {
+    setRenaming(false);
+    if (text.trim() !== name) actions.setCustom(id, (custom) => { custom.displayName = text.trim(); });
+  };
+  if (renaming) {
+    return (
+      <input
+        autoFocus aria-label={`Name for ${name}`} defaultValue={name} maxLength={60} className="h-6 w-full rounded border border-line bg-page px-1 text-ink"
+        onFocus={(event) => event.target.select()} onBlur={(event) => keep(event.target.value)} onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => { if (event.key === 'Enter') event.target.blur(); if (event.key === 'Escape') setRenaming(false); }}
+      />
+    );
+  }
+  return <span title="Double-click to rename" onDoubleClick={() => setRenaming(true)}>{name}{words && <span className="ml-2 text-ink-soft">{words}</span>}</span>;
+}
 
 const Row = ({ selected, children, ...rest }) => (
   <div {...rest} className={`group flex min-h-8 cursor-pointer items-center gap-2 pr-1 text-xs text-ink ${selected ? 'bg-accent-soft' : 'hover:bg-soft'}`}>{children}</div>
@@ -28,8 +48,8 @@ function LayerHeader() {
   const { node, selected, actions: editor } = useEditor((state) => ({ node: state.nodes[id], selected: state.events.selected?.has?.(id) || false }));
   if (!node) return null;
   const Icon = iconOf(node);
-  const name = nameOf(node);
-  const inside = node.data.nodes?.length > 0;
+  const name = blockName(node.data);
+  const inside = node.data.nodes?.length > 0 || Object.keys(node.data.linkedNodes || {}).length > 0;
 
   return (
     <div ref={(dom) => { if (dom) connectors.layerHeader(connectors.drag(dom)); }}>
@@ -40,7 +60,7 @@ function LayerHeader() {
           </button>
         ) : <span className="w-5" />}
         <Icon className="text-ink-soft" />
-        <span className="min-w-0 flex-1 truncate">{id === 'ROOT' ? 'Page' : <span title="Double-click to rename"><EditableLayerName /></span>}</span>
+        <span className="min-w-0 flex-1 truncate">{id === 'ROOT' ? name : <LayerName id={id} node={node} />}</span>
         {selected && id !== 'ROOT' && (
           <button type="button" aria-label={`Delete ${name}`} title="Delete" className="flex h-7 w-7 items-center justify-center rounded text-bad" onClick={(event) => { event.stopPropagation(); editor.delete(id); }}>
             <DeleteOutlined />
@@ -70,14 +90,14 @@ function Layer({ children }) {
 
 function Found({ words }) {
   const { nodes, selected, actions } = useEditor((state) => ({ nodes: state.nodes, selected: state.events.selected }));
-  const found = Object.entries(nodes).filter(([, node]) => `${nameOf(node)} ${wordsOf(node)}`.toLowerCase().includes(words.toLowerCase()));
+  const found = Object.entries(nodes).filter(([, node]) => `${blockName(node.data)} ${blockWords(node.data)}`.toLowerCase().includes(words.toLowerCase()));
   if (!found.length) return <p className="mb-0! px-3 py-4 text-xs text-ink-soft">Nothing on this page matches “{words}”.</p>;
   return found.map(([id, node]) => {
     const Icon = iconOf(node);
     return (
       <Row key={id} selected={selected?.has?.(id)} style={{ paddingLeft: 12 }} role="button" tabIndex={0} onClick={() => actions.selectNode(id)} onKeyDown={(event) => { if (event.key === 'Enter') actions.selectNode(id); }}>
         <Icon className="text-ink-soft" />
-        <span className="min-w-0 flex-1 truncate">{nameOf(node)}{wordsOf(node) && <span className="ml-2 text-ink-soft">{wordsOf(node)}</span>}</span>
+        <span className="min-w-0 flex-1 truncate">{blockName(node.data)}{blockWords(node.data) && <span className="ml-2 text-ink-soft">{blockWords(node.data)}</span>}</span>
       </Row>
     );
   });

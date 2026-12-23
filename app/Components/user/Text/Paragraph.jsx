@@ -13,6 +13,7 @@ import ResizeHandles from "../support/ResizeHandles";
 import { useCraftSnap } from "../../utils/craft/useCraftSnap";
 import SnapPositionHandle from "../../editor/SnapPositionHandle";
 import PortalControls from "../support/PortalControls";
+import usePanelLook from '../usePanelLook';
 
 // Only fetched when someone starts writing, so visitors never download it.
 const RichEditor = dynamic(() => import('../../ui/RichEditor'), { ssr: false, loading: () => <Skeleton active /> });
@@ -219,12 +220,7 @@ export const Paragraph = ({
     filter: filter !== "none" ? filter : undefined,
   };
 
-  // Remove undefined values
-  Object.keys(computedStyles).forEach(key => {
-    if (computedStyles[key] === undefined) {
-      delete computedStyles[key];
-    }
-  });
+  const look = usePanelLook(computedStyles);
 
   const handleEditClick = () => {
     setCurrentContent(content);
@@ -235,20 +231,6 @@ export const Paragraph = ({
     if (currentContent !== content) setProp(props => { props.content = currentContent; });
     setIsEditing(false);
   };
-
-  // Don't render editor until client-side
-  if (!isClient) {
-    return (
-      <div
-        style={{
-          position: 'relative',
-          ...computedStyles
-        }}
-      >
-        <div dangerouslySetInnerHTML={{ __html: content }} />
-      </div>
-    );
-  }
 
   return (
     <div
@@ -262,7 +244,7 @@ export const Paragraph = ({
       style={{
         position: 'relative',
         cursor: isEditing ? 'text' : 'default',
-        ...computedStyles
+        ...look
       }}
       id={id}
       title={title}
