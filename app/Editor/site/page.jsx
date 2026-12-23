@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useCallback, useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../contexts/AuthContext';
 import { getSite, updateSite } from '../../../lib/sites';
-import { Alert, Button, Dropdown, Skeleton, Spin, Tooltip, message } from 'antd';
+import { Alert, Button, Dropdown, Skeleton, Tooltip, message } from 'antd';
 import {
   ArrowLeftOutlined, CheckOutlined, DragOutlined, EditOutlined, ExportOutlined, EyeOutlined, FileTextOutlined,
   FormatPainterOutlined, HistoryOutlined, ImportOutlined, LayoutOutlined, MinusOutlined, RedoOutlined,
@@ -27,6 +27,7 @@ import SnapGridControls from '../../Components/utils/grid/SnapGridControls';
 import PageMenu from '../../Components/editor/PageMenu';
 import ReplacePage from '../../Components/editor/ReplacePage';
 import SaveTemplate from '../../Components/editor/SaveTemplate';
+import LoadError from '../../Components/ui/LoadError';
 import TopPropsManager from '../../Components/editor/TopPropsManager';
 import useOpenPage from './useOpenPage';
 import { planFor } from '@/lib/dashboard';
@@ -36,6 +37,7 @@ import { pageKey } from '@/lib/pageList';
 import { menuPages } from '@/lib/siteMenu';
 import { PagesProvider } from '../../Components/utils/context/PagesContext';
 import { takeable } from '@/lib/blockPlaces';
+import { signInPath } from '@/lib/returnPath';
 import { shortcut } from '@/lib/shortcuts';
 import { sitePath } from '@/lib/siteAddress';
 
@@ -63,7 +65,19 @@ const PanelHead = ({ title, onClose }) => (
   </div>
 );
 
-const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
+// What an empty page shows in place of a blank sheet. Blocks can still be dropped around it.
+const EmptyPage = ({ onStart }) => (
+  <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4 pb-28">
+    <section aria-label="Empty page" className="pointer-events-auto flex max-w-sm flex-col gap-3 rounded-xl border border-line bg-panel p-6">
+      <h2 className="mb-0! text-xl font-semibold text-ink">Nothing here yet</h2>
+      <p className="m-0 text-ink-soft">Say what you do and get a finished page to change, or drag blocks in from the bar below.</p>
+      <Button type="primary" size="large" className="h-11!" onClick={() => onStart('details')}>Build it from your details</Button>
+      <Button size="large" className="h-11!" onClick={() => onStart('templates')}>Choose a template</Button>
+    </section>
+  </div>
+);
+
+const SiteEditorLayout = ({ siteId, siteData, starting, onEdit }) => {
   const { user, userData } = useAuth();
   const [site, setSite] = useState(siteData);
   const [openMenuNodeId, setOpenMenuNodeId] = useState(null);
@@ -74,14 +88,16 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   const [stylesOpen, setStylesOpen] = useState(wide);
   const openLayers = () => { setLayersOpen(true); if (!wide) setStylesOpen(false); };
   const openStyles = () => { setStylesOpen(true); if (!wide) setLayersOpen(false); };
-  const [replacing, setReplacing] = useState(false);
+  const [replacing, setReplacing] = useState(null);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [propsModalOpen, setPropsModalOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
-  const { enabled, query, actions, canUndo, canRedo } = useEditor((state, query) => ({
+  const { enabled, blank, query, actions, canUndo, canRedo } = useEditor((state, query) => ({
     enabled: state.options.enabled,
+    // Not known until a page is in.
+    blank: state.nodes.ROOT ? !state.nodes.ROOT.data.nodes.length : null,
     canUndo: query.history.canUndo(),
     canRedo: query.history.canRedo()
   }));
@@ -89,6 +105,14 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   onEdit.current = edited;
   const inMenu = useMemo(() => menuPages(pages), [pages]);
   const ready = Boolean(shown) && !opening;
+
+  // A site made a moment ago goes straight to filling it in.
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (!ready || blank === null || greeted.current) return;
+    greeted.current = true;
+    if (starting && blank) setReplacing('details');
+  }, [ready, blank, starting]);
 
   useDropPositionCorrection();
   useContainerSwitchingFeedback();
@@ -161,6 +185,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
   const readPage = () => query.serialize();
   const replacePage = (text) => {
+    const first = blank;
     try {
       actions.deserialize(JSON.stringify(editorPage(JSON.parse(text))));
     } catch (error) {
@@ -168,8 +193,8 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
       message.error({ content: 'That page uses blocks this editor does not have, so nothing was changed.', duration: 6 });
       return;
     }
-    setReplacing(false);
-    message.success({ content: 'Page replaced. Undo brings the old one back.', duration: 6 });
+    setReplacing(null);
+    message.success({ content: first ? 'Your page is ready. Click anything on it to change it.' : 'Page replaced. Undo brings the old one back.', duration: 6 });
   };
 
   const historyMenu = {
@@ -214,7 +239,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
 
           <Gap />
           <Tool label="Save now (Ctrl+S)" icon={<SaveOutlined />} disabled={!ready} loading={save.state === 'saving'} onClick={saveIt} />
-          <Tool label="Replace this page" icon={<ImportOutlined />} disabled={!ready} onClick={() => setReplacing(true)} />
+          <Tool label={blank ? 'Start this page' : 'Replace this page'} icon={<ImportOutlined />} disabled={!ready} onClick={() => setReplacing('details')} />
           <Dropdown
             menu={{
               items: [
@@ -250,6 +275,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
               <div className="w-full max-w-3xl"><Skeleton active title paragraph={{ rows: 10 }} /></div>
             </div>
           )}
+          {enabled && ready && blank && <EmptyPage onStart={setReplacing} />}
           <SiteCanvas className="h-full w-full max-w-none">
             {/* A Frame reads its page once, so each page opened gets a new one. */}
             {shown && <Frame key={shown.turn} data={shown.text} />}
@@ -287,7 +313,7 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
         {enabled && shown && !stylesOpen && <Button size="large" className={`absolute! right-2 z-20 h-11! ${wide ? 'top-2' : 'bottom-20'}`} icon={<FormatPainterOutlined />} onClick={openStyles}>Style</Button>}
       </div>
 
-      <ReplacePage open={replacing} onClose={() => setReplacing(false)} onPick={replacePage} plan={planFor(userData)} />
+      <ReplacePage tab={replacing} blank={blank} site={{ id: siteId, name: site.name }} onClose={() => setReplacing(null)} onPick={replacePage} plan={planFor(userData)} />
       <SaveTemplate open={savingTemplate} onClose={() => setSavingTemplate(false)} readPage={readPage} />
       <TopPropsManager open={propsModalOpen} onClose={() => setPropsModalOpen(false)} />
       <EditorSettingsModal visible={settingsModalOpen} onClose={() => setSettingsModalOpen(false)} />
@@ -296,89 +322,52 @@ const SiteEditorLayout = ({ siteId, siteData, onEdit }) => {
   );
 };
 
-// Main Site Editor Component
+const Opening = () => (
+  <div role="status" className="p-8">
+    <span className="sr-only">Opening your site</span>
+    <Skeleton active title paragraph={{ rows: 10 }} />
+  </div>
+);
+
 function SiteEditor() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading } = useAuth();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const siteId = searchParams.get('site');
-  
   const [site, setSite] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [trouble, setTrouble] = useState(null); // 'missing' | 'failed'
   const onEdit = useRef(() => {});
+  const uid = user?.uid;
 
-  // Load site data
   useEffect(() => {
-    const loadSiteData = async () => {
-      if (!user || !siteId) return;
-      
-      try {
-        setLoading(true);
-        
-        // Get site metadata
-        const siteData = await getSite(user.uid, siteId);
-        if (!siteData) {
-          setError('Site not found');
-          return;
-        }
-        setSite(siteData);
-        
-      } catch (error) {
-        console.error('Error loading site:', error);
-        setError(error.message);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (!loading && !uid) router.replace(signInPath(window.location));
+  }, [loading, uid, router]);
 
-    loadSiteData();
-  }, [user?.uid, siteId]);
+  const load = useCallback(async () => {
+    setTrouble(null);
+    try {
+      setSite(await getSite(uid, siteId));
+    } catch (error) {
+      setTrouble(error.message === 'Site not found' ? 'missing' : 'failed');
+    }
+  }, [uid, siteId]);
+  useEffect(() => {
+    if (!uid) return;
+    if (siteId) load();
+    else setTrouble('missing');
+  }, [uid, siteId, load]);
 
-  // Loading state
-  if (authLoading || loading) {
+  if (trouble) {
     return (
-      <div style={{ textAlign: 'center', padding: '50px' }}>
-        <Spin size="large" />
-        <div style={{ marginTop: '20px' }}>Loading site editor...</div>
+      <div className="mx-auto flex max-w-xl flex-col items-start gap-4 px-4 py-16">
+        {trouble === 'missing'
+          ? <p role="alert" className="m-0 text-lg text-ink">There&rsquo;s no site here. It may have been deleted, or it belongs to a different account.</p>
+          : <LoadError onRetry={load}>Your site could not be opened. Check your connection.</LoadError>}
+        <Button size="large" href="/dashboard?tab=websites">Go to your websites</Button>
       </div>
     );
   }
-
-  // Not authenticated
-  if (!user) {
-    return (
-      <div style={{ textAlign: 'center', padding: '50px' }}>
-        <Alert
-          message="Authentication Required"
-          description="Please sign in to edit your site."
-          type="error"
-          action={
-            <Button type="primary" href="/Login">
-              Sign In
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <div style={{ textAlign: 'center', padding: '50px' }}>
-        <Alert
-          message="Error Loading Site"
-          description={error}
-          type="error"
-          action={
-            <Button type="primary" href="/dashboard">
-              Back to Dashboard
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
+  if (!site) return <Opening />;
 
   return (
     <Editor
@@ -387,7 +376,7 @@ function SiteEditor() {
     > 
         <MultiSelectProvider>
           <SelectDropProvider>
-            <SiteEditorLayout siteId={siteId} siteData={site} onEdit={onEdit} />
+            <SiteEditorLayout siteId={siteId} siteData={site} starting={searchParams.get('start') === '1'} onEdit={onEdit} />
             {/* Desktop floating toggle for Select/Drop mode */}
             <SelectDropToggle />
           </SelectDropProvider>
@@ -399,16 +388,7 @@ function SiteEditor() {
 // Wrap the SiteEditor component in Suspense boundary
 export default function SiteEditorPage() {
   return (
-    <Suspense fallback={
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        minHeight: '100vh' 
-      }}>
-        <Spin size="large" />
-      </div>
-    }>
+    <Suspense fallback={<Opening />}>
       <SiteEditor />
     </Suspense>
   );

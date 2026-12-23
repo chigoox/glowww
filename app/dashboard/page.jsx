@@ -14,6 +14,7 @@ import Frame from './Frame';
 import AccountPanel from './AccountPanel';
 import CreateSite from './CreateSite';
 import noteTab from './noteTab';
+import { signInPath } from '@/lib/returnPath';
 import PlanPicker from '../Components/billing/PlanPicker';
 import Overview from './tabs/Overview';
 import Sites from './tabs/Sites';
@@ -53,7 +54,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (!loading && !user) router.replace(`/Login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    if (!loading && !user) router.replace(signInPath(window.location));
   }, [loading, user, router]);
 
   const uid = user?.uid;
@@ -155,7 +156,7 @@ export default function Dashboard() {
           : <Skeleton active paragraph={{ rows: 8 }} className="mx-auto max-w-6xl" />}
 
       <AccountPanel open={panel === 'account'} onClose={() => setPanel(null)} user={user} userData={userData} plan={plan} siteCount={sites?.length || 0} onChangePlan={() => seePlans()} />
-      <CreateSite open={panel === 'create'} template={template} onClose={() => setPanel(null)} onCreated={edit} onLimit={full} />
+      <CreateSite open={panel === 'create'} template={template} onClose={() => setPanel(null)} onCreated={({ id }) => router.push(`/Editor/site?site=${id}&start=1`)} onLimit={full} />
       <PlanPicker open={panel === 'plans'} onClose={() => setPanel(null)} currentPlan={plan} reason={planReason} />
       {settingsFor && <SiteSettingsModal site={settingsFor} visible user={user} onClose={() => setSettingsFor(null)} onSiteUpdated={loadSites} />}
     </Frame>

@@ -664,17 +664,9 @@ placeContent,
         />
       )}
       
-      {/* An empty page says how to start. */}
-      {!hideEditorUI && (!children || (React.Children.count(children) === 0)) && (
-        <div
-          className="pointer-events-none absolute inset-3 flex items-start justify-center rounded-xl px-6 pt-[22vh]"
-          style={{ border: '1.5px dashed #b9b9c3', minHeight: 420 }}
-        >
-          <div className="max-w-sm text-center" style={{ color: '#3a3a44' }}>
-            <p className="text-lg font-semibold">This page is empty</p>
-            <p className="mt-2 text-sm">Drag a block here from the bar at the bottom, or start from a template with “Replace this page” at the top.</p>
-          </div>
-        </div>
+      {/* Shows where blocks can go. The editor says how to start, on top of this. */}
+      {!hideEditorUI && React.Children.count(children) === 0 && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-xl" style={{ border: '1.5px dashed #b9b9c3', minHeight: 420 }} />
       )}
       {children}
       

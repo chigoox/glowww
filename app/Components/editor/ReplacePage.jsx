@@ -1,14 +1,13 @@
 'use client';
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Button, Input, Modal, Tabs, Upload, message } from 'antd';
+import { Button, Input, Modal, Skeleton, Tabs, Upload, message } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
-import PlanPicker from '../billing/PlanPicker';
 import Gallery from '../templates/Gallery';
 import { askServer } from '@/lib/authFetch';
 import { pageFromFile } from '@/lib/pageFile';
 
-const AIPageGenerator = dynamic(() => import('./AIPageGenerator'), { ssr: false });
+const PageBuilder = dynamic(() => import('./PageBuilder'), { ssr: false, loading: () => <Skeleton active paragraph={{ rows: 10 }} /> });
 
 function FromFile({ onPick }) {
   const [pasted, setPasted] = useState('');
@@ -37,23 +36,9 @@ function FromFile({ onPick }) {
   );
 }
 
-function WithAI({ plan, onPick }) {
-  const [open, setOpen] = useState(false);
-  const free = plan.id === 'free';
-  return (
-    <div className="flex max-w-xl flex-col items-start gap-4">
-      <p className="m-0 text-base text-ink">Say what the page is for, and get a first version to change.</p>
-      {free && <p className="m-0 text-ink-soft">This comes with the Pro and Business plans.</p>}
-      <Button type="primary" onClick={() => setOpen(true)}>{free ? 'See plans' : 'Describe the page'}</Button>
-      {free
-        ? <PlanPicker open={open} onClose={() => setOpen(false)} currentPlan={plan} reason="Writing a page with AI comes with the Pro and Business plans." />
-        : open && <AIPageGenerator visible onCancel={() => setOpen(false)} onGenerate={(page) => { setOpen(false); onPick(typeof page === 'string' ? page : JSON.stringify(page)); }} />}
-    </div>
-  );
-}
-
-// Starts the open page again from something else. `onPick` gets the new page as text.
-export default function ReplacePage({ open, onClose, onPick, plan }) {
+// Starts the open page, or starts it again, from something else. `tab` is what to show
+// first, or null while closed. `onPick` gets the new page as text.
+export default function ReplacePage({ tab, blank, site, onClose, onPick, plan }) {
   const use = async (template) => {
     try {
       onPick((await askServer('POST', '/api/gallery', { templateId: template.id })).page);
@@ -63,11 +48,11 @@ export default function ReplacePage({ open, onClose, onPick, plan }) {
     }
   };
   return (
-    <Modal title="Replace this page" open={open} onCancel={onClose} footer={null} width={1080} destroyOnHidden>
-      <p className="mb-2 mt-0 text-ink-soft">What you choose takes the place of everything on this page. Undo brings it back.</p>
-      <Tabs items={[
+    <Modal title={blank ? 'Start this page' : 'Replace this page'} open={Boolean(tab)} onCancel={onClose} footer={null} width="min(1360px, 96vw)" style={{ top: 24 }} destroyOnHidden>
+      {!blank && <p className="mb-0 mt-0 text-ink-soft">What you choose takes the place of everything on this page. Undo brings it back.</p>}
+      <Tabs defaultActiveKey={tab} items={[
+        { key: 'details', label: 'Your details', children: <PageBuilder siteId={site.id} siteName={site.name} plan={plan} onPick={onPick} /> },
         { key: 'templates', label: 'Templates', children: <Gallery signedIn onUse={use} /> },
-        { key: 'ai', label: 'Write with AI', children: <WithAI plan={plan} onPick={onPick} /> },
         { key: 'file', label: 'From a file', children: <FromFile onPick={onPick} /> }
       ]} />
     </Modal>

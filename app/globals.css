@@ -159,6 +159,11 @@
   to { scale: 100%; }
 }
 
+/* A finger can't hover: a tip opened by a tap would stay, over whatever the tap opened. */
+@media (hover: none) {
+  .ant-tooltip { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

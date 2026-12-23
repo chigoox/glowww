@@ -174,3 +174,11 @@ test('blocks side by side take the share of the row they were given', () => {
   expect(photo.props.width).toBe('100%');
   expect(page[photo.parent].props.flex).toBe('1 1 460px');
 });
+
+test('a name on a network becomes a link to it, and what cannot be opened is left out', () => {
+  const html = draw(buildPage({ name: 'Fade Room', bookingLink: 'booksy', links: [{ label: 'Instagram', to: '@faderoom' }, { label: 'Shop', to: 'my shop' }] }));
+  expect(linksIn(html)).toContainEqual(['https://www.instagram.com/faderoom', 'Instagram']);
+  expect(words(html)).not.toMatch(/\|Shop\|/);
+  expect(words(html)).not.toMatch(/Book now/);
+  expect(words(html)).toMatch(/Get in touch/);
+});

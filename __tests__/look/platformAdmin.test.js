@@ -44,3 +44,10 @@ describe('keepReturn', () => {
     expect(keepReturn('/Signup', '?utm=x')).toBe('/Signup');
   });
 });
+
+test('somebody signed out comes back to exactly where they were', () => {
+  const { signInPath, afterSignIn } = require('@/lib/returnPath');
+  const at = { pathname: '/Editor/site', search: '?site=a1&start=1' };
+  expect(afterSignIn({ search: signInPath(at).split('?')[1], origin: 'https://studio.example' })).toBe('/Editor/site?site=a1&start=1');
+  expect(signInPath(at)).toMatch(/^\/Login\?/);
+});

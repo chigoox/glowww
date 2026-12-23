@@ -7,7 +7,6 @@ export default [
   {
     // Old files nothing uses any more.
     ignores: [
-      'app/api/ai/generate-stream/**',
       'app/dashboard/Admin/Componets/Pages/WebsiteEditor.jsx',
       'app/dashboard/Admin/Componets/Support/BundledEditor.js',
       'lib/templateErrorHandler.js',
